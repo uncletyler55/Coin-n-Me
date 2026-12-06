@@ -1101,6 +1101,7 @@ function swingAnalyze(id,S0,force,mName){
   let stop=z?(d>0?Math.min(z.p-z.zone,lastC.l):Math.max(z.p+z.zone,lastC.h))-d*ah:now-d*2*ah;
   if(d*(now-stop)<=0.5*ah)stop=now-d*1.5*ah;
   if(usePick&&usePick.pb&&PB.stop!=null)stop=PB.stop;
+  let capped=false;if(Math.abs(now-stop)>2*ad){stop=now-d*2*ad;capped=true}   // the level behind can be far away: never risk more than 2 daily ranges
   const Rd=Math.abs(now-stop),ahead=lv.filter(q=>d*(q.p-now)>Math.max(q.zone,ah)).sort((a,b)=>d*(a.p-b.p));let target,tt;   // skip levels closer than one 6-hour ATR
   if(ahead.length){target=ahead[0].p-d*ahead[0].zone;tt=`just before the next key level ${fmtP(ahead[0].p)}`}
   else{const beh=lv.filter(q=>d*(now-q.p)>=0).sort((a,b)=>d*(b.p-a.p));if(beh.length>=2){target=beh[0].p+d*Math.abs(beh[0].p-beh[1].p);tt='range height past the broken level'}}
@@ -1116,6 +1117,7 @@ function swingAnalyze(id,S0,force,mName){
   if(Math.abs(score)<20)issues.push(`weak score (${score>=0?'+':''}${score.toFixed(0)})`);
   if(!allowed(d))issues.push(`against the daily ${trend.toLowerCase()}trend`);
   if(rr<minrr)issues.push(`reward only ${rr.toFixed(1)}× risk (minimum ${minrr}×)`);
+  if(capped)issues.push('nearest level behind the trade is far away, so the stop is set at 2 daily ranges instead');
   const lowConf=issues.length>0;
   const why=(mName?`${mName} method says ${d>0?'up':'down'}. `:'')+(usePick?`${usePick.type}: ${usePick.why}`:`Score ${score>=0?'+':''}${score.toFixed(0)} leans ${Math.sign(score)>0?'up':'down'}`)+(lowConf?`. Low confidence: ${issues.join('; ')}. Size cut to 25%.`:'');
   let size=null;if(plan){const riskD=risk.acct*risk.pct/100*(lowConf?0.25:1);let qty=riskD/(plan.R+costU);const cap=risk.acct*risk.max/100;if(qty*now>cap)qty=cap/now;size={qty,notional:qty*now,used:qty*(plan.R+costU),gain:qty*(Math.abs(plan.target-now)-costU)}}
