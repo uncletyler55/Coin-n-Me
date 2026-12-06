@@ -1281,12 +1281,13 @@
   }
  ],
  "dashboard_risk_settings": {
-  "fee_pct_per_side": 0.1,
-  "slippage_pct": 0.05,
+  "fee_pct_per_side": 0,
+  "slippage_pct": 0,
   "min_reward_risk": 1.5,
   "target": "next key level / range height / 2R fallback",
   "trailing": "break-even at +1R, then 1 ATR behind best price",
-  "stop_fill": "stop minus slippage"
+  "stop_fill": "stop minus slippage",
+  "note": "settings removed at user's request"
  },
  "swing_mode": {
   "source": "added",
@@ -1353,6 +1354,11 @@
   {
    "rule": "no 'no trade': every call is LONG or SHORT",
    "applied": "failed checks => low confidence, 25% size",
+   "date": "2026-12-06"
+  },
+  {
+   "rule": "no fee or slippage settings in the dashboard",
+   "applied": "dashboard assumes zero trading costs; backtester keeps --fee/--slip options",
    "date": "2026-12-06"
   }
  ],
@@ -1437,5 +1443,19 @@
     "long": "prev.c<prev.o and cur.c>cur.o and cur.o<=prev.c and cur.c>=prev.o"
    }
   }
- ]
+ ],
+ "dashboard_features": {
+  "chat": {
+   "logic_mode": "free, answers from live analysis",
+   "claude_mode": "user's own API key in the browser; models claude-haiku-5-5 / claude-sonnet-5-5 / claude-opus-5-5"
+  },
+  "per_coin_methods": [
+   "Weighted signals",
+   "Learned model",
+   "Momentum",
+   "Mean reversion",
+   "Leader coin"
+  ],
+  "hosting": "GitHub Pages: uncletyler55.github.io/Coin-n-Me; collector via GitHub Actions every 30 min"
+ }
 }
