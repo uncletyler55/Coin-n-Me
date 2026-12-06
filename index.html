@@ -1106,7 +1106,7 @@ function swingAnalyze(id,S0,force,mName){
   if(ahead.length){target=ahead[0].p-d*ahead[0].zone;tt=`just before the next key level ${fmtP(ahead[0].p)}`}
   else{const beh=lv.filter(q=>d*(now-q.p)>=0).sort((a,b)=>d*(b.p-a.p));if(beh.length>=2){target=beh[0].p+d*Math.abs(beh[0].p-beh[1].p);tt='range height past the broken level'}}
   if(usePick&&usePick.pb&&d*(PB.target-now)>0){const strong=trend===(d>0?'Up':'Down')&&dStr.v*d>=0.7;target=strong?PB.target+d*0.5*Math.abs(PB.hi-PB.lo):PB.target;tt=strong?'past the last swing (strong trend: swing + half the impulse)':'the last swing high/low of the impulse (conservative)'}
-  if(!target||d*(target-now)<=0){target=now+d*2.5*Rd;tt='2.5× risk (no level ahead)'}
+  if(!target||d*(target-now)<=0){const far=2.5*Rd>4*ad;target=now+d*Math.min(2.5*Rd,4*ad);tt=far?'4 daily ranges (no level ahead; 2.5× risk would be unrealistic)':'2.5× risk (no level ahead)'}
   const rr=(d*(target-now)-costU)/(Rd+costU);
   const type=usePick?usePick.type:(d>0?'Long bias, no setup at a level':'Short bias, no setup at a level');
   const plan={dir:d,entry:now,stop,target,rr,tt,type,why:usePick?usePick.why:'',R:Rd},call=d>0?'LONG':'SHORT';
