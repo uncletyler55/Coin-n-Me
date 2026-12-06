@@ -112,8 +112,8 @@ body:not(.swing) [data-swing]{display:none!important}
 <div class="wrap">
   <div class="card" style="display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Your calls: pick LONG or SHORT</h2>
-      <div class="seg" id="myH" style="margin:0"><button data-h="15">Next 15 minutes</button><button data-h="4320">Next 3 days (swing)</button></div></div>
-    <p class="mute" style="font-size:13px;margin:0">Pick a side for any coin. Your call is locked in at the current price and checked when the time is up: right if price moved your way. The dashboard's own call at the same moment is checked the same way, so you can compare. One open call per coin per timeframe. Saved in this browser.</p>
+      <div class="seg" id="myH" style="margin:0"><button data-h="15">This 15-min slot</button><button data-h="4320">Next 3 days (swing)</button></div></div>
+    <p class="mute" style="font-size:13px;margin:0">Pick a side for any coin. 15-minute calls follow the market's clock: whenever you pick, the call is locked at the live price and checked at the end of the current slot (:00, :15, :30 or :45). Then the buttons reset for the next slot. With under a minute left in a slot, the pick counts for the next slot. The dashboard's own call for the same slot is checked the same way, so you can compare. Saved in this browser.</p>
     <div class="mypick" id="myPick"></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><b>History</b>
       <div style="display:flex;flex-wrap:wrap;gap:6px"><div class="seg" id="myF" style="margin:0"><button data-f="all">All coins</button><button data-f="BTC">BTC</button><button data-f="ETH">ETH</button><button data-f="SOL">SOL</button></div>
@@ -2324,15 +2324,17 @@ function nowPx(id){const L=live[id];if(L&&L.price)return L.price;const r=cache[i
 function pxAt(id,T){   // close of the last finished candle at or before T, finest data first
   const src=[[cache1m[id]&&cache1m[id].c,60000],[cache[id]&&cache[id].c5,300000],[hourly[id]&&hourly[id].c,3600000],[swingData[id]&&swingData[id].h,swingData[id]&&swingData[id].hms]];
   for(const[a,sp]of src){if(!a||!a.length||!sp)continue;let best=null;for(const c of a){if(c.t+sp<=T)best=c;else break}if(best&&T-(best.t+sp)<sp)return best.c}return null}
+const myEnd=x=>x.end||(x.t+x.h*60000);
+function slotEnd(t){const nb=Math.ceil((t+1)/900000)*900000;return nb-t<60000?nb+900000:nb}
 function myPick(id,side){
-  const sym=META[id].sym,H=myHor(),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null);if(open)return;
+  const sym=META[id].sym,H=myHor(),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null&&Date.now()<myEnd(x));if(open)return;
   const px=nowPx(id);if(!px)return;const dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
-  myCalls.push({sym,id,side,h:H,t:Date.now(),entry:px,dash:dash==='LONG'||dash==='SHORT'?dash:null});saveMy();renderMine()}
+  const t=Date.now();myCalls.push({sym,id,side,h:H,t,end:H===15?slotEnd(t):t+H*60000,entry:px,dash:dash==='LONG'||dash==='SHORT'?dash:null});saveMy();renderMine()}
 function myTick(){const now=Date.now();let ch=false;
   for(const x of myCalls){if(x.res!=null)continue;
     if(x.entry==null){const p0=pxAt(x.id,x.t);if(p0!=null){x.entry=p0;ch=true}else{if(now-x.t>2*86400e3){x.res='skip';ch=true}continue}}
     if(x.seed&&!x.dash){const r=recLog.find(y=>y.sym===x.sym&&y.slot===Math.floor(x.t/900000));if(r){x.dash=r.side;ch=true}}
-    const end=x.t+x.h*60000;if(now<end)continue;
+    const end=myEnd(x);if(now<end)continue;
     const p=pxAt(x.id,end);if(p==null){if(now-end>(x.h===15?2*3600e3:2*86400e3)){x.res='skip';ch=true}continue}
     const mv=p-x.entry;x.exit=p;x.mv=mv/x.entry;x.res=mv===0?'flat':'done';x.ok=mv!==0?(x.side==='LONG'?mv>0:mv<0):null;x.dok=mv!==0&&x.dash?(x.dash==='LONG'?mv>0:mv<0):null;ch=true}
   if(ch)saveMy()}
@@ -2342,10 +2344,11 @@ function renderMine(){
   document.querySelectorAll('#myF button').forEach(b=>b.classList.toggle('on',b.dataset.f===myF));
   document.querySelectorAll('#myFH button').forEach(b=>b.classList.toggle('on',b.dataset.fh===String(myFH)));
   const left=ms=>ms>=86400e3?`${Math.floor(ms/86400e3)}d ${Math.floor(ms%86400e3/3600e3)}h`:ms>=3600e3?`${Math.floor(ms/3600e3)}h ${Math.floor(ms%3600e3/60000)}m`:mmss(ms);
-  $('myPick').innerHTML=COINS.map(([id,sym,name])=>{const px=nowPx(id),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null),dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
-    let st='';if(open){const mv=px&&open.entry?(px-open.entry)/open.entry:0,win=open.side==='LONG'?mv>0:mv<0;st=`<div style="font-size:13px">Your <b class="${open.side==='LONG'?'up':'dn'}">${open.side}</b> from ${open.entry!=null?esc(fmtP(open.entry)):'(price loading)'} · now <b class="${mv===0?'':win?'up':'dn'}">${pct(mv*100)}</b> (${mv===0?'flat':win?'winning':'losing'}) · checked in ${left(open.t+open.h*60000-now)}</div>`}
+  $('myPick').innerHTML=COINS.map(([id,sym,name])=>{const px=nowPx(id),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null&&Date.now()<myEnd(x)),dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
+    let st='';if(open){const mv=px&&open.entry?(px-open.entry)/open.entry:0,win=open.side==='LONG'?mv>0:mv<0;st=`<div style="font-size:13px">Your <b class="${open.side==='LONG'?'up':'dn'}">${open.side}</b> from ${open.entry!=null?esc(fmtP(open.entry)):'(price loading)'} · now <b class="${mv===0?'':win?'up':'dn'}">${pct(mv*100)}</b> (${mv===0?'flat':win?'winning':'losing'}) · checked at ${hm(myEnd(open))} (in ${left(myEnd(open)-now)})</div>`}
     return`<div class="card"><div class="fch"><b>${sym}</b><span class="mute">${px?esc(fmtP(px)):'…'}</span></div>
       <div class="mute" style="font-size:12px">Dashboard says: ${dash?`<b class="${dash==='LONG'?'up':'dn'}">${dash}</b>`:'—'}${H!==15&&!swNow[id]?' (open Swing mode once to load)':''}</div>
+      ${!open&&H===15?`<div class="mute" style="font-size:12px">Next pick counts for the slot ending <b style="color:var(--ink)">${hm(slotEnd(now))}</b> · ${left(slotEnd(now)-now)} left</div>`:''}
       <div class="bt"><button class="l" data-my="${id}" data-side="LONG" ${open||!px?'disabled':''}>▲ LONG</button><button class="s" data-my="${id}" data-side="SHORT" ${open||!px?'disabled':''}>▼ SHORT</button></div>${st}</div>`}).join('');
   const G=myCalls.filter(x=>x.res==='done'&&(myF==='all'||x.sym===myF)&&(myFH==='all'||x.h===+myFH)).sort((a,b)=>a.t-b.t);
   const n=G.length,ok=G.filter(x=>x.ok).length,D=G.filter(x=>x.dok!=null),dok=D.filter(x=>x.dok).length,ag=G.filter(x=>x.dash),agr=ag.filter(x=>x.dash===x.side).length,dis=G.filter(x=>x.dash&&x.dash!==x.side),disOk=dis.filter(x=>x.ok).length;
@@ -2368,7 +2371,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-my]');if(b
   const h=e.target.closest('#myH button');if(h){myH=+h.dataset.h;renderMine();return}
   const f=e.target.closest('#myF button');if(f){myF=f.dataset.f;renderMine();return}
   const fh=e.target.closest('#myFH button');if(fh){myFH=fh.dataset.fh==='all'?'all':+fh.dataset.fh;renderMine()}});
-setInterval(()=>{try{myTick();renderMine()}catch(e){console.error(e)}},5000);
+setInterval(()=>{if(document.hidden)return;try{myTick();renderMine()}catch(e){console.error(e)}},1000);   // 1-s countdown to the slot end
 function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}try{renderFunding()}catch(e){console.error(e)}renderTop();renderRecs();renderLink();drawCandles();drawFlow();renderSpikes();renderStats();renderForecast();renderLoop();drawCompare();renderBars();renderStatus()}
 
 let busy=false;
