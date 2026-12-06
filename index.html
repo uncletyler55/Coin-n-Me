@@ -1538,18 +1538,18 @@ const dayStartOf=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
 function daySummary(rows){   // rows: autoLog entries of one day
   const per=COINS.map(([,sym])=>{const d=rows.filter(x=>x.sym===sym),w=d.filter(x=>x.ok).length;
     const L=d.filter(x=>x.call==='LONG'),Sh=d.filter(x=>x.call==='SHORT'),up=d.filter(x=>x.mk==='LONG').length;
-    let best=0,cur=0;for(const x of d){cur=x.ok?cur+1:0;if(cur>best)best=cur}
+    let best=0,cur=0,worst=0,lcur=0,wEnd=null;for(const x of d.slice().sort((a,b)=>a.S-b.S)){cur=x.ok?cur+1:0;if(cur>best)best=cur;lcur=x.ok?0:lcur+1;if(lcur>worst){worst=lcur;wEnd=x.S}}
     const byH={};for(const x of d){const h=new Date(x.S).getHours();(byH[h]=byH[h]||[0,0])[1]++;if(x.ok)byH[h][0]++}
     const hrs=Object.entries(byH).filter(([,v])=>v[1]>=3).map(([h,v])=>({h:+h,p:v[0]/v[1],w:v[0],n:v[1]})).sort((a,b)=>b.p-a.p);
     const meth={};for(const x of d)meth[x.m]=(meth[x.m]||0)+1;const topM=Object.entries(meth).sort((a,b)=>b[1]-a[1])[0];
-    return{sym,n:d.length,w,pct:d.length?w/d.length*100:0,L:[L.filter(x=>x.ok).length,L.length],S:[Sh.filter(x=>x.ok).length,Sh.length],up,down:d.length-up,streak:best,bestH:hrs[0],worstH:hrs[hrs.length-1],method:topM?topM[0]:null}});
+    return{sym,n:d.length,w,pct:d.length?w/d.length*100:0,L:[L.filter(x=>x.ok).length,L.length],S:[Sh.filter(x=>x.ok).length,Sh.length],up,down:d.length-up,streak:best,lstreak:worst,lEnd:wEnd,bestH:hrs[0],worstH:hrs[hrs.length-1],method:topM?topM[0]:null}});
   const n=per.reduce((a,x)=>a+x.n,0),w=per.reduce((a,x)=>a+x.w,0);return{per,n,w,pct:n?w/n*100:0}}
 function renderDaily(){
   if(!$('dlTable'))return;const now=Date.now(),d0=dayStartOf(now),yd0=dayStartOf(d0-12*3600e3),f=(w,n)=>n?`${w}/${n} (${Math.round(w/n*100)}%)`:'—';
   const today=autoLog.filter(x=>x.S>=d0),yest=autoLog.filter(x=>x.S>=yd0&&x.S<d0),hr=h=>{const d=new Date(2000,0,1,h);return d.toLocaleTimeString([],{hour:'numeric'})};
   $('dlDay').textContent=new Date(now).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})+` · resets at midnight (in ${Math.floor((d0+86400e3-now)/3600e3)}h ${Math.floor((d0+86400e3-now)%3600e3/60000)}m)`;
   const T=daySummary(today);
-  $('dlToday').innerHTML=T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
+  $('dlToday').innerHTML=T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}${p.n?` <span class="mute" style="font-weight:400">· longest losing streak ${p.lstreak}</span>`:''}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
   // newest slot first; the slot in progress shows the live call, not yet checked
   const slots=[];for(let S=Math.floor(now/900000)*900000;S>=d0;S-=900000)slots.push(S);
   const cell=(sym,S,id)=>{const x=today.find(y=>y.sym===sym&&y.S===S);
@@ -1558,9 +1558,9 @@ function renderDaily(){
     return`<td class="mute">${S+900000>now-60000?'checking…':'no call (flat or no data)'}</td>`};
   $('dlTable').innerHTML=`<thead><tr><th>Slot</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${slots.map(S=>`<tr><td>${hm(S)}–${hm(S+900000)}</td>${COINS.map(([id,sym])=>cell(sym,S,id)).join('')}</tr>`).join('')}</tbody>`;
   const Y=daySummary(yest);$('dlYT').textContent=`Yesterday's summary · ${new Date(yd0).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}`;
-  $('dlYest').innerHTML=Y.n?`<div><b>All coins: ${f(Y.w,Y.n)}</b> right vs the market's direction for each slot (target ${SC_TARGET}%).</div>`+Y.per.map(p=>p.n?`<div><b>${p.sym}</b>: ${f(p.w,p.n)} · LONG calls right ${f(...p.L)}, SHORT calls right ${f(...p.S)} · market went up in ${p.up} slots, down in ${p.down} · longest run of right calls ${p.streak}${p.bestH?` · best hour ${hr(p.bestH.h)} (${p.bestH.w}/${p.bestH.n})`:''}${p.worstH&&p.worstH!==p.bestH?`, worst ${hr(p.worstH.h)} (${p.worstH.w}/${p.worstH.n})`:''}${p.method?` · mostly ${esc(p.method)}`:''}</div>`:`<div><b>${p.sym}</b>: no calls</div>`).join(''):'<span class="mute">No calls logged for yesterday (the page and the cloud engine only reach back about 25 hours; tomorrow this will show today’s full day).</span>';
+  $('dlYest').innerHTML=Y.n?`<div><b>All coins: ${f(Y.w,Y.n)}</b> right vs the market's direction for each slot (target ${SC_TARGET}%).</div>`+Y.per.map(p=>p.n?`<div><b>${p.sym}</b>: ${f(p.w,p.n)} · LONG calls right ${f(...p.L)}, SHORT calls right ${f(...p.S)} · market went up in ${p.up} slots, down in ${p.down} · longest run of right calls ${p.streak} · <b>longest losing streak ${p.lstreak}</b>${p.lstreak&&p.lEnd?` <span class="mute">(${hm(p.lEnd-(p.lstreak-1)*900000)}–${hm(p.lEnd+900000)})</span>`:''}${p.bestH?` · best hour ${hr(p.bestH.h)} (${p.bestH.w}/${p.bestH.n})`:''}${p.worstH&&p.worstH!==p.bestH?`, worst ${hr(p.worstH.h)} (${p.worstH.w}/${p.worstH.n})`:''}${p.method?` · mostly ${esc(p.method)}`:''}</div>`:`<div><b>${p.sym}</b>: no calls</div>`).join(''):'<span class="mute">No calls logged for yesterday (the page and the cloud engine only reach back about 25 hours; tomorrow this will show today’s full day).</span>';
   const days=[];for(let k=1;k<=14;k++){const a=dayStartOf(d0-k*86400e3+12*3600e3),b=k===1?d0:dayStartOf(d0-(k-1)*86400e3+12*3600e3),r=autoLog.filter(x=>x.S>=a&&x.S<b);if(r.length)days.push({a,Y:daySummary(r)})}
-  $('dlDays').innerHTML=`<thead><tr><th>Day</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th></tr></thead><tbody>${days.map(({a,Y})=>`<tr><td>${new Date(a).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</td>${Y.per.map(p=>`<td>${f(p.w,p.n)}</td>`).join('')}<td><b>${f(Y.w,Y.n)}</b></td></tr>`).join('')||'<tr><td colspan="5" class="mute">Builds up one day at a time.</td></tr>'}</tbody>`}
+  $('dlDays').innerHTML=`<thead><tr><th>Day</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th><th>Longest losing streak</th></tr></thead><tbody>${days.map(({a,Y})=>`<tr><td>${new Date(a).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</td>${Y.per.map(p=>`<td>${f(p.w,p.n)}</td>`).join('')}<td><b>${f(Y.w,Y.n)}</b></td><td>${Y.per.filter(p=>p.n).map(p=>`${p.sym} ${p.lstreak}`).join(' · ')}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Builds up one day at a time.</td></tr>'}</tbody>`}
 function renderPlan(){
   const el=$('plan90');if(!el)return;const f=(w,n)=>n?`${w}/${n} (${Math.round(w/n*100)}%)`:'—';
   const A=autoAcc(null,288),per=COINS.map(([id,sym])=>{const a=autoAcc(sym,96);return{sym,a,m:methSel[id]||'Weighted signals',st:methStats[id]}});
