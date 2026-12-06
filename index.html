@@ -110,6 +110,23 @@ body:not(.swing) [data-swing]{display:none!important}
 .rrec{font-size:12px;color:var(--mute)}
 </style>
 <div class="wrap">
+  <div class="card" style="display:grid;gap:12px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Your calls: pick LONG or SHORT</h2>
+      <div class="seg" id="myH" style="margin:0"><button data-h="15">Next 15 minutes</button><button data-h="4320">Next 3 days (swing)</button></div></div>
+    <p class="mute" style="font-size:13px;margin:0">Pick a side for any coin. Your call is locked in at the current price and checked when the time is up: right if price moved your way. The dashboard's own call at the same moment is checked the same way, so you can compare. One open call per coin per timeframe. Saved in this browser.</p>
+    <div class="mypick" id="myPick"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><b>History</b>
+      <div style="display:flex;flex-wrap:wrap;gap:6px"><div class="seg" id="myF" style="margin:0"><button data-f="all">All coins</button><button data-f="BTC">BTC</button><button data-f="ETH">ETH</button><button data-f="SOL">SOL</button></div>
+      <div class="seg" id="myFH" style="margin:0"><button data-fh="all">Both</button><button data-fh="15">15 min</button><button data-fh="4320">3 days</button></div></div></div>
+    <div class="kv" id="myStats" style="font-size:14px;gap:8px 12px"></div>
+    <div class="fig" style="height:240px"><svg id="myChart"></svg></div>
+    <div class="legend"><span><i style="background:#f3f3f5"></i>You: running % right</span><span><i style="background:#8c8cff"></i>Dashboard: running % right</span><span><i style="background:#2fd17a"></i>right</span><span><i style="background:#ff4d4d"></i>wrong</span></div>
+    <details><summary>All your calls</summary><div class="scroll"><table class="ia" id="myTable"></table></div></details>
+  </div>
+</div>
+<style>.mypick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.mypick .card{padding:12px;display:grid;gap:8px}.mypick .bt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mypick button.l{border-color:rgba(47,209,122,.6);color:#2fd17a}.mypick button.s{border-color:rgba(255,77,77,.6);color:#ff6b6b}.mypick button:disabled{opacity:.35}</style>
+
+<div class="wrap">
   <h2 style="margin-bottom:10px">Risk settings <span class="mute" style="font-size:13px;font-weight:400">(used by both the 15-minute and swing calls)</span></h2>
   <div class="card risk" id="riskBox">
     <label>Account size ($)<input type="number" id="rAcct" min="0" step="100" inputmode="decimal"></label>
@@ -1690,7 +1707,7 @@ async function initRecorder(){
   $('dSave').addEventListener('click',async()=>{if(dirH&&(await dirH.queryPermission({mode:'readwrite'}))!=='granted'){try{await dirH.requestPermission({mode:'readwrite'})}catch(e){}}saveAll()});
   $('dJson').addEventListener('click',()=>{
     const data={saved_at:new Date().toISOString(),candles_5m:Object.fromEntries(COINS.map(([id,sym])=>[sym,cache[id]?cache[id].c5:[]])),candles_1h:Object.fromEntries(COINS.map(([id,sym])=>[sym,hourly[id]?hourly[id].c:[]])),
-      markets,news,predictions_5min:preds,loop_rounds:loop.rounds,recommendations:recLog,benchmark:bench,swing_calls:swLog,swing_candles:Object.fromEntries(COINS.map(([id,sym])=>[sym,swingData[id]?{daily:swingData[id].d,intraday:swingData[id].h,interval:swingData[id].hl}:null])),alerts:alog,tuning:tune,risk_settings:risk};
+      markets,news,predictions_5min:preds,loop_rounds:loop.rounds,recommendations:recLog,benchmark:bench,swing_calls:swLog,my_calls:myCalls,swing_candles:Object.fromEntries(COINS.map(([id,sym])=>[sym,swingData[id]?{daily:swingData[id].d,intraday:swingData[id].h,interval:swingData[id].hl}:null])),alerts:alog,tuning:tune,risk_settings:risk};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
     const d=new Date(),p=x=>String(x).padStart(2,'0');a.download=`crypto-dashboard-data_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
     document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
@@ -2018,7 +2035,57 @@ function renderStatus(){
   if($('srcs'))$('srcs').textContent=(st?`Streaming: ${wsName}, ${wsTicks} trade updates since the page opened · `:'Not streaming (live stream unreachable; prices refresh every 30 seconds) · ')+'Data sources: '+(Object.entries(srcLog).filter(([k])=>k!=='other').map(([k,v])=>`${v.ok?'✓':'✗'} ${k}${v.ok?'':' ('+v.err+')'}`).join(' · ')||'connecting…');
   $('upd').textContent=new Date().toLocaleTimeString();
 }
-function renderAll(){renderTop();renderRecs();renderLink();drawCandles();drawFlow();renderSpikes();renderStats();renderForecast();renderLoop();drawCompare();renderBars();renderStatus()}
+/* ---- user's own LONG/SHORT calls, graded like the dashboard's and charted ---- */
+const MY_KEY='cld_mycalls_v1';let myCalls=[],myH=null,myF='all',myFH='all';try{myCalls=JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){}
+const saveMy=()=>{try{localStorage.setItem(MY_KEY,JSON.stringify(myCalls.slice(-2000)))}catch(e){}};
+const myHor=()=>myH||(mode==='swing'?4320:15);
+function nowPx(id){const L=live[id];if(L&&L.price)return L.price;const r=cache[id];return r&&r.c5.length?r.c5[r.c5.length-1].c:null}
+function pxAt(id,T){   // close of the last finished candle at or before T, finest data first
+  const src=[[cache1m[id]&&cache1m[id].c,60000],[cache[id]&&cache[id].c5,300000],[hourly[id]&&hourly[id].c,3600000],[swingData[id]&&swingData[id].h,swingData[id]&&swingData[id].hms]];
+  for(const[a,sp]of src){if(!a||!a.length||!sp)continue;let best=null;for(const c of a){if(c.t+sp<=T)best=c;else break}if(best&&T-(best.t+sp)<sp)return best.c}return null}
+function myPick(id,side){
+  const sym=META[id].sym,H=myHor(),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null);if(open)return;
+  const px=nowPx(id);if(!px)return;const dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
+  myCalls.push({sym,id,side,h:H,t:Date.now(),entry:px,dash:dash==='LONG'||dash==='SHORT'?dash:null});saveMy();renderMine()}
+function myTick(){const now=Date.now();let ch=false;
+  for(const x of myCalls){if(x.res!=null)continue;const end=x.t+x.h*60000;if(now<end)continue;
+    const p=pxAt(x.id,end);if(p==null){if(now-end>(x.h===15?2*3600e3:2*86400e3)){x.res='skip';ch=true}continue}
+    const mv=p-x.entry;x.exit=p;x.mv=mv/x.entry;x.res=mv===0?'flat':'done';x.ok=mv!==0?(x.side==='LONG'?mv>0:mv<0):null;x.dok=mv!==0&&x.dash?(x.dash==='LONG'?mv>0:mv<0):null;ch=true}
+  if(ch)saveMy()}
+function renderMine(){
+  if(!$('myPick'))return;const H=myHor(),now=Date.now();
+  document.querySelectorAll('#myH button').forEach(b=>b.classList.toggle('on',+b.dataset.h===H));
+  document.querySelectorAll('#myF button').forEach(b=>b.classList.toggle('on',b.dataset.f===myF));
+  document.querySelectorAll('#myFH button').forEach(b=>b.classList.toggle('on',b.dataset.fh===String(myFH)));
+  const left=ms=>ms>=86400e3?`${Math.floor(ms/86400e3)}d ${Math.floor(ms%86400e3/3600e3)}h`:ms>=3600e3?`${Math.floor(ms/3600e3)}h ${Math.floor(ms%3600e3/60000)}m`:mmss(ms);
+  $('myPick').innerHTML=COINS.map(([id,sym,name])=>{const px=nowPx(id),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null),dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
+    let st='';if(open){const mv=px?(px-open.entry)/open.entry:0,win=open.side==='LONG'?mv>0:mv<0;st=`<div style="font-size:13px">Your <b class="${open.side==='LONG'?'up':'dn'}">${open.side}</b> from ${esc(fmtP(open.entry))} · now <b class="${mv===0?'':win?'up':'dn'}">${pct(mv*100)}</b> (${mv===0?'flat':win?'winning':'losing'}) · checked in ${left(open.t+open.h*60000-now)}</div>`}
+    return`<div class="card"><div class="fch"><b>${sym}</b><span class="mute">${px?esc(fmtP(px)):'…'}</span></div>
+      <div class="mute" style="font-size:12px">Dashboard says: ${dash?`<b class="${dash==='LONG'?'up':'dn'}">${dash}</b>`:'—'}${H!==15&&!swNow[id]?' (open Swing mode once to load)':''}</div>
+      <div class="bt"><button class="l" data-my="${id}" data-side="LONG" ${open||!px?'disabled':''}>▲ LONG</button><button class="s" data-my="${id}" data-side="SHORT" ${open||!px?'disabled':''}>▼ SHORT</button></div>${st}</div>`}).join('');
+  const G=myCalls.filter(x=>x.res==='done'&&(myF==='all'||x.sym===myF)&&(myFH==='all'||x.h===+myFH)).sort((a,b)=>a.t-b.t);
+  const n=G.length,ok=G.filter(x=>x.ok).length,D=G.filter(x=>x.dok!=null),dok=D.filter(x=>x.dok).length,ag=G.filter(x=>x.dash),agr=ag.filter(x=>x.dash===x.side).length,dis=G.filter(x=>x.dash&&x.dash!==x.side),disOk=dis.filter(x=>x.ok).length;
+  const pc=(a,b)=>b?`${a} / ${b} <span class="${a/b>=SC_TARGET/100?'up':'mute'}">(${Math.round(a/b*100)}%)</span>`:'<span class="mute">0 / 0</span>';
+  const openN=myCalls.filter(x=>x.res==null).length;
+  $('myStats').innerHTML=`<span>You</span><b>${pc(ok,n)} ${n>=10?gb(grade(ok/n*100,0,n)):''}</b><span>Dashboard, same moments</span><b>${pc(dok,D.length)}</b><span>You agreed with the dashboard</span><b>${pc(agr,ag.length)}</b><span>When you went against it, you were right</span><b>${pc(disOk,dis.length)}</b><span>Open calls</span><b>${openN}</b>`;
+  const sv=$('myChart'),W=sv.clientWidth,Hh=sv.clientHeight;if(!W){return}
+  if(!n){sv.innerHTML=`<text x="${W/2}" y="${Hh/2}" fill="#8b8b96" font-size="14" text-anchor="middle">${myCalls.length?'Your first calls are still open. Results appear here when they are checked.':'Make a call above to start your record.'}</text>`}
+  else{const pl=W<520?30:44,pr=8,pt=10,pb=40,cw=W-pl-pr,ch=Hh-pt-pb,x=i=>pl+(n===1?cw/2:i/(n-1)*cw),y=v=>pt+(100-v)/100*ch;
+    let g='';for(const v of[0,25,50,75,100])g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${v===50?'#55555f':'#1d1d22'}" ${v===50?'stroke-dasharray="4 4"':''}/><text x="${pl-6}" y="${y(v)+4}" fill="#8b8b96" font-size="11" text-anchor="end">${v}%</text>`;
+    g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(SC_TARGET)}" y2="${y(SC_TARGET)}" stroke="#2fd17a" stroke-opacity=".35" stroke-dasharray="2 4"><title>target ${SC_TARGET}%</title></line>`;
+    let a=0,b=0,bn=0;const P=[],Q=[];G.forEach((c,i)=>{if(c.ok)a++;P.push(`${x(i).toFixed(1)},${y(a/(i+1)*100).toFixed(1)}`);if(c.dok!=null){bn++;if(c.dok)b++;Q.push(`${x(i).toFixed(1)},${y(b/bn*100).toFixed(1)}`)}});
+    if(Q.length)g+=`<polyline points="${Q.join(' ')}" fill="none" stroke="#8c8cff" stroke-width="1.8"/>`;g+=`<polyline points="${P.join(' ')}" fill="none" stroke="#f3f3f5" stroke-width="2"/>`;
+    const r=Math.max(2,Math.min(5,cw/n/2.5));G.forEach((c,i)=>{g+=`<circle cx="${x(i).toFixed(1)}" cy="${Hh-pb+16}" r="${r}" fill="${c.ok?'#2fd17a':'#ff4d4d'}"><title>${esc(new Date(c.t).toLocaleString())} · ${c.sym} ${c.side} (${c.h===15?'15 min':'3 days'}) · ${pct(c.mv*100)} · ${c.ok?'right':'wrong'}${c.dash?` · dashboard ${c.dash} ${c.dok?'right':'wrong'}`:''}</title></circle>`});
+    g+=`<text x="${pl}" y="${Hh-4}" fill="#8b8b96" font-size="11">${esc(new Date(G[0].t).toLocaleDateString())}</text><text x="${W-pr}" y="${Hh-4}" fill="#8b8b96" font-size="11" text-anchor="end">${n} checked call${n>1?'s':''}</text>`;
+    sv.innerHTML=g}
+  const rows=myCalls.filter(x=>(myF==='all'||x.sym===myF)&&(myFH==='all'||x.h===+myFH)).slice().reverse().slice(0,200);
+  $('myTable').innerHTML=`<thead><tr><th>When</th><th>Coin</th><th>Time frame</th><th>You</th><th>Entry</th><th>Checked at</th><th>Move</th><th>Result</th><th>Dashboard</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(new Date(c.t).toLocaleString())}</td><td>${c.sym}</td><td>${c.h===15?'15 min':'3 days'}</td><td class="${c.side==='LONG'?'up':'dn'}">${c.side}</td><td>${esc(fmtP(c.entry))}</td><td>${c.exit!=null?esc(fmtP(c.exit)):'—'}</td><td>${c.mv!=null?pct(c.mv*100):'—'}</td><td>${c.res==null?'<span class="mute">open</span>':c.res==='done'?(c.ok?'<b class="up">✓ right</b>':'<b class="dn">✗ wrong</b>'):`<span class="mute">${c.res==='flat'?'no move':'no price data'}</span>`}</td><td>${c.dash?`${c.dash}${c.dok==null?'':c.dok?' ✓':' ✗'}`:'—'}</td></tr>`).join('')||'<tr><td colspan="9" class="mute">No calls yet.</td></tr>'}</tbody>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-my]');if(b){myPick(b.dataset.my,b.dataset.side);return}
+  const h=e.target.closest('#myH button');if(h){myH=+h.dataset.h;renderMine();return}
+  const f=e.target.closest('#myF button');if(f){myF=f.dataset.f;renderMine();return}
+  const fh=e.target.closest('#myFH button');if(fh){myFH=fh.dataset.fh==='all'?'all':+fh.dataset.fh;renderMine()}});
+setInterval(()=>{try{myTick();renderMine()}catch(e){console.error(e)}},5000);
+function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}renderTop();renderRecs();renderLink();drawCandles();drawFlow();renderSpikes();renderStats();renderForecast();renderLoop();drawCompare();renderBars();renderStatus()}
 
 let busy=false;
 async function refresh(full){if(busy)return;busy=true;cd=TICK;
@@ -2057,7 +2124,7 @@ $('refresh').addEventListener('click',()=>refresh(true));
 $('csv').addEventListener('click',saveCSV);
 document.addEventListener('click',e=>{if(e.target.id==='lreset'){loop={w:{},rounds:[],grades:[],target:0,n:0,goalAt:null};saveLoop();loopTick();renderLoop()}});
 setInterval(()=>{cd--;if(cd<=0)refresh(false);if(dirH&&Date.now()-lastSave>300000&&!busy)saveAll();$('cd').textContent=Math.max(cd,0);const l=$('lcd');if(l&&loop.target)l.textContent=mmss(loop.target-Date.now())},1000);
-const ro=new ResizeObserver(()=>{drawCandles();drawCompare();drawFlow();renderLink();if(mode==='swing')drawSwingChart(swNow[swSel])});ro.observe($('swChart'));ro.observe($('linkC'));ro.observe($('candles'));ro.observe($('compare'));ro.observe($('flow'));
+const ro=new ResizeObserver(()=>{try{renderMine()}catch(e){}drawCandles();drawCompare();drawFlow();renderLink();if(mode==='swing')drawSwingChart(swNow[swSel])});ro.observe($('swChart'));ro.observe($('myChart'));ro.observe($('linkC'));ro.observe($('candles'));ro.observe($('compare'));ro.observe($('flow'));
 initAlerts();initRisk();initRecorder();setMode(mode);initChat();wsConnect();
 document.addEventListener('click',e=>{const lw=e.target.closest('#linkW button');if(lw){setLinkW(+lw.dataset.w);return}});
 renderLinkW();
