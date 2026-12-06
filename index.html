@@ -174,6 +174,14 @@ body:not(.swing) [data-swing]{display:none!important}
   </div>
 </div>
 <div class="wrap">
+  <div class="card" style="display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Cloud ↔ page learning</h2><span class="mute" style="font-size:12px" id="shStat"></span></div>
+    <p class="mute" style="font-size:13px;margin:0"><b>Cloud → page</b> (automatic): learned weights, official calls, pre-slot readings, 7 days of 1-minute history and the call log. <b>Page → cloud</b> (optional): this page's live readings that the cloud can't collect itself: the continuous CVD stream, OKX liquidations, the live order book and the official calls it showed. The cloud and every device then learn from both. Sending needs a GitHub token: on GitHub open <b>Settings → Developer settings → Fine-grained tokens → Generate</b>, choose <b>Only select repositories: Coin-n-Me</b>, and give <b>Contents: Read and write</b> only. The token stays in this browser.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input type="password" id="shTok" placeholder="GitHub fine-grained token (github_pat_…)" style="flex:1;min-width:240px" autocomplete="off"><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="shRem"> remember on this device</label><button id="shSave">Save &amp; send now</button><button id="shClear">Forget token</button></div>
+    <div id="shLog" class="mute" style="font-size:12px"></div>
+  </div>
+</div>
+<div class="wrap">
   <h2 style="margin-bottom:10px">Risk settings <span class="mute" style="font-size:13px;font-weight:400">(used by both the 15-minute and swing calls)</span></h2>
   <div class="card risk" id="riskBox">
     <label>Account size ($)<input type="number" id="rAcct" min="0" step="100" inputmode="decimal"></label>
@@ -1632,7 +1640,7 @@ const slotMemo={};
 function agg5(c1){const o=[];for(const x of c1){const t=Math.floor(x.t/300000)*300000,l=o[o.length-1];if(l&&l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v}else o.push({t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v})}return o}
 function slotData(id){
   const r=cache[id],m1=cache1m[id];if(!r||r.c5.length<12)return[];const c1=m1?m1.c:[],live5=r.c5;
-  const nRead=Object.values(repoRead).reduce((a,o)=>a+Object.keys(o).length,0),key=live5[live5.length-1].t+'|'+(c1.length?c1[0].t+'-'+c1[c1.length-1].t:0)+'|'+Object.keys(FUND.hist).length+'|'+nRead;
+  const nRead=Object.values(repoRead).reduce((a,o)=>a+Object.keys(o).length,0)+Object.values(repoPage).reduce((a,o)=>a+Object.keys(o).length,0),key=live5[live5.length-1].t+'|'+(c1.length?c1[0].t+'-'+c1[c1.length-1].t:0)+'|'+Object.keys(FUND.hist).length+'|'+nRead;
   if(slotCache[id]&&slotCache[id].key===key)return slotCache[id].d;
   // 5-minute candles for the whole 1-minute history (live 5-min candles win where they exist)
   const c=c1.length?mergeC(agg5(c1),live5,(HIST_DAYS+1)*86400e3):live5;
@@ -1647,9 +1655,9 @@ function slotData(id){
     const b1=c1.slice(Math.max(0,i1-1500),i1),b5=c.slice(Math.max(0,i5-288),i5),st=shortFactors(b1.length>=35?b1:null,b5);if(!st){memo.set(S,{ver,sd:null});continue}
     const p3=b5.slice(-3);if(p3.length<3)continue;const fv=st.F.map(x=>({k:x.k,w:x.w,v:x.v}));if(LINKS[id]){const lf=linkFactor(id,LINKS[id],S);if(lf)fv.push({k:lf.k,w:lf.w,v:lf.v})}
     {const sf=structureFactor(b1.length>=60?b1:null,b5),kf=keyLevelFactor(b5,b1.length?b1:null);for(const q of[sf,kf])if(q)fv.push({k:q.k,w:q.w,v:q.v})}
-    {const sy=META[id].sym,bh=bookHist[sy]&&bookHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];if(bh)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(bh.mix,bh.d5)});else if(rr&&rr.mix!=null)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(rr.mix,null)})}
+    {const sy=META[id].sym,bh=bookHist[sy]&&bookHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];const pg=repoPage[sy]&&repoPage[sy][S];if(bh)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(bh.mix,bh.d5)});else if(pg&&pg.mix!=null)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(pg.mix,pg.d5)});else if(rr&&rr.mix!=null)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(rr.mix,null)})}
     {const ff=fundFactor(META[id].sym,S);if(ff)fv.push({k:ff.k,w:ff.w,v:ff.v})}
-    {const sy=META[id].sym,ch=cvdHist[sy]&&cvdHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];if(ch&&ch.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(ch.r15,ch.r60)});else if(rr&&rr.cvd!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(rr.cvd,null)});if(ch&&ch.liq!=null)fv.push({k:'Liquidations',w:0.6,v:ch.liq});const of_=oiFactor(sy,S-60000);if(of_)fv.push({k:of_.k,w:of_.w,v:of_.v})}
+    {const sy=META[id].sym,ch=cvdHist[sy]&&cvdHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];const pg=repoPage[sy]&&repoPage[sy][S];if(ch&&ch.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(ch.r15,ch.r60)});else if(pg&&pg.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(pg.r15,pg.r60)});else if(rr&&rr.cvd!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(rr.cvd,null)});if(ch&&ch.liq!=null)fv.push({k:'Liquidations',w:0.6,v:ch.liq});else if(pg&&pg.liq!=null)fv.push({k:'Liquidations',w:0.6,v:pg.liq});const of_=oiFactor(sy,S-60000);if(of_)fv.push({k:of_.k,w:of_.w,v:of_.v})}
     {const SS=sweepSetup(b5),bf=bbFactor(bbFade(b5),SS);if(bf)fv.push({k:bf.k,w:bf.w,v:bf.v});if(SS)fv.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0})}
     const L1=cache1m[LEADER[id]],lw=L1?L1.c.filter(x=>x.t>=S-300000&&x.t+60000<=S):[];
     const sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
@@ -1742,11 +1750,13 @@ function learnSlots(){
 // the cloud recorder learns every slot around the clock; the page adopts its newer learned settings so every device uses the same model
 let cloudAt=0;
 async function syncCloudLearning(){if(!onWeb||Date.now()-cloudAt<600000)return;cloudAt=Date.now();
-  try{const st=JSON.parse(await getText('data/engine/state.json')),ct=st.cld_tune&&JSON.parse(st.cld_tune);if(!ct||!ct.upd)return;
+  try{const st=JSON.parse(await getText('data/engine/state.json')),ct=st.cld_tune&&JSON.parse(st.cld_tune);
+    if(st.cld_locks_v1){try{const cl=JSON.parse(st.cld_locks_v1);for(const sy in cl)for(const S in cl[sy]){const L2=slotLocks[sy]||(slotLocks[sy]={});if(!L2[S])L2[S]=cl[sy][S]}localStorage.setItem(LOCK_KEY,JSON.stringify(slotLocks))}catch(e){}}   // the cloud's official calls for slots this page didn't see start
+    if(!ct||!ct.upd)return;
     if(ct.upd>(tune.upd||0)&&ct.upd>(tune.cloudUpd||0)){Object.assign(tune,ct,{cloudUpd:ct.upd,upd:ct.upd});try{localStorage.setItem('cld_tune',JSON.stringify(tune))}catch(e){}
       if(st.cld_meth){try{Object.assign(methSel,JSON.parse(st.cld_meth))}catch(e){}}for(const k in methCache)delete methCache[k];srcLog['Cloud learning']={ok:true,at:Date.now()}}}catch(e){}}
 function autoTick(){let add=0;const have=new Set(autoLog.map(x=>x.sym+'|'+x.S));
-  for(const[id,sym]of COINS){for(const w of(wfCalls[id]||[])){if(have.has(sym+'|'+w.S))continue;const lk=slotLocks[sym]&&slotLocks[sym][w.S],call=lk?lk.side:w.call;   // the call that was shown live wins over the replay
+  for(const[id,sym]of COINS){for(const w of(wfCalls[id]||[])){if(have.has(sym+'|'+w.S))continue;const lk=(slotLocks[sym]&&slotLocks[sym][w.S])||(repoPage[sym]&&repoPage[sym][w.S]&&repoPage[sym][w.S].call?{side:repoPage[sym][w.S].call}:null),call=lk?lk.side:w.call;   // the call that was shown live wins over the replay
     autoLog.push({sym,S:w.S,call,m:lk?'live official call':w.m,mk:w.mk,ok:call===w.mk,conf:w.conf,src:lk?'live':'page'});have.add(sym+'|'+w.S);add++}}
   if(add){autoLog.sort((a,b)=>a.S-b.S);autoLog=autoLog.filter(x=>Date.now()-x.S<14*86400e3).slice(-6000);try{localStorage.setItem(AUTO_KEY,JSON.stringify(autoLog))}catch(e){}}return add}
 let repoSwAt=0;
@@ -2474,7 +2484,41 @@ async function loadSlotReadings(force){
     const o=repoRead[r.coin]||(repoRead[r.coin]={});o[S]={mix:r.book_mix===''?null:+r.book_mix,cvd:r.cvd_ratio===''||+r.cvd_cover<0.3?null:+r.cvd_ratio,oi:+r.open_interest||null,px:+r.mark_price||null,t};n++;
     if(o[S].oi&&o[S].px){const s2=oiSeries[r.coin]||(oiSeries[r.coin]=[]);s2.push({t,oi:o[S].oi,px:o[S].px})}}}catch(e){}}
   for(const k in oiSeries){const m=new Map();for(const x of oiSeries[k])m.set(Math.round(x.t/60000),x);oiSeries[k]=[...m.values()].sort((a,b)=>a.t-b.t)}
-  if(n){srcLog['Saved pre-slot readings']={ok:true,at:Date.now()};for(const k in slotCache)delete slotCache[k]}}
+  await loadPageShared();n+=Object.values(repoPage).reduce((a,o)=>a+Object.keys(o).length,0);
+  if(n){srcLog['Saved pre-slot readings']={ok:true,at:Date.now()};for(const k in slotCache)delete slotCache[k]}try{renderShare()}catch(e){}}
+/* ---- page → cloud sharing: this page's own readings go to data/page/readings_YYYY-MM-DD.json (one file per UTC day, merged by every device);
+   the cloud engine and every page load them into the replay, so all of them learn from the same record. ---- */
+const GH=(()=>{const h=location.hostname||'',m=h.match(/^([^.]+)\.github\.io$/i),seg=(location.pathname||'').split('/').filter(Boolean)[0];return{owner:m?m[1]:'uncletyler55',repo:m&&seg?seg:'Coin-n-Me'}})();
+let ghTok='';try{ghTok=localStorage.getItem('cld_gh_tok')||sessionStorage.getItem('cld_gh_tok')||''}catch(e){}
+let shUp={};try{shUp=JSON.parse(localStorage.getItem('cld_share_up'))||{}}catch(e){}
+const b64e=t=>btoa(unescape(encodeURIComponent(t))),b64d=t=>decodeURIComponent(escape(atob(t.replace(/\n/g,''))));
+async function ghFile(path,method,body){const r=await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${path}`+(method==='GET'?'?ref=main&t='+Date.now():''),{method,headers:{Authorization:'Bearer '+ghTok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});return r}
+function pageReadings(){   // this browser's readings taken before each slot, plus the official call it showed
+  const out=[],since=Date.now()-6*3600e3;
+  for(const[,sym]of COINS){const S=new Set([...Object.keys(bookHist[sym]||{}),...Object.keys(cvdHist[sym]||{}),...Object.keys(slotLocks[sym]||{})].map(Number).filter(x=>x>=since&&x<=Date.now()+900000));
+    for(const s of S){const b=(bookHist[sym]||{})[s],c=(cvdHist[sym]||{})[s],l=(slotLocks[sym]||{})[s];out.push({S:s,sym,mix:b?b.mix:null,d5:b?b.d5:null,r15:c?c.r15:null,r60:c?c.r60:null,liq:c?c.liq:null,call:l?l.side:null})}}
+  return out}
+async function shareToCloud(manual){
+  if(!ghTok||!onWeb)return;const rows=pageReadings().filter(r=>manual||!shUp[r.sym+'|'+r.S]);if(!rows.length){if(manual)shNote('Nothing new to send yet.');return}
+  const byDay={};for(const r of rows)(byDay[new Date(r.S).toISOString().slice(0,10)]||=[]).push(r);let sent=0;
+  for(const[d,rs]of Object.entries(byDay)){const path=`data/page/readings_${d}.json`;
+    for(let k=0;k<3;k++){try{const g=await ghFile(path,'GET');let cur={rows:[]},sha;if(g.status===401||g.status===403){shNote('GitHub refused the token (check it has Contents: Read and write on Coin-n-Me).',true);return}
+        if(g.ok){const j=await g.json();sha=j.sha;try{cur=JSON.parse(b64d(j.content))}catch(e){}}
+        const m=new Map((cur.rows||[]).map(x=>[x.sym+'|'+x.S,x]));for(const r of rs){const o=m.get(r.sym+'|'+r.S)||{};m.set(r.sym+'|'+r.S,Object.fromEntries(Object.entries({...o,...r}).map(([a,v])=>[a,v==null?o[a]??null:v])))}
+        const body={message:`page data: ${rs.length} readings for ${d}`,content:b64e(JSON.stringify({rows:[...m.values()].sort((a,b)=>a.S-b.S||a.sym.localeCompare(b.sym))})),branch:'main'};if(sha)body.sha=sha;
+        const p=await ghFile(path,'PUT',body);if(p.ok){for(const r of rs)shUp[r.sym+'|'+r.S]=1;sent+=rs.length;break}if(p.status!==409&&p.status!==422){shNote(`GitHub said ${p.status} while saving.`,true);return}}catch(e){shNote('Could not reach GitHub.',true);return}}}
+  for(const k in shUp)if(Date.now()-k.split('|')[1]>8*86400e3)delete shUp[k];try{localStorage.setItem('cld_share_up',JSON.stringify(shUp))}catch(e){}
+  srcLog['Page → cloud']={ok:true,at:Date.now()};shNote(`Sent ${sent} readings to the cloud at ${hm(Date.now())}.`)}
+const repoPage={};
+async function loadPageShared(){   // readings shared by any device (also read by the cloud engine)
+  for(let k=8;k>=0;k--){const d=new Date(Date.now()-k*86400e3).toISOString().slice(0,10);try{const j=JSON.parse(await getText(`data/page/readings_${d}.json`));for(const r of j.rows||[]){if(!r||!r.S||!r.sym)continue;(repoPage[r.sym]||(repoPage[r.sym]={}))[r.S]=r}}catch(e){}}}
+function shNote(t,bad){const el=$('shLog');if(el)el.innerHTML=`<span class="${bad?'dn':''}">${esc(t)}</span>`}
+function renderShare(){const el=$('shStat');if(!el)return;const n=Object.values(repoPage).reduce((a,o)=>a+Object.keys(o).length,0),c=srcLog['Cloud learning'];
+  el.textContent=`Cloud → page: ${c&&c.ok?'learned settings synced '+hm(c.at):'waiting'} · shared device readings loaded: ${n} · Page → cloud: ${ghTok?'on':'off (add a token)'}`}
+function initShare(){if(!$('shSave'))return;$('shRem').checked=!!(()=>{try{return localStorage.getItem('cld_gh_tok')}catch(e){}})();
+  $('shSave').addEventListener('click',()=>{const v=$('shTok').value.trim();if(v){ghTok=v;try{if($('shRem').checked)localStorage.setItem('cld_gh_tok',v);else{sessionStorage.setItem('cld_gh_tok',v);localStorage.removeItem('cld_gh_tok')}}catch(e){}$('shTok').value=''}shareToCloud(true);renderShare()});
+  $('shClear').addEventListener('click',()=>{ghTok='';try{localStorage.removeItem('cld_gh_tok');sessionStorage.removeItem('cld_gh_tok')}catch(e){}shNote('Token forgotten. Page → cloud sharing is off.');renderShare()});renderShare()}
+setInterval(()=>{const m=new Date().getMinutes();if(ghTok&&(m===2||m===32))shareToCloud(false)},60000);   // every 30 min, just after a slot starts
 /* ---- user's own LONG/SHORT calls, graded like the dashboard's and charted ---- */
 const MY_KEY='cld_mycalls_v1';let myCalls=[],myH=null,myF='all',myFH='all';try{myCalls=JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){}
 const saveMy=()=>{try{localStorage.setItem(MY_KEY,JSON.stringify(myCalls.slice(-2000)))}catch(e){}};
@@ -2577,7 +2621,7 @@ $('csv').addEventListener('click',saveCSV);
 document.addEventListener('click',e=>{if(e.target.id==='lreset'){loop={w:{},rounds:[],grades:[],target:0,n:0,goalAt:null};saveLoop();loopTick();renderLoop()}});
 setInterval(()=>{cd--;if(cd<=0)refresh(false);if(dirH&&Date.now()-lastSave>300000&&!busy)saveAll();$('cd').textContent=Math.max(cd,0);const l=$('lcd');if(l&&loop.target)l.textContent=mmss(loop.target-Date.now())},1000);
 const ro=new ResizeObserver(()=>{try{renderMine();renderBook();renderFunding()}catch(e){}drawCandles();drawCompare();drawFlow();renderLink();if(mode==='swing')drawSwingChart(swNow[swSel])});ro.observe($('swChart'));ro.observe($('myChart'));ro.observe($('bkChart'));ro.observe($('fdChart'));ro.observe($('linkC'));ro.observe($('candles'));ro.observe($('compare'));ro.observe($('flow'));
-initAlerts();initRisk();initRecorder();setMode(mode);initChat();try{initFees()}catch(e){console.error(e)}wsConnect();bookConnect();for(const[id]of COINS)bookPoll(id);liqConnect();
+initAlerts();initRisk();initRecorder();setMode(mode);initChat();try{initFees()}catch(e){console.error(e)}try{initShare()}catch(e){console.error(e)}wsConnect();bookConnect();for(const[id]of COINS)bookPoll(id);liqConnect();
 document.addEventListener('click',e=>{const lw=e.target.closest('#linkW button');if(lw){setLinkW(+lw.dataset.w);return}});
 renderLinkW();
 document.addEventListener('click',e=>{const mb=e.target.closest('#modeSw button');if(mb){setMode(mb.dataset.mode);return}const tb=e.target.closest('#swTf button');if(tb){swTf=tb.dataset.tf;document.querySelectorAll('#swTf button').forEach(b=>b.classList.toggle('on',b===tb));renderSwing();return}const sc=e.target.closest('[data-sw]');if(sc){swSel=sc.dataset.sw;renderSwing();return}if(e.target.id==='bTune'){autoTune(true);for(const[id]of COINS)recNow[id]=recommend(id);renderRecs();return}if(e.target.id==='tReset'){tune={thr:20,m:{},log:[],c:{}};for(const[,sm]of COINS)TC(sm);saveTune();for(const[id]of COINS)recNow[id]=recommend(id);renderRecs()}});
