@@ -656,3 +656,9 @@ These planted patterns are far cleaner than real markets.
 - User choice: tune BTC, ETH and SOL separately. Each coin has its own signal weights, trade bar and 90% status (accuracy from its every-slot calls over the last 24 h, or its official calls if fewer than 20).
 - A wrong call re-weights only that coin's signals and raises only that coin's bar, and only while that coin is under 90%. Hourly auto-tune runs per coin on that coin's older slots and is kept only if it does better on that coin's newer slots. The walk-forward method competition and the automatic slot calls use each coin's own weights.
 - Starting point: the previous shared settings, copied to each coin.
+
+## Swing recommendation every 15 minutes [ADDED]
+- User rule: swing mode gives a LONG/SHORT recommendation for each coin every 15-minute slot. The forming daily, 6-hour and 1-hour candles are updated to the live price first, so each slot's call uses the current price (the setups themselves still come from closed candles).
+- Each slot's call is logged with entry, stop and target and graded two ways: direction after 3 days (✓/✗ on the card) and target-or-stop first within 10 days. Kept 21 days.
+- Cloud engine writes the current slot's swing calls to data/calls/swing_calls.csv every run; the page merges them, so slots are covered while the page is closed (when GitHub runs the job).
+- Expect the call to change rarely between slots: swing signals move with daily and 6-hour candles, not 15-minute ones.

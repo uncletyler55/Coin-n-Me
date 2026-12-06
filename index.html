@@ -1196,10 +1196,13 @@ const swNow={};
 function swingTick(){
   const now=Date.now();
   for(const[id,sym]of COINS){const S=swingData[id];let A=null;
+    // bring the forming daily / 6-hour / 1-hour candles up to the live price, so each 15-min recommendation uses the current price
+    const lp=live[id]&&live[id].price;if(S&&lp)for(const[a,sp]of[[S.d,86400e3],[S.h,S.hms],[S.h1,3600e3]]){const c=a&&a[a.length-1];if(c&&c.t+sp>now&&c.t<=now){c.c=lp;if(lp>c.h)c.h=lp;if(lp<c.l)c.l=lp}}
     if(S){const st=swPick(id,sym),m=swM(st.active);if(m.k==='full')A=swingAnalyze(id);else{let d=0;try{d=m.dir(id,S,now)}catch(e){}A=swingAnalyze(id,null,d||null,d?swMName(m.k,sym):null)}if(A)A.method=m.k}
     swNow[id]=A;if(!S)continue;
-    if(A){const slot=Math.floor(now/S.hms);if(!swLog.some(x=>x.sym===sym&&x.slot===slot))
-      swLog.push({sym,slot,t:now,side:A.call,method:A.method,entry:A.plan.entry,stop:A.plan.stop,target:A.plan.target,rd:A.plan.R,cost:A.now*2*((risk.fee||0)+(risk.slip||0))/100,type:A.plan.type,score:Math.round(A.score),low:A.lowConf})}
+    // one swing recommendation per coin every 15-minute slot (user rule), graded 3 days later and by target/stop within 10 days
+    if(A){const slot=Math.floor(now/900000);if(!swLog.some(x=>x.sym===sym&&x.q&&x.slot===slot))
+      swLog.push({sym,slot,q:1,t:now,side:A.call,method:A.method,entry:A.plan.entry,stop:A.plan.stop,target:A.plan.target,rd:A.plan.R,cost:A.now*2*((risk.fee||0)+(risk.slip||0))/100,type:A.plan.type,score:Math.round(A.score),low:A.lowConf})}
     for(const x of swLog.filter(y=>y.sym===sym&&!y.res)){
       const after=S.h.filter(c=>c.t+S.hms>x.t),dir=x.side==='LONG'?1:-1;let res=null,px=null;
       for(const c of after){if(c===S.h[S.h.length-1]&&c.t+S.hms>now)break;const lo=dir>0?c.l:c.h,hi=dir>0?c.h:c.l;
@@ -1208,7 +1211,7 @@ function swingTick(){
       if(res){x.res=res;x.exit=px;x.R=(dir*(px-x.entry)-(x.cost||0))/x.rd;x.win=x.R>0}
       if(x.dir3==null&&now-x.t>=3*86400e3){const c3=S.h.find(c=>c.t>=x.t+3*86400e3);if(c3)x.dir3=dir*(c3.c-x.entry)>0}}
   }
-  swLog=swLog.filter(x=>now-x.t<120*86400e3).slice(-1000);try{localStorage.setItem(SW_KEY,JSON.stringify(swLog))}catch(e){}
+  swLog=swLog.filter(x=>now-x.t<(x.q?21:120)*86400e3).slice(-7000);try{localStorage.setItem(SW_KEY,JSON.stringify(swLog))}catch(e){}
 }
 function renderSwing(){
   if(mode!=='swing')return;
@@ -1218,13 +1221,15 @@ function renderSwing(){
     const dAll=swLog.filter(x=>x.sym===sym&&x.res&&x.res!=='skip'),d=dAll.filter(x=>!x.low),dl=dAll.filter(x=>x.low),w=d.filter(x=>x.win).length,wl=dl.filter(x=>x.win).length,d3=swLog.filter(x=>x.sym===sym&&x.dir3!=null&&!x.low),w3=d3.filter(x=>x.dir3).length;
     return`<div class="card${id===swSel?' on':''}" data-sw="${id}">
       <div class="fch"><b>${sym}</b><span class="tag ${tc}">Daily trend: ${A.trend==='Up'?'▲ Up':A.trend==='Down'?'▼ Down':'■ Sideways'}</span></div>
+      ${(()=>{const S0=Math.floor(Date.now()/900000)*900000,cur=swLog.find(x=>x.sym===sym&&x.q&&x.slot===S0/900000),prev=swLog.filter(x=>x.sym===sym&&x.q&&x.slot<S0/900000).slice(-1)[0],g=swLog.filter(x=>x.sym===sym&&x.q&&x.dir3!=null),w=g.filter(x=>x.dir3).length;
+        return`<div style="font-size:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between"><span><b>Swing call for ${hm(S0)}–${hm(S0+900000)}</b> <span class="mute">· new call every 15 min · next in ${mmss(S0+900000-Date.now())}</span></span><span class="mute">${prev&&prev.side!==A.call?`changed from ${prev.side}`:prev?`same as last slot`:''}${g.length?` · 15-min swing calls right ${w}/${g.length} (${Math.round(w/g.length*100)}%) after 3 days`:''}</span></div>`})()}
       <div class="fbig"><span class="call2 ${c}" style="font-size:30px">${A.call==='LONG'?'▲ LONG':'▼ SHORT'}</span>${A.lowConf?'<span class="tag" style="border-color:rgba(240,180,41,.6);color:#f0d68a">Low confidence</span>':''}<span class="mute">score ${A.score>=0?'+':''}${A.score.toFixed(0)}</span></div>
       <div style="font-size:13px">${esc(A.why)}</div>
       ${A.plan?`<div class="lvl"><div>Entry<b>${esc(fmtP(A.plan.entry))}</b></div><div>Stop<b class="dn">${esc(fmtP(A.plan.stop))}</b></div><div>Target (${A.plan.rr.toFixed(1)}R)<b class="up">${esc(fmtP(A.plan.target))}</b></div></div>`:''}
       <div class="lvl"><div>Support<b>${A.sup?esc(fmtP(A.sup.p)):'—'}</b></div><div>Price<b>${esc(fmtP(A.now))}</b></div><div>Resistance<b>${A.res?esc(fmtP(A.res.p)):'—'}</b></div></div>
-      ${(()=>{const st=swMeth[sym]||{active:'full'},E=swEv[id],r=E&&E.res[st.active],mk=swLog.filter(x=>x.sym===sym).slice(-12).reverse();
+      ${(()=>{const st=swMeth[sym]||{active:'full'},E=swEv[id],r=E&&E.res[st.active],mk=swLog.filter(x=>x.sym===sym&&x.q).slice(-16).reverse();
         return`<div class="rrec"><b>Method: ${esc(swMName(st.active,sym))}</b>${r&&r.n?` · right ${r.ok} of ${r.n} recent calls (${Math.round(r.rate*100)}%), wrong ${Math.round((1-r.rate)*100)}%${1-r.rate>SW_BAD?' <span class="dn">(over 75% wrong: will be replaced)</span>':''}`:''}
-        ${mk.length?`<br>Your calls (newest first, checked 3 days later): ${mk.map(x=>`<span title="${new Date(x.t).toLocaleString()} · ${x.side}${x.method?' · '+esc(swM(x.method).name):''}" class="${x.dir3==null?'mute':x.dir3?'up':'dn'}">${x.dir3==null?'·':x.dir3?'✓':'✗'}</span>`).join(' ')}`:''}</div>`})()}
+        ${mk.length?`<br>Recent 15-min swing calls (newest first, ✓/✗ = right/wrong 3 days later): ${mk.map(x=>`<span title="${new Date(x.t).toLocaleString()} · ${x.side}${x.method?' · '+esc(swM(x.method).name):''}" class="${x.dir3==null?'mute':x.dir3?'up':'dn'}">${x.dir3==null?'·':x.dir3?'✓':'✗'}</span>`).join(' ')}`:''}</div>`})()}
       <div class="rrec">${d.length?`Normal confidence: ${w} of ${d.length} won (${Math.round(w/d.length*100)}%), ${d.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:'No graded normal-confidence swing calls yet'}${d3.length?` · direction after 3 days ${w3}/${d3.length}`:''}${dl.length?`<br>Low confidence: ${wl} of ${dl.length} won (${Math.round(wl/dl.length*100)}%), ${dl.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:''}</div></div>`}).join('');
   const A=swNow[swSel];
   $('swTitle').textContent=A?`${A.sym} · ${swTf==='d'?'daily':swTf==='1'?'1-hour':A.S.hl} candles · ${A.S.src}`:'—';
@@ -1620,6 +1625,12 @@ const AUTO_KEY='cld_auto_v1';let autoLog=[];try{autoLog=JSON.parse(localStorage.
 function autoTick(){let add=0;const have=new Set(autoLog.map(x=>x.sym+'|'+x.S));
   for(const[id,sym]of COINS){for(const w of(wfCalls[id]||[])){if(have.has(sym+'|'+w.S))continue;autoLog.push({sym,S:w.S,call:w.call,m:w.m,mk:w.mk,ok:w.call===w.mk,conf:w.conf,src:'page'});have.add(sym+'|'+w.S);add++}}
   if(add){autoLog.sort((a,b)=>a.S-b.S);autoLog=autoLog.filter(x=>Date.now()-x.S<14*86400e3).slice(-6000);try{localStorage.setItem(AUTO_KEY,JSON.stringify(autoLog))}catch(e){}}return add}
+let repoSwAt=0;
+async function loadRepoSwing(){if(!onWeb||Date.now()-repoSwAt<300000)return;repoSwAt=Date.now();
+  try{const rows=parseCSV(await getText('data/calls/swing_calls.csv')),have=new Set(swLog.filter(x=>x.q).map(x=>x.sym+'|'+x.slot));let add=0;
+    for(const r of rows){const slot=+r.slot;if(!slot||have.has(r.coin+'|'+slot))continue;
+      swLog.push({sym:r.coin,slot,q:1,t:Date.parse(r.time_utc),side:r.call,method:r.method,entry:+r.entry,stop:+r.stop,target:+r.target,rd:Math.abs(+r.entry-+r.stop),cost:0,type:r.setup,score:+r.score,low:r.low_confidence==='1',src:'cloud'});have.add(r.coin+'|'+slot);add++}
+    if(add){swLog.sort((a,b)=>a.t-b.t);try{localStorage.setItem(SW_KEY,JSON.stringify(swLog))}catch(e){}}}catch(e){}}
 let repoCallsAt=0;
 async function loadRepoCalls(){if(!onWeb||Date.now()-repoCallsAt<300000)return;repoCallsAt=Date.now();
   try{const rows=parseCSV(await getText('data/calls/auto_calls.csv')),have=new Set(autoLog.map(x=>x.sym+'|'+x.S));let add=0;
@@ -2315,7 +2326,7 @@ function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}try{ren
 
 let busy=false;
 async function refresh(full){if(busy)return;busy=true;cd=TICK;
-  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadFunding(full)]);tickN++;
+  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full)]);tickN++;
   try{loopTick()}catch(e){console.error(e)}
   try{alertsTick()}catch(e){console.error(e)}
   try{recTick()}catch(e){console.error(e)}

@@ -31,7 +31,7 @@ globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k,
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing};\n}';
 new Function(js)();
 
 (async () => {
@@ -66,6 +66,17 @@ new Function(js)();
   }
   if (fr.length) fs.appendFileSync(FCSV, fr.join('\n') + '\n');
   console.log(`funding rates saved: ${fr.length}`);
+
+  // swing recommendation for this 15-minute slot (LONG/SHORT with entry, stop, target); the page merges and grades these
+  try { await E.loadSwing(false); E.swingTick(); } catch (e) {}
+  const SCSV = path.join(DIR, 'calls', 'swing_calls.csv');
+  fs.mkdirSync(path.dirname(SCSV), { recursive: true });
+  let sText = ''; try { sText = fs.readFileSync(SCSV, 'utf8'); } catch (e) {}
+  if (!sText) fs.writeFileSync(SCSV, 'coin,slot,time_utc,call,method,setup,entry,stop,target,score,low_confidence\n');
+  const sHave = new Set(sText.trim().split(/\r?\n/).slice(1).map(l => { const v = l.split(','); return v[0] + '|' + v[1]; }));
+  const sw = E.swLog.filter(x => x.q && !sHave.has(x.sym + '|' + x.slot)).map(x => [x.sym, x.slot, new Date(x.t).toISOString().slice(0, 19) + 'Z', x.side, `"${x.method || ''}"`, `"${String(x.type || '').replace(/"/g, "'")}"`, x.entry, x.stop, x.target, x.score, x.low ? 1 : 0].join(','));
+  if (sw.length) fs.appendFileSync(SCSV, sw.join('\n') + '\n');
+  console.log(`swing calls saved: ${sw.length}`);
 
   // append new calls to the CSV (never rewrite old rows)
   fs.mkdirSync(path.dirname(CSV), { recursive: true });
