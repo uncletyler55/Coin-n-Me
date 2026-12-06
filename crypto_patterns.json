@@ -1,0 +1,1441 @@
+{
+ "schema_version": "1.0",
+ "source": [
+  {
+   "title": "The Ultimate Chart Patterns Trading Course (Expert In 1 Hour)",
+   "presenter": "Rayner Teo",
+   "url": "https://www.youtube.com/watch?v=sWTnFS10tdQ"
+  },
+  {
+   "id": "video_2",
+   "title": "Wisetrade chart-patterns episode (title/URL not in transcript)",
+   "note": "exact entry/stop rules are in a paid guide, not in the video"
+  },
+  {
+   "id": "video_3",
+   "title": "Swing trading explainer (title/URL not in transcript)",
+   "market": "stocks, days-to-weeks horizon",
+   "note": "introductory; risk rules stated explicitly"
+  },
+  {
+   "id": "video_4",
+   "title": "Pullback swing-trading strategy video (title/URL not in transcript)",
+   "timeframes": [
+    "1h",
+    "4h",
+    "daily"
+   ],
+   "note": "contains broker / paid-room promotion; performance claims not evidenced"
+  }
+ ],
+ "disclaimers": [
+  "No success rates are given by the video; none are stored here.",
+  "'source':'added' entries are untested assumptions.",
+  "Volume is not discussed in the video; all volume rules are added.",
+  "Research and paper trading only."
+ ],
+ "markets": [
+  "BTC",
+  "ETH",
+  "SOL"
+ ],
+ "timeframes": {
+  "source": "added",
+  "context": "4h (built from 1h)",
+  "pattern": [
+   "15m",
+   "1h"
+  ],
+  "entry": "15m",
+  "note": "crypto is 24/7; candles in UTC"
+ },
+ "parameters": {
+  "source": "added",
+  "atr_period": 20,
+  "atr_period_source": "video",
+  "atr_type": "SMA",
+  "atr_type_source": "video",
+  "stop_buffer_atr": 1.0,
+  "stop_buffer_source": "video",
+  "level_tol": "max(0.5*ATR20, 0.0025*price)",
+  "breakout_close_beyond_atr": 0.1,
+  "retest_within_atr": 0.5,
+  "retest_max_bars": 12,
+  "buildup": {
+   "bars": [
+    6,
+    16
+   ],
+   "max_range_atr": 1.5,
+   "atr5_over_atr20_max": 0.7,
+   "max_distance_to_level_atr": 1.0
+  },
+  "hammer": {
+   "lower_wick_min_x_body": 2.0,
+   "upper_wick_max_x_body": 0.5,
+   "close_in_top_fraction": 0.333
+  },
+  "volume": {
+   "source": "added",
+   "breakout_min_x_median96": 1.5,
+   "buildup_volume_declining": true,
+   "retest_volume_below_breakout": true
+  },
+  "trend": {
+   "pivots": 4,
+   "htf_ma": 50
+  },
+  "trail_ma": {
+   "reversal_patterns": 50,
+   "T6": 20,
+   "source": "video"
+  },
+  "swing_method": "zigzag",
+  "zigzag_atr": 1.5,
+  "swing_note": "fractal pivots (k=3) were too noisy on 15m; a swing is known only once price reverses zigzag_atr*ATR"
+ },
+ "risk": {
+  "risk_per_trade_pct": 1.0,
+  "risk_source": "video",
+  "position_size": "equity*risk / (|entry-stop| + costs)",
+  "daily_loss_limit_R": -3,
+  "max_concurrent_correlated_risk_pct": 1.0,
+  "volatility_filter": {
+   "atr20_vs_7d_median_max": 2.5,
+   "atr20_vs_7d_median_min": 0.4
+  },
+  "min_stop_vs_roundtrip_cost": 4.0,
+  "partial_exit": {
+   "source": "video",
+   "text": "take half at target 1; rest worst case ~break-even"
+  },
+  "source": "added",
+  "min_reward_risk": {
+   "source": "added",
+   "from_concept": "reward_vs_risk (video_3)",
+   "default": null,
+   "suggested_test": 1.5,
+   "cli": "--min-rr"
+  }
+ },
+ "costs": {
+  "source": "added",
+  "fee_pct_per_side": 0.1,
+  "slippage_pct_per_fill": 0.02,
+  "note": "placeholders: replace with your exchange fee tier"
+ },
+ "backtest": {
+  "source": "added",
+  "fill": "next bar open + slippage",
+  "both_hit_same_bar": "assume stop first",
+  "pivot_delay_bars": "swing known only when the ZigZag reversal threshold is crossed",
+  "split": {
+   "train": 0.7,
+   "test": 0.3
+  },
+  "min_oos_trades": 30,
+  "metrics": [
+   "trades",
+   "win_rate",
+   "avg_R",
+   "expectancy_R",
+   "profit_factor",
+   "max_drawdown_R",
+   "avg_bars_held",
+   "hit_target1_pct"
+  ],
+  "baselines": [
+   "T0 on same instances",
+   "random entry, same side and R distances"
+  ]
+ },
+ "techniques": [
+  {
+   "id": "T0",
+   "name": "Neckline break (baseline)",
+   "source": "video",
+   "video_says": "not recommended alone: false breaks and wide stops",
+   "rule": "enter next open after close beyond neckline; stop 1 ATR beyond pattern extreme",
+   "use": "baseline only"
+  },
+  {
+   "id": "T1",
+   "name": "Break and retest",
+   "source": "video",
+   "rule": "after breakout, retest within 0.5 ATR of level within 12 bars, trigger candle (hammer/shooting star) closing on breakout side, enter next open, stop 1 ATR beyond trigger extreme",
+   "numbers_source": "added"
+  },
+  {
+   "id": "T2",
+   "name": "First pullback",
+   "source": "video",
+   "rule": "after breakout, first counter-move; enter on close beyond pullback extreme; stop 1 ATR beyond pullback's opposite extreme",
+   "numbers_source": "added"
+  },
+  {
+   "id": "T3",
+   "name": "Breakout from build-up",
+   "source": "video",
+   "rule": "build-up at level; stop order at build-up edge; stop 1 ATR beyond far side of build-up"
+  },
+  {
+   "id": "T4",
+   "name": "Rejection before neckline (double-top false break)",
+   "source": "video",
+   "rule": "HTF downtrend + HTF resistance + second top within tolerance + shooting star; enter next open; stop high + 1 ATR; T1 neckline (50%), T2 extreme swing low"
+  },
+  {
+   "id": "T5",
+   "name": "False break of swing extreme",
+   "source": "video",
+   "rule": "low pierces swing low by >0.1 ATR then closes back above within 1-2 bars at HTF area of value; enter next open; stop 1 ATR below new low",
+   "numbers_source": "added"
+  },
+  {
+   "id": "T6",
+   "name": "Build-up after breakdown (MA catch-up)",
+   "source": "video",
+   "rule": "after breakdown, >=4-bar build-up, 20-MA within 0.5 ATR of price, enter on close below build-up low; stop build-up high + 1 ATR; exit on close above 20-MA or measured move",
+   "numbers_source": "added"
+  },
+  {
+   "id": "T7",
+   "name": "Trend-reversal breakout",
+   "source": "video",
+   "rule": "ascending triangle >=80 bars at HTF support after downtrend with right-edge build-up; buy stop above recent swing high; stop 1 ATR below swing low; trail with 50-MA"
+  },
+  {
+   "id": "PB50",
+   "name": "Discounted pullback entry",
+   "source": "video_4",
+   "rule": "trend by 50 EMA; >=3-candle pullback; retrace >= 50% of the impulse; at a look-left level or flip zone (EMA confluence a plus); enter on an engulfing candle; stop below level/wick/EMA; target the impulse's swing high",
+   "status": "coded: dashboard swing mode (1-hour checklist) and pattern_backtest.py"
+  }
+ ],
+ "patterns": [
+  {
+   "id": "double_top",
+   "name": "Double top",
+   "type": "reversal",
+   "bias": "bearish",
+   "video_ts": "1:30-3:56, 46:35-52:42",
+   "formation": {
+    "source": "video",
+    "text": "Uptrend, pullback, retest of the high, pullback; still bullish until the neckline breaks."
+   },
+   "detection": {
+    "source": "added",
+    "prior_trend": "up",
+    "pivots": [
+     "H",
+     "L",
+     "H"
+    ],
+    "tops_within": "level_tol",
+    "bars_between_tops": [
+     8,
+     120
+    ],
+    "min_trough_depth_atr": 1.5,
+    "neckline": "lowest low between tops"
+   },
+   "confirmation": [
+    {
+     "source": "video",
+     "rule": "close below neckline"
+    },
+    {
+     "source": "added",
+     "rule": "breakout volume >= 1.5x median(96)"
+    },
+    {
+     "source": "added",
+     "rule": "tops at a 1h/4h resistance"
+    }
+   ],
+   "entries": [
+    {
+     "technique": "T1",
+     "source": "video"
+    },
+    {
+     "technique": "T4",
+     "source": "video"
+    },
+    {
+     "technique": "T2",
+     "source": "added"
+    }
+   ],
+   "invalidation": [
+    {
+     "source": "added",
+     "rule": "close > max(tops) + 0.5*ATR"
+    },
+    {
+     "source": "added",
+     "rule": "close back above neckline after breakdown"
+    }
+   ],
+   "exits": [
+    {
+     "source": "video",
+     "rule": "T4: 50% at neckline, rest at extreme swing low"
+    },
+    {
+     "source": "video",
+     "rule": "swing target"
+    },
+    {
+     "source": "video",
+     "rule": "measured move = neckline - height"
+    }
+   ],
+   "failures": [
+    {
+     "source": "video",
+     "text": "break below neckline then quick reversal (false breakout)"
+    },
+    {
+     "source": "video",
+     "text": "neckline acts as support and price bounces"
+    },
+    {
+     "source": "added",
+     "text": "single-wick neckline breaks on 15m are noise"
+    }
+   ]
+  },
+  {
+   "id": "double_bottom",
+   "name": "Double bottom",
+   "type": "reversal",
+   "bias": "bullish",
+   "video_ts": "4:05-6:05, 52:52-59:50",
+   "mirror_of": "double_top",
+   "note": {
+    "source": "added",
+    "text": "Same rules as mirror_of with highs/lows and up/down swapped."
+   },
+   "extra": [
+    {
+     "source": "video",
+     "rule": "Strategy 2: T5 false break at higher-timeframe support, target 1 before recent high, target 2 at measured move"
+    }
+   ]
+  },
+  {
+   "id": "head_shoulders",
+   "name": "Head and shoulders",
+   "type": "reversal",
+   "bias": "bearish",
+   "video_ts": "6:13-9:57, 1:07:31-1:12:50",
+   "formation": {
+    "source": "video",
+    "text": "Uptrend; three peaks with the middle highest; right shoulder fails below the head; asymmetry allowed."
+   },
+   "detection": {
+    "source": "added",
+    "prior_trend": "up",
+    "pivots": [
+     "H",
+     "L",
+     "H",
+     "L",
+     "H"
+    ],
+    "head_above_shoulders_atr": 1.0,
+    "shoulder_diff_max_atr": 1.5,
+    "neckline": "line through the two troughs",
+    "neck_slope_max_atr_per_10_bars": 0.3
+   },
+   "confirmation": [
+    {
+     "source": "video",
+     "rule": "close below neckline"
+    },
+    {
+     "source": "added",
+     "rule": "breakout volume >= 1.5x median(96)"
+    }
+   ],
+   "entries": [
+    {
+     "technique": "T1",
+     "source": "video"
+    },
+    {
+     "technique": "T2",
+     "source": "video"
+    },
+    {
+     "technique": "T6",
+     "source": "video"
+    }
+   ],
+   "avoid": [
+    {
+     "source": "video",
+     "rule": "T0 with stop above the head: stop too wide"
+    }
+   ],
+   "invalidation": [
+    {
+     "source": "video",
+     "rule": "price rallies above the head"
+    },
+    {
+     "source": "added",
+     "rule": "close back above neckline after breakdown"
+    }
+   ],
+   "exits": [
+    {
+     "source": "video",
+     "rule": "T6: exit on close above 20-period MA"
+    },
+    {
+     "source": "video",
+     "rule": "measured move / 2.0 trend-based Fibonacci extension"
+    }
+   ],
+   "failures": [
+    {
+     "source": "video",
+     "text": "neckline retest holds as support"
+    },
+    {
+     "source": "added",
+     "text": "right shoulder turns into a range on 15m"
+    }
+   ]
+  },
+  {
+   "id": "inverse_head_shoulders",
+   "name": "Inverse head and shoulders",
+   "type": "reversal",
+   "bias": "bullish",
+   "video_ts": "10:04-15:02",
+   "mirror_of": "head_shoulders",
+   "note": {
+    "source": "added",
+    "text": "Same rules as mirror_of with highs/lows and up/down swapped."
+   },
+   "extra": [
+    {
+     "source": "video",
+     "rule": "breakout entry acceptable only with a build-up under the neckline (T3)"
+    },
+    {
+     "source": "video",
+     "rule": "measured move example: head 50, neckline 100 -> target 150"
+    },
+    {
+     "source": "video",
+     "rule": "stronger when leaning on higher-timeframe support"
+    }
+   ]
+  },
+  {
+   "id": "triple_top",
+   "name": "Triple top",
+   "type": "reversal",
+   "bias": "bearish",
+   "video_ts": "15:09-18:52",
+   "formation": {
+    "source": "video",
+    "text": "Three tests of a high in an uptrend; variation of head and shoulders and double top; still leaning long until a close below neckline."
+   },
+   "detection": {
+    "source": "added",
+    "prior_trend": "up",
+    "pivots": [
+     "H",
+     "L",
+     "H",
+     "L",
+     "H"
+    ],
+    "tops_within": "level_tol",
+    "bars_between_tops": [
+     8,
+     120
+    ],
+    "neckline": "lowest low between first and third top"
+   },
+   "confirmation": [
+    {
+     "source": "video",
+     "rule": "close below neckline"
+    }
+   ],
+   "entries": [
+    {
+     "technique": "T1",
+     "source": "video"
+    },
+    {
+     "technique": "T2",
+     "source": "video"
+    }
+   ],
+   "invalidation": [
+    {
+     "source": "added",
+     "rule": "close > max(tops) + 0.5*ATR"
+    }
+   ],
+   "exits": [
+    {
+     "source": "video",
+     "rule": "measured move (example 200/150 -> 100)"
+    }
+   ],
+   "failures": [
+    {
+     "source": "video",
+     "text": "false breakdown"
+    }
+   ]
+  },
+  {
+   "id": "triple_bottom",
+   "name": "Triple bottom",
+   "type": "reversal",
+   "bias": "bullish",
+   "video_ts": "19:00-21:34",
+   "mirror_of": "triple_top",
+   "note": {
+    "source": "added",
+    "text": "Same rules as mirror_of with highs/lows and up/down swapped."
+   }
+  },
+  {
+   "id": "cup_handle",
+   "name": "Cup and handle",
+   "type": "continuation",
+   "bias": "bullish",
+   "video_ts": "21:45-24:52",
+   "formation": {
+    "source": "video",
+    "text": "In an uptrend, one pullback much longer than earlier ones (cup), failed first breakout attempt, small tight pullback (handle) holding above the cup swing low."
+   },
+   "detection": {
+    "source": "added",
+    "prior_trend": "up",
+    "cup_duration_vs_median_pullback": 2.0,
+    "min_cup_depth_atr": 2.0,
+    "rim_recovery": "within level_tol of left rim",
+    "handle": "buildup",
+    "handle_max_depth_frac_of_cup": 0.5
+   },
+   "confirmation": [
+    {
+     "source": "video",
+     "rule": "break above rim/resistance"
+    }
+   ],
+   "entries": [
+    {
+     "technique": "T3",
+     "source": "video"
+    },
+    {
+     "technique": "T1",
+     "source": "video"
+    },
+    {
+     "technique": "T2",
+     "source": "video"
+    }
+   ],
+   "invalidation": [
+    {
+     "source": "added",
+     "rule": "handle low below cup midpoint"
+    },
+    {
+     "source": "added",
+     "rule": "close below cup low"
+    }
+   ],
+   "exits": [
+    {
+     "source": "added",
+     "rule": "measured move = rim + cup depth"
+    },
+    {
+     "source": "added",
+     "rule": "swing target"
+    }
+   ],
+   "failures": [
+    {
+     "source": "added",
+     "text": "deep/long handle becomes a range"
+    },
+    {
+     "source": "added",
+     "text": "breakout without volume"
+    }
+   ]
+  },
+  {
+   "id": "inverted_cup_handle",
+   "name": "Inverted cup and handle",
+   "type": "continuation",
+   "bias": "bearish",
+   "video_ts": "24:52-27:13",
+   "mirror_of": "cup_handle",
+   "note": {
+    "source": "added",
+    "text": "Same rules as mirror_of with highs/lows and up/down swapped."
+   }
+  },
+  {
+   "id": "ascending_triangle",
+   "name": "Ascending triangle",
+   "type": "continuation_or_reversal",
+   "bias": "bullish",
+   "video_ts": "27:13-32:42, 59:57-1:07:21",
+   "formation": {
+    "source": "video",
+    "text": "Flat resistance with higher lows; minimum two higher lows, presenter prefers three; stop clusters above resistance fuel the breakout."
+   },
+   "detection": {
+    "source": "added",
+    "min_resistance_touches": 2,
+    "min_higher_lows": 2,
+    "preferred_higher_lows": 3,
+    "min_lows_slope_atr_per_bar": 0.05,
+    "min_span_bars": 20,
+    "reversal_variant": {
+     "min_span_bars": 80,
+     "min_span_bars_source": "video",
+     "needs": "higher-timeframe support after a downtrend; build-up at right edge"
+    }
+   },
+   "confirmation": [
+    {
+     "source": "video",
+     "rule": "break above resistance"
+    },
+    {
+     "source": "added",
+     "rule": "breakout volume >= 1.5x median(96)"
+    },
+    {
+     "source": "added",
+     "rule": "build-up at right edge"
+    }
+   ],
+   "entries": [
+    {
+     "technique": "T1",
+     "source": "video"
+    },
+    {
+     "technique": "T3",
+     "source": "video"
+    },
+    {
+     "technique": "T7",
+     "source": "video"
+    }
+   ],
+   "invalidation": [
+    {
+     "source": "added",
+     "rule": "close below rising trendline - 0.5*ATR or below last higher low"
+    }
+   ],
+   "exits": [
+    {
+     "source": "video",
+     "rule": "T1: swing target"
+    },
+    {
+     "source": "video",
+     "rule": "reversal variant: trail with 50-period MA, don't settle for 1:1"
+    }
+   ],
+   "failures": [
+    {
+     "source": "added",
+     "text": "too few touches (just a range)"
+    },
+    {
+     "source": "added",
+     "text": "breakout into higher-timeframe resistance"
+    }
+   ]
+  },
+  {
+   "id": "descending_triangle",
+   "name": "Descending triangle",
+   "type": "continuation_or_reversal",
+   "bias": "bearish",
+   "video_ts": "32:51-35:34",
+   "mirror_of": "ascending_triangle",
+   "note": {
+    "source": "added",
+    "text": "Same rules as mirror_of with highs/lows and up/down swapped."
+   }
+  },
+  {
+   "id": "bull_pennant",
+   "name": "Bullish pennant",
+   "type": "continuation",
+   "bias": "bullish",
+   "video_ts": "35:34-39:53",
+   "formation": {
+    "source": "video",
+    "text": "Uptrend then small converging triangle (lower highs, higher lows) as volatility shrinks."
+   },
+   "detection": {
+    "source": "added",
+    "pole_min_atr": 3.0,
+    "pole_max_bars": 12,
+    "consolidation_bars": [
+     5,
+     30
+    ],
+    "highs_slope": "<0",
+    "lows_slope": ">0",
+    "max_range_frac_of_pole": 0.5,
+    "atr5_over_atr20_max": 0.7
+   },
+   "confirmation": [
+    {
+     "source": "video",
+     "rule": "close above the falling upper trendline"
+    }
+   ],
+   "entries": [
+    {
+     "technique": "breakout_close",
+     "source": "video"
+    }
+   ],
+   "stop": {
+    "source": "video",
+    "rule": "below the recent swing low"
+   },
+   "invalidation": [
+    {
+     "source": "added",
+     "rule": "close below pennant low or retrace > 50% of pole"
+    }
+   ],
+   "exits": [
+    {
+     "source": "video",
+     "rule": "trail with 50-period MA"
+    },
+    {
+     "source": "video",
+     "rule": "measured move = breakout area + pole length (example 50 + 20 = 70)"
+    }
+   ],
+   "failures": [
+    {
+     "source": "added",
+     "text": "pennant drifts sideways too long and loses momentum"
+    }
+   ]
+  },
+  {
+   "id": "bear_pennant",
+   "name": "Bearish pennant",
+   "type": "continuation",
+   "bias": "bearish",
+   "video_ts": "41:04-42:52",
+   "mirror_of": "bull_pennant",
+   "note": {
+    "source": "added",
+    "text": "Same rules as mirror_of with highs/lows and up/down swapped."
+   }
+  },
+  {
+   "id": "bull_flag",
+   "name": "Bull flag",
+   "type": "continuation",
+   "bias": "bullish",
+   "video_ts": "39:53-40:56",
+   "formation": {
+    "source": "video",
+    "text": "Like the pennant but the consolidation is a parallel channel of lower highs and lower lows."
+   },
+   "detection": {
+    "source": "added",
+    "pole_min_atr": 3.0,
+    "pole_max_bars": 12,
+    "consolidation_bars": [
+     5,
+     30
+    ],
+    "channel_slopes": "same sign, within 30% of each other",
+    "min_r2": 0.5,
+    "max_retrace_frac_of_pole": 0.5
+   },
+   "confirmation": [
+    {
+     "source": "video",
+     "rule": "break (or close) above the flag high"
+    }
+   ],
+   "entries": [
+    {
+     "technique": "breakout_stop_order",
+     "source": "video"
+    }
+   ],
+   "stop": {
+    "source": "video",
+    "rule": "a distance below the flag low"
+   },
+   "invalidation": [
+    {
+     "source": "added",
+     "rule": "close below flag low"
+    }
+   ],
+   "exits": [
+    {
+     "source": "video",
+     "rule": "as bullish pennant"
+    }
+   ],
+   "failures": [
+    {
+     "source": "added",
+     "text": "flag retraces most of the pole"
+    }
+   ]
+  },
+  {
+   "id": "bear_flag",
+   "name": "Bear flag",
+   "type": "continuation",
+   "bias": "bearish",
+   "video_ts": "42:52-43:24",
+   "mirror_of": "bull_flag",
+   "note": {
+    "source": "added",
+    "text": "Same rules as mirror_of with highs/lows and up/down swapped."
+   }
+  },
+  {
+   "id": "symmetrical_triangle",
+   "name": "Symmetrical triangle",
+   "type": "continuation_or_reversal",
+   "bias": "direction_of_break",
+   "video_ts": "20:15-22:24",
+   "source": "video_2",
+   "formation": {
+    "source": "video_2",
+    "text": "lower highs + higher lows, converging; forms in bullish and bearish markets"
+   },
+   "rule": {
+    "source": "video_2",
+    "text": "trade the direction of the break; with the prior trend = continuation, against = reversal (27:18-30:22)"
+   },
+   "detection": {
+    "source": "added",
+    "swings": 6,
+    "min_span_bars": 20,
+    "line_fit_max_atr": 0.75,
+    "flat_slope_atr": 0.02,
+    "parallel_tol": 0.25,
+    "converging_width_ratio": 0.7
+   },
+   "entries": [
+    {
+     "technique": "BO",
+     "source": "video_2"
+    },
+    {
+     "technique": "T1",
+     "source": "video_2",
+     "note": "pullback to the broken side"
+    }
+   ]
+  },
+  {
+   "id": "ascending_channel",
+   "name": "Ascending channel",
+   "type": "continuation_or_reversal",
+   "bias": "direction_of_break",
+   "video_ts": "23:08-23:56",
+   "source": "video_2",
+   "formation": {
+    "source": "video_2",
+    "text": "parallel rising lines; forms in bullish and bearish markets"
+   },
+   "rule": {
+    "source": "video_2",
+    "text": "trade the direction of the break; with the prior trend = continuation, against = reversal (27:18-30:22)"
+   },
+   "detection": {
+    "source": "added",
+    "swings": 6,
+    "min_span_bars": 20,
+    "line_fit_max_atr": 0.75,
+    "flat_slope_atr": 0.02,
+    "parallel_tol": 0.25,
+    "converging_width_ratio": 0.7
+   },
+   "entries": [
+    {
+     "technique": "BO",
+     "source": "video_2"
+    },
+    {
+     "technique": "T1",
+     "source": "video_2",
+     "note": "pullback to the broken side"
+    }
+   ]
+  },
+  {
+   "id": "descending_channel",
+   "name": "Descending channel",
+   "type": "continuation_or_reversal",
+   "bias": "direction_of_break",
+   "video_ts": "23:56-24:35",
+   "source": "video_2",
+   "formation": {
+    "source": "video_2",
+    "text": "parallel falling lines; forms in bullish and bearish markets"
+   },
+   "rule": {
+    "source": "video_2",
+    "text": "trade the direction of the break; with the prior trend = continuation, against = reversal (27:18-30:22)"
+   },
+   "detection": {
+    "source": "added",
+    "swings": 6,
+    "min_span_bars": 20,
+    "line_fit_max_atr": 0.75,
+    "flat_slope_atr": 0.02,
+    "parallel_tol": 0.25,
+    "converging_width_ratio": 0.7
+   },
+   "entries": [
+    {
+     "technique": "BO",
+     "source": "video_2"
+    },
+    {
+     "technique": "T1",
+     "source": "video_2",
+     "note": "pullback to the broken side"
+    }
+   ]
+  },
+  {
+   "id": "horizontal_channel",
+   "name": "Horizontal channel",
+   "type": "continuation_or_reversal",
+   "bias": "direction_of_break",
+   "video_ts": "24:35-25:04",
+   "source": "video_2",
+   "formation": {
+    "source": "video_2",
+    "text": "flat support and resistance; forms in bullish and bearish markets"
+   },
+   "rule": {
+    "source": "video_2",
+    "text": "trade the direction of the break; with the prior trend = continuation, against = reversal (27:18-30:22)"
+   },
+   "detection": {
+    "source": "added",
+    "swings": 6,
+    "min_span_bars": 20,
+    "line_fit_max_atr": 0.75,
+    "flat_slope_atr": 0.02,
+    "parallel_tol": 0.25,
+    "converging_width_ratio": 0.7
+   },
+   "entries": [
+    {
+     "technique": "BO",
+     "source": "video_2"
+    },
+    {
+     "technique": "T1",
+     "source": "video_2",
+     "note": "pullback to the broken side"
+    }
+   ]
+  },
+  {
+   "id": "rising_wedge",
+   "name": "Rising wedge",
+   "type": "continuation_or_reversal",
+   "bias": "direction_of_break",
+   "video_ts": "25:13-25:59",
+   "source": "video_2",
+   "formation": {
+    "source": "video_2",
+    "text": "both lines rising, converging; forms in bullish and bearish markets"
+   },
+   "rule": {
+    "source": "video_2",
+    "text": "trade the direction of the break; with the prior trend = continuation, against = reversal (27:18-30:22)"
+   },
+   "detection": {
+    "source": "added",
+    "swings": 6,
+    "min_span_bars": 20,
+    "line_fit_max_atr": 0.75,
+    "flat_slope_atr": 0.02,
+    "parallel_tol": 0.25,
+    "converging_width_ratio": 0.7
+   },
+   "entries": [
+    {
+     "technique": "BO",
+     "source": "video_2"
+    },
+    {
+     "technique": "T1",
+     "source": "video_2",
+     "note": "pullback to the broken side"
+    }
+   ]
+  },
+  {
+   "id": "falling_wedge",
+   "name": "Falling wedge",
+   "type": "continuation_or_reversal",
+   "bias": "direction_of_break",
+   "video_ts": "25:59-26:38",
+   "source": "video_2",
+   "formation": {
+    "source": "video_2",
+    "text": "both lines falling, converging; forms in bullish and bearish markets"
+   },
+   "rule": {
+    "source": "video_2",
+    "text": "trade the direction of the break; with the prior trend = continuation, against = reversal (27:18-30:22)"
+   },
+   "detection": {
+    "source": "added",
+    "swings": 6,
+    "min_span_bars": 20,
+    "line_fit_max_atr": 0.75,
+    "flat_slope_atr": 0.02,
+    "parallel_tol": 0.25,
+    "converging_width_ratio": 0.7
+   },
+   "entries": [
+    {
+     "technique": "BO",
+     "source": "video_2"
+    },
+    {
+     "technique": "T1",
+     "source": "video_2",
+     "note": "pullback to the broken side"
+    }
+   ]
+  }
+ ],
+ "implemented_in_code": {
+  "patterns": [
+   "double_top",
+   "double_bottom",
+   "triple_top",
+   "triple_bottom",
+   "head_shoulders",
+   "inverse_head_shoulders",
+   "ascending_triangle",
+   "descending_triangle",
+   "bull_flag",
+   "bear_flag",
+   "bull_pennant",
+   "bear_pennant",
+   "symmetrical_triangle",
+   "ascending_channel",
+   "descending_channel",
+   "horizontal_channel",
+   "rising_wedge",
+   "falling_wedge"
+  ],
+  "techniques": [
+   "T0",
+   "T1",
+   "T2",
+   "T6",
+   "BO",
+   "T3",
+   "BN",
+   "PB50"
+  ],
+  "not_yet": [
+   "cup_handle",
+   "inverted_cup_handle",
+   "T4",
+   "T5",
+   "T7",
+   "partial and trailing exits",
+   "right_shoulder_early_entry"
+  ],
+  "tags": [
+   "key_level",
+   "with_trend",
+   "slanted",
+   "vol_ok"
+  ],
+  "target_modes": [
+   "best",
+   "measured",
+   "level"
+  ]
+ },
+ "concepts_video_2": [
+  {
+   "id": "zones",
+   "source": "video_2",
+   "ts": "22:24-23:08",
+   "text": "treat drawn lines as approximate areas"
+  },
+  {
+   "id": "trend_continuation",
+   "source": "video_2",
+   "ts": "10:39-11:53",
+   "text": "higher highs + higher lows (bullish), lower highs + lower lows (bearish)"
+  },
+  {
+   "id": "trend_change",
+   "source": "video_2",
+   "ts": "12:06-13:53",
+   "variations": [
+    "lower low after uptrend",
+    "lower high then lower low after uptrend"
+   ],
+   "app": "dashboard factor 'Market structure'"
+  },
+  {
+   "id": "key_level_quality",
+   "source": "video_2",
+   "ts": "3:40-5:53",
+   "app": "dashboard factor 'Key level'; backtester tag key_level"
+  },
+  {
+   "id": "reaction_is_not_a_trade",
+   "source": "video_2",
+   "ts": "6:38-8:52",
+   "text": "after a wick reaction at a level, look inside on a lower timeframe for a trend-change pattern"
+  },
+  {
+   "id": "slanted_neckline",
+   "source": "video_2",
+   "ts": "14:52-16:16",
+   "app": "backtester tag slanted"
+  },
+  {
+   "id": "right_shoulder_early_entry",
+   "source": "video_2",
+   "ts": "17:59-19:51",
+   "app": "not coded"
+  },
+  {
+   "id": "confluence_pullback",
+   "source": "video_2",
+   "ts": "30:32-35:43",
+   "text": "new S/R + pattern trendline + moving average + fib level",
+   "app": "Key level retest score; T1/T2"
+  },
+  {
+   "id": "post_break_pullback",
+   "source": "video_2",
+   "ts": "35:43-35:59"
+  },
+  {
+   "id": "different_stops_breakout_vs_pullback",
+   "source": "video_2",
+   "ts": "6:23-6:38, 31:31-31:39",
+   "note": "rules not disclosed in the video"
+  }
+ ],
+ "disagreements": [
+  {
+   "topic": "bare neckline break",
+   "video": "avoid alone",
+   "video_2": "valid variation"
+  },
+  {
+   "topic": "triangle bias",
+   "video": "ascending bullish / descending bearish",
+   "video_2": "either direction; trade the break"
+  }
+ ],
+ "dashboard_factors": [
+  {
+   "name": "Market structure",
+   "source": "video_2",
+   "weight": 1.5
+  },
+  {
+   "name": "Key level",
+   "source": "video_2",
+   "weight": 1.2
+  }
+ ],
+ "concepts_video_3": [
+  {
+   "id": "swing_definition",
+   "source": "video_3",
+   "ts": "0:45-1:19",
+   "text": "trade the moves between peaks and troughs"
+  },
+  {
+   "id": "trend_alignment",
+   "source": "video_3",
+   "ts": "1:19-1:30",
+   "text": "up-swings in uptrends, down-swings in downtrends, both ways in ranges"
+  },
+  {
+   "id": "three_decisions",
+   "source": "video_3",
+   "ts": "1:30-1:41",
+   "items": [
+    "entry",
+    "exit",
+    "position size"
+   ]
+  },
+  {
+   "id": "bounce_entry",
+   "source": "video_3",
+   "ts": "2:16-2:53",
+   "rule": "enter on a turn at support/resistance",
+   "target": "previous opposite level",
+   "app": "dashboard Key level wick score; backtester bounce entry not coded"
+  },
+  {
+   "id": "breakout_entry",
+   "source": "video_3",
+   "ts": "2:59-3:33",
+   "rule": "enter when price moves past support/resistance",
+   "target": "broken level +/- range height",
+   "app": "backtester measured move"
+  },
+  {
+   "id": "two_exits",
+   "source": "video_3",
+   "ts": "3:40-4:07",
+   "text": "plan a target and a stop before entering; example stop just under old resistance"
+  },
+  {
+   "id": "stop_fill_risk",
+   "source": "video_3",
+   "ts": "4:17-4:29",
+   "text": "triggered stop becomes a market order; fill may differ",
+   "app": "pessimistic fills already modeled"
+  },
+  {
+   "id": "position_size",
+   "source": "video_3",
+   "ts": "4:29-5:12",
+   "formula": "shares = account*risk_pct / (entry - stop)",
+   "example": {
+    "account": 50000,
+    "risk_pct": 1,
+    "risk_usd": 500,
+    "stop_distance": 2,
+    "shares": 250
+   }
+  },
+  {
+   "id": "reward_vs_risk",
+   "source": "video_3",
+   "ts": "5:22-5:47",
+   "example": {
+    "ok": "risk 2 to make 5",
+    "not_worth": "risk 2 to make 1"
+   },
+   "app": "pattern_backtest.py --min-rr"
+  },
+  {
+   "id": "target_risks",
+   "source": "video_3",
+   "ts": "5:54-6:22",
+   "items": [
+    "overshoot past target",
+    "stall short of target and reverse"
+   ]
+  },
+  {
+   "id": "trailing_stop",
+   "source": "video_3",
+   "ts": "6:22-6:38",
+   "caveat": "can still miss gains or fill badly"
+  },
+  {
+   "id": "paper_trade_first",
+   "source": "video_3",
+   "ts": "6:38-6:55"
+  }
+ ],
+ "dashboard_risk_settings": {
+  "fee_pct_per_side": 0.1,
+  "slippage_pct": 0.05,
+  "min_reward_risk": 1.5,
+  "target": "next key level / range height / 2R fallback",
+  "trailing": "break-even at +1R, then 1 ATR behind best price",
+  "stop_fill": "stop minus slippage"
+ },
+ "swing_mode": {
+  "source": "added",
+  "timeframes": {
+   "trend": "daily",
+   "setup": "6h (Coinbase) or 4h (Binance.US)"
+  },
+  "horizon_days": [
+   3,
+   10
+  ],
+  "factors": [
+   [
+    "Daily trend",
+    2
+   ],
+   [
+    "6-hour structure",
+    1.5
+   ],
+   [
+    "10-day momentum",
+    1
+   ],
+   [
+    "Volume (10 days)",
+    1
+   ],
+   [
+    "Chart patterns (6-hour)",
+    1.5
+   ],
+   [
+    "Room to move",
+    1
+   ]
+  ],
+  "setups": [
+   "bounce",
+   "rejection",
+   "breakout",
+   "breakdown",
+   "pullback to broken level"
+  ],
+  "min_reward_risk_default": 2,
+  "low_confidence_size": 0.25,
+  "grading": "first touch of target/stop within 10 days; plus 3-day direction",
+  "backtester": "--tf 240 or 1440 from hourly files",
+  "pb50": {
+   "chart": "1h",
+   "core_checks": [
+    "pullback >= 3 candles and >= 1 ATR",
+    "retraced >= 50% of impulse",
+    "level/flip zone within max(zone, 0.5 ATR) of the pullback extreme",
+    "engulfing on last completed candle"
+   ],
+   "trend": "price vs 1h 50 EMA",
+   "bonus": "EMA within 0.75 ATR of pullback extreme",
+   "stop": "0.5 ATR beyond min(level zone, pullback extreme, trigger low)",
+   "target": "impulse swing (+0.5 impulse in a strong trend)"
+  }
+ },
+ "user_rules": [
+  {
+   "rule": "no 'no trade': every call is LONG or SHORT",
+   "applied": "failed checks => low confidence, 25% size",
+   "date": "2026-12-06"
+  }
+ ],
+ "concepts_video_4": [
+  {
+   "id": "swing_timeframes",
+   "source": "video_4",
+   "ts": "0:52-2:14",
+   "value": [
+    "1h",
+    "4h",
+    "daily"
+   ],
+   "hold": "several days"
+  },
+  {
+   "id": "impulse_pullback_trend",
+   "source": "video_4",
+   "ts": "2:22-3:12",
+   "text": "buy pullbacks in an uptrend, sell rallies in a downtrend"
+  },
+  {
+   "id": "ema50_filter",
+   "source": "video_4",
+   "ts": "3:20-4:18",
+   "rule": "above 50 EMA: buys only; below: sells only; EMA can act as support/resistance"
+  },
+  {
+   "id": "pullback_definition",
+   "source": "video_4",
+   "ts": "4:18-5:13",
+   "rule": "about 3 decent-sized candles against the trend; 1-2 candles or a shallow dip is not a pullback",
+   "measurable": {
+    "source": "added",
+    "min_candles": 3,
+    "min_move_atr": 1.0
+   }
+  },
+  {
+   "id": "look_left",
+   "source": "video_4",
+   "ts": "5:13-6:01",
+   "rule": "enter at a level that previously held price; EMA adds confluence"
+  },
+  {
+   "id": "stop_target",
+   "source": "video_4",
+   "ts": "6:01-6:27, 14:15",
+   "stop": "below the level or wick, or below the EMA",
+   "target": "recent swing high (conservative) or higher in a strong trend"
+  },
+  {
+   "id": "flip_zone",
+   "source": "video_4",
+   "ts": "6:33-7:29",
+   "rule": "broken resistance retested as support; trapped shorts exit at break-even and late buyers enter"
+  },
+  {
+   "id": "discount_50",
+   "source": "video_4",
+   "ts": "7:38-10:22",
+   "rule": "Fibonacci from impulse swing low to swing high; buy only below 50% retracement (discount); above 50% is premium",
+   "measurable": {
+    "source": "added",
+    "long": "price <= high - 0.5*(high-low)"
+   }
+  },
+  {
+   "id": "skip_unqualified",
+   "source": "video_4",
+   "ts": "11:31-13:25",
+   "text": "no trade if the pullback never reaches discount, even if price then rises",
+   "conflict": "user rule 'no no-trades': would become low confidence"
+  },
+  {
+   "id": "bullish_engulfing",
+   "source": "video_4",
+   "ts": "13:49-14:15",
+   "rule": "green body engulfs previous red body (bodies only)",
+   "measurable": {
+    "source": "added",
+    "long": "prev.c<prev.o and cur.c>cur.o and cur.o<=prev.c and cur.c>=prev.o"
+   }
+  }
+ ]
+}

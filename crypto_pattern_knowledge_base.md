@@ -1,0 +1,605 @@
+# Chart Pattern Knowledge Base — BTC, ETH, SOL on 15-minute data
+
+**Sources** (both transcripts supplied by the user):
+- **[VIDEO]**: *The Ultimate Chart Patterns Trading Course (Expert In 1 Hour)*, Rayner Teo, https://www.youtube.com/watch?v=sWTnFS10tdQ. Sections 1–5 use its timestamps.
+- **[VIDEO 2]**: a Wisetrade chart-patterns episode, about 37 minutes, title and URL not given in the transcript. Section 9 uses its timestamps. Its full entry and stop-loss rules are in a paid guide that the video promotes, so they aren't available here.
+- **[VIDEO 3]**: a short introductory explainer on swing trading, about 7 minutes, stock examples, title and URL not given in the transcript. Section 10 uses its timestamps.
+- **[VIDEO 4]**: a 16-minute swing-trading strategy video (pullbacks in a trend, the 50 EMA, "look left" levels, Fibonacci discount, engulfing entries), title and URL not given. Section 12 uses its timestamps. It includes promotion for a broker and a paid trading room, and claims about the presenter's results that the video doesn't back with data.
+**Companion files:** `crypto_patterns.json` (machine-readable rules) · `pattern_backtest.py` (detector + backtester).
+**Status:** research notes for backtesting and paper trading only. No real trades.
+
+## How to read this document
+
+Every rule is tagged with where it came from:
+
+| Tag | Meaning |
+|---|---|
+| **[VIDEO]** | Taught in the first course, paraphrased. |
+| **[VIDEO 2]** | Taught in the second course, paraphrased. |
+| **[VIDEO 3]** | Taught in the swing-trading explainer, paraphrased. |
+| **[VIDEO 4]** | Taught in the pullback swing-strategy video, paraphrased. |
+| **[ADDED]** | My own conclusion, assumption or translation into numbers. It is **not** from the video and has not been tested yet. |
+
+- The video gives **no win rates**, and none are given here. Every number below is a starting parameter to be tested, not a known edge.
+- The video's examples are on daily, 8-hour and 4-hour charts of forex, oil and BTC. The 15-minute crypto adaptation is all **[ADDED]**.
+- The presenter stresses that "confirmed" only means "completed": nothing is guaranteed, losing trades are normal, and every pattern should be treated as a probability. He also says his own example charts were hand-picked to illustrate the ideas.
+- **Volume is not covered in the video at all.** Every volume rule here is **[ADDED]**.
+
+---
+
+## 1. Shared building blocks
+
+These definitions are reused by every pattern. All parameter values are **[ADDED]** defaults, stored in `crypto_patterns.json`.
+
+### 1.1 Timeframes (15-minute adaptation) [ADDED]
+
+| Role | Video example | Crypto adaptation |
+|---|---|---|
+| Trend and areas of value | Daily or weekly | **4-hour**, made from hourly candles |
+| Pattern | Daily or 8-hour | **15-minute**, plus 1-hour for larger patterns |
+| Entry trigger | 8-hour or 4-hour | **15-minute** (optionally 5-minute) |
+
+- **[VIDEO]** Find the context (trend and area of value) on a higher timeframe, then drop to a lower timeframe for a tighter entry. Examples used: daily to 8-hour (47:16, 54:09), weekly support behind a daily pattern (53:15), daily to 4-hour (1:13:44).
+- **[ADDED]** Crypto trades 24/7, so there is no true daily close. Candle boundaries are UTC.
+
+### 1.2 Swing points (pivots)
+
+- **[ADDED]** Swing highs and lows come from a **ZigZag** with a 1.5 × ATR20 threshold. A swing high is recorded only after price has fallen at least 1.5 ATR from that high, and a swing low is the mirror image. Tested alternative: simple fractals (a high above the *k* bars on either side). On noisy 15-minute data these produced so many tiny swings that real double tops weren't next to each other in the swing sequence, and the self-test failed. ZigZag fixed that.
+- **[ADDED]** **No look-ahead:** a swing point only becomes *known* on the bar where the reversal threshold is crossed, which is later than the swing itself. Detection code must not use it before then. This is the most common source of fake backtest results. `pattern_backtest.py --selftest` checks it by running detection on data cut off at several points and confirming that the earlier signals don't change.
+
+### 1.3 ATR and level tolerance
+
+- **[VIDEO]** Stops go a distance beyond the structure, sized by a **20-period ATR using a simple average**. Example: the stop is the trigger candle's high plus one ATR (50:05–51:22). "1 ATR above/below" is used throughout the strategy section.
+- **[ADDED]** Two prices count as "the same level" if they are within `0.5 × ATR20`, or within 0.25% of each other, whichever is larger.
+- **[ADDED]** A **breakout** is a candle that closes beyond the level by at least `0.1 × ATR20`. A wick through the level alone does not count.
+
+### 1.4 Trend [VIDEO concept, ADDED numbers]
+
+- **[VIDEO]** An uptrend is a series of higher highs and higher lows, and a downtrend is lower highs and lower lows (6:44, 10:28). A pattern is only "suspicious" or "confirmed" once its neckline breaks. Before that, the existing trend still stands (1:45, 4:20).
+- **[ADDED]** Trend is up when, over the last 4 confirmed pivots, highs and lows are both rising and price is above the 50-period average on the higher timeframe. Down is the mirror image. Otherwise the trend is "range".
+
+### 1.5 Support, resistance and "area of value"
+
+- **[VIDEO]** An area of value is a place on the chart where buying or selling pressure could come in, such as support or resistance (47:07). Old support can become resistance after a break, and old resistance can become support (3:16, 5:24). The more times a level is tested, the more stop orders build up just beyond it. When price breaks through, those stops and breakout traders add fuel to the move (29:12–29:45, 34:01–34:40, 1:02:34–1:03:07).
+- **[ADDED]** A level is a cluster of at least 2 confirmed pivots within tolerance. It gets stronger with each touch and with how recently it was tested. On 15-minute charts, areas of value are taken from 1-hour and 4-hour pivots.
+
+### 1.6 Entry-trigger candles
+
+- **[VIDEO]** **Hammer** (bullish): price trades well below the open, then buyers push it back to close near the high. **Shooting star** (bearish): the opposite (5:41–5:49, 49:02–49:25). The entry is at the **next candle's open** (3:24, 49:34).
+- **[ADDED]** Measured as follows:
+  - **Hammer:** the lower wick is at least 2 × the body, the upper wick is at most 0.5 × the body, and the close is in the top third of the candle's range.
+  - **Shooting star:** the mirror image.
+  - **Bullish rejection** (a more general trigger): a wick through the level, then a close back on the other side of it.
+
+### 1.7 Build-up (volatility contraction)
+
+- **[VIDEO]** A tight consolidation just under resistance (or just over support) is a sign of strength. It gives a nearby place for a tight stop, and the longer price is squeezed, the stronger the eventual breakout tends to be (13:29–14:36, 24:05–24:29, 36:15–36:56). Volatility swings between quiet and active periods, so a quiet period suggests a big move is coming (36:23–36:56, 1:03:49–1:04:12).
+- **[ADDED]** A build-up is the last *n* bars (default 6 to 16) where:
+  - the total range (highest high minus lowest low) is at most `1.5 × ATR20` measured at the start of the build-up,
+  - short-term volatility has shrunk: `ATR5 / ATR20` is at most 0.7,
+  - and the build-up sits within `1 × ATR20` of the level.
+
+### 1.8 Volume confirmation [ADDED — not in the video]
+
+- A breakout is "volume-confirmed" when the breakout candle's volume is at least 1.5 × the median volume of the last 96 candles (24 hours of 15-minute candles).
+- A build-up is healthier when volume inside it falls (the average of the last half is below the first half).
+- On a retest, volume should be lower than on the breakout itself.
+- These rules are hypotheses. The backtester reports results with and without the volume filter so the difference can be measured.
+
+### 1.9 Prices that come up repeatedly
+
+| Name | Rule | Tag |
+|---|---|---|
+| Neckline | Double or triple top: the lowest low between the tops. Head and shoulders: the line through the two troughs between the shoulders and the head. | [VIDEO] concept (1:53, 7:15); [ADDED] the exact formula |
+| Pattern height | From the head or tops to the neckline | [VIDEO] (11:24–12:26) |
+| Measured-move target | Neckline ± pattern height. This is the same as the "2.0" level on a trend-based Fibonacci extension. | [VIDEO] (11:31–12:19, 16:14–16:54, 57:26–58:38, 1:12:02–1:12:36) |
+| Flag or pennant target | Breakout point + the length of the move before the flag | [VIDEO] (38:48–39:44) |
+| Swing target | Just before the nearest swing high (for longs) or swing low (for shorts) | [VIDEO] (3:24, 5:57, 31:20, 56:15) |
+
+---
+
+## 2. Entry techniques (reused across patterns)
+
+| ID | Technique | What the video says | Measurable rule [ADDED] |
+|---|---|---|---|
+| **T0** | Neckline break | **[VIDEO]** Don't do this on its own. False breaks are common, and a stop on the far side of the pattern is too wide (2:35–2:51, 8:31–8:46, 1:07:49–1:08:47). | Kept only as a **baseline** to compare the other techniques against. Enter at the next open after a close beyond the neckline. Stop 1 ATR beyond the far side of the pattern. |
+| **T1** | Break and retest | **[VIDEO]** Let price break the level, come back to test it from the other side, then enter on a trigger candle (shooting star or hammer). Stop 1 ATR beyond the trigger's extreme. Target just before the recent swing (2:59–3:24, 5:24–5:57, 31:04–31:20). | After a breakout, wait up to 12 bars for price to come back within 0.5 ATR of the level. Then wait for a trigger candle (1.6) that closes on the breakout side. Enter at the next open. |
+| **T2** | First pullback | **[VIDEO]** After the break, wait for the *first* pullback (often a small flag). Enter when price breaks the pullback's low (for shorts). The stop goes above the pullback's high, which is much tighter (9:02–9:49). | After a breakout, find the first counter-move pivot. Enter on a close beyond the pullback's extreme. Stop 1 ATR beyond the pullback's opposite extreme. |
+| **T3** | Breakout from a build-up | **[VIDEO]** Trade the breakout only when there's a tight consolidation at the level. The stop goes beyond the build-up's far side, which keeps it small (13:05–14:53, 24:36–24:43, 26:41–27:13). | Build-up (1.7) at the level, then a stop order at the build-up's high (for longs). Stop 1 ATR below the build-up's low. |
+| **T4** | Rejection before the neckline | **[VIDEO]** In a downtrend, at a higher-timeframe resistance, the second top of a forming double top shows a rejection (shooting star). Short before the neckline breaks. Take half profit at the neckline and the rest at the extreme swing low (46:35–52:42). | Higher-timeframe trend down, second top within tolerance of the first and inside a higher-timeframe area of value, then a shooting star. Target 1 is the neckline (50% of the position). Target 2 is the next major swing. |
+| **T5** | False break of the swing extreme | **[VIDEO]** At a higher-timeframe area of value, price pokes below a swing low, then closes back above it. Go long (55:27–56:23). | A low below the swing low by more than 0.1 ATR, then a close back above it within 1–2 bars. Enter at the next open. Stop 1 ATR below the new low. |
+| **T6** | Build-up after a breakdown (moving-average catch-up) | **[VIDEO]** After a head-and-shoulders breakdown, wait for the 20-period average to catch up with price while price consolidates (a possible bear flag). Short on a break of the build-up's low. Stop 1 ATR above its high. Exit when price closes above the 20 MA, or at the measured target (1:08:55–1:12:43). | Breakdown, then at least 4 bars of build-up, then the 20-period average within 0.5 ATR of price, then a close below the build-up's low. |
+| **T7** | Trend-reversal breakout | **[VIDEO]** An ascending triangle that has lasted at least 80 candles, sitting at higher-timeframe support after a downtrend, with a build-up at the right edge. Place a buy stop above the recent swing high. Stop 1 ATR below the swing low, which is also protected by the rising trendline. Don't settle for 1:1 reward. Trail with the 50-period average (1:00:06–1:07:21). | As described. The 80-candle minimum is from the video. On 15-minute candles, 80 bars is 20 hours **[ADDED]**. |
+
+**Exits.** The video uses three kinds:
+- **Fixed targets:** the swing target or the measured move.
+- **Scaling out:** half at target 1, then hold the rest. Once target 1 is banked, the worst outcome on the rest is roughly break-even (59:11–59:27).
+- **Trailing:** exit on a close past the 50-period average after reversal patterns (38:31–38:39, 1:05:54), or past the 20-period average in the build-up strategy (1:11:53).
+
+---
+
+## 3. Risk management
+
+**[VIDEO]**
+- Risk only a small fraction of the account per trade. One percent is described as ideal (1:15:30–1:15:38).
+- Size stops from structure plus ATR. A tighter stop that is still logical gives better reward for the risk (9:42, 13:12, 56:53–57:02).
+- Losing trades happen even when the analysis is right, and the course ends on one deliberately (1:15:06–1:15:30).
+- Plan the targets in advance. Taking partial profit makes holding the rest psychologically easier (59:43–59:50).
+
+**[ADDED] for this system**
+- **Position size** = (account × 1%) ÷ (distance from entry to stop + expected costs).
+- **[VIDEO]** In passing, the presenter notes that a breakout entry may fill slightly worse than planned because of slippage (1:06:01–1:06:09). Fees aren't discussed.
+- **Costs [ADDED]:** include exchange fees on both sides and slippage on every fill.
+  - Defaults: 0.10% fee per side and 0.02% slippage per fill. **Replace these with your exchange's actual fee tier.**
+  - **Warning:** on 15-minute crypto charts, a typical 15-minute move is often only a few tenths of a percent. Round-trip costs can eat a large part of the expected profit. Patterns with stops tighter than about 4× the round-trip cost should be skipped.
+- **Daily loss limit:** stop at −3R per day (R = the amount risked on one trade). This matches the dashboard.
+- **Volatility filter:** skip new entries when `ATR20` is more than 2.5× its 7-day median (shock or news), or less than 0.4× (spread and fees dominate).
+- **Correlation:** BTC, ETH and SOL often move together. Treat simultaneous signals in the same direction as one combined risk position (for example, 1% split across them), not three separate 1% risks.
+
+---
+
+## 4. Pattern catalogue
+
+Every pattern uses the same 10-point template. "Mirror" means the same rules with highs and lows, and up and down, swapped.
+
+### 4.1 Double top — bearish reversal
+
+1. **Name:** Double top (two tests of a high that both fail).
+2. **Formation [VIDEO]** (1:30–2:20): an uptrend, then a pullback, then a retest of the high, then another pullback. Until the neckline breaks, the market is still bullish.
+3. **Detection [ADDED]:**
+   - Prior trend: up.
+   - Two confirmed swing highs, H1 and H2, within the level tolerance, 8 to 120 bars apart.
+   - The trough between them, T, is at least `1.5 × ATR20` below the lower of H1 and H2. The neckline is T.
+   - H2 must not exceed H1 by more than the tolerance.
+4. **Confirmation [VIDEO]:** a close below the neckline. **[ADDED]** A higher-timeframe resistance at H1/H2 adds weight. So does volume on the second top that is no higher than on the first.
+5. **Entries:**
+   - T1 retest of the neckline with a shooting star **[VIDEO]**
+   - T4 rejection at the second top before the neckline **[VIDEO]**
+   - T2 first pullback, from the general techniques **[ADDED applicability]**
+6. **Invalidation:** **[ADDED]** a close above `max(H1, H2) + 0.5 × ATR`, or a close back above the neckline after the breakdown (a failed breakdown).
+7. **Exits:** **[VIDEO]** take part at the neckline for T4 entries. Final target: the recent or extreme swing low, or the measured move (neckline minus pattern height).
+8. **Failure scenarios [VIDEO]:** price breaks the neckline and quickly reverses (2:42). The neckline itself acts as support and bounces price (51:37–51:54). **[ADDED]** On 15-minute charts, a single wick through the neckline is noise.
+9. **Pseudocode:**
+   ```
+   on each bar t:                       # only pivots confirmed at or before t
+     H = last two confirmed swing highs (H1, H2)
+     if trend_htf != DOWN_OR_RANGE_AT_TOP and trend_ltf != UP: continue
+     if |H1-H2| > tol or bars(H1,H2) not in [8,120]: continue
+     T = min(low between H1,H2); if min(H1,H2)-T < 1.5*ATR: continue
+     state = FORMING
+     if close[t] < T - 0.1*ATR: state = BROKEN → arm T1/T2 watchers
+     if shooting_star[t] and high[t] within tol of H1 and htf_resistance: arm T4
+     if close[t] > max(H1,H2)+0.5*ATR: state = INVALID
+   ```
+10. **Backtest:** event study on every detected instance. Compare T0, T1, T2 and T4 on the same instances. Record whether the measured-move target or the stop was hit first. Report results with and without the higher-timeframe filter. Hold out the most recent 30% of data for out-of-sample testing (see Section 5).
+
+### 4.2 Double bottom — bullish reversal
+Mirror of 4.1 **[VIDEO 4:05–6:05]**. Key points:
+- **[VIDEO]** While the lower highs are still intact, the market is still in a downtrend. A close above the neckline (resistance) completes the pattern.
+- **[VIDEO]** Don't trust the first close above it. Prefer the retest, entering on a hammer. Stop 1 ATR below the low. Target just before the recent high.
+- **[VIDEO]** Detailed example in Strategy 2, using T5 at higher-timeframe support (52:52–59:50).
+- Detection, invalidation and pseudocode are the mirror of 4.1 **[ADDED]**.
+
+### 4.3 Head and shoulders — bearish reversal
+
+1. **Name:** Head and shoulders.
+2. **Formation [VIDEO]** (6:21–8:22): an uptrend, then three peaks where the middle one (the head) is the highest. The right shoulder fails to reach the head's high, which shows buyers weakening. The shoulders **don't have to be symmetrical**: the left shoulder can last much longer than the right.
+3. **Detection [ADDED]:**
+   - Five confirmed pivots in order: high LS, low T1, high HD, low T2, high RS.
+   - HD is above both LS and RS by at least `1 × ATR20`.
+   - LS and RS are within `1.5 × ATR` of each other. This is looser than for double tops, because the video allows lopsided shoulders.
+   - The neckline is the line through T1 and T2. Its slope must be at most `0.3 × ATR` per 10 bars.
+   - Prior trend: up.
+4. **Confirmation [VIDEO]:** a close below the neckline (7:23). **[ADDED]** Rising volume on the breakdown.
+5. **Entries:**
+   - **[VIDEO]** Do **not** short the bare break with a stop above the head, because that stop is too wide (8:31–8:54, 1:07:49–1:08:47).
+   - **[VIDEO]** Use T1 (break and retest), T2 (first pullback, 9:02–9:49) or T6 (build-up after the moving-average catch-up, Strategy 4).
+6. **Invalidation [VIDEO]:** price rallies past the head (1:08:21–1:08:38). **[ADDED]** Also invalid if price closes back above the neckline after breaking it, without a retest failure.
+7. **Exits [VIDEO]:**
+   - Trail with the 20-period average for T6 entries.
+   - Or use the measured move: neckline minus the head height, the "2.0" extension (1:12:02–1:12:36).
+8. **Failure scenarios:** **[VIDEO]** the neckline gets retested and holds as support. **[ADDED]** On 15-minute crypto charts, the right shoulder often turns into a range, and the neckline breaks only on a wick.
+9. **Pseudocode:**
+   ```
+   P = last 5 confirmed pivots alternating H,L,H,L,H
+   if not (HD > max(LS,RS)+ATR and |LS-RS| <= 1.5*ATR): continue
+   neck(t) = line(T1,T2)(t)
+   if close[t] < neck(t) - 0.1*ATR: BROKEN; arm T1,T2,T6
+   if high[t] > HD: INVALID
+   ```
+10. **Backtest:** as for 4.1. Also compare T6 against T1 on the same instances, and the measured-move exit against the 20-period-average trailing exit.
+
+### 4.4 Inverse head and shoulders — bullish reversal
+Mirror of 4.3 **[VIDEO 10:04–15:02]**.
+- **[VIDEO]** Price projection: the neckline plus the distance from the head to the neckline gives a likely stopping point. Worked example: head at 50, neckline at 100, target 150 (11:24–12:26).
+- **[VIDEO]** A breakout entry is acceptable **only if** there's a build-up just under the neckline. That gives a nearby swing low for the stop (T3, 12:57–14:53). Otherwise use T1 or T2.
+- **[VIDEO]** The pattern carries more weight when it sits on higher-timeframe support (53:07–53:53).
+
+### 4.5 Triple top — bearish reversal
+- **[VIDEO 15:09–18:52]** A variation of the head and shoulders and of the double top: three tests of a high inside an uptrend. Until a close below the neckline, the presenter still leans towards buying. The measured move applies: tops at 200, neckline at 150, target 100 (16:14–16:54). Use T1 or T2, not a short at the bare break with a stop above the highs.
+- **[ADDED] Detection:** three confirmed swing highs within tolerance. The second and third are each 8 to 120 bars after the one before. The neckline is the lowest low between the first and third. Otherwise the same as 4.1.
+- **[ADDED] Invalidation:** a close above the highest top plus 0.5 ATR.
+
+### 4.6 Triple bottom — bullish reversal
+- **[VIDEO 19:00–21:34]** Mirror of 4.5: three failed attempts to push lower, then a break above the neckline.
+- **[VIDEO]** One example entry: the first pullback after the break, as a small flag. Go long on a break of its high, with the stop below its low, which is tight.
+- **[VIDEO]** Repeats that "confirmed" is just jargon, and a false break can still follow.
+
+### 4.7 Cup and handle — bullish continuation
+
+1. **Name:** Cup and handle.
+2. **Formation [VIDEO]** (21:45–24:52): in an uptrend, one pullback lasts **much longer** than the ones before it (the cup). A rally then fails just under the prior high, and a small, tight pullback follows (the handle). The handle's low stays above the cup's swing low.
+3. **Detection [ADDED]:**
+   - Uptrend.
+   - The cup lasts at least 2 × the median duration of the last 3 pullbacks, and its depth is at least `2 × ATR`.
+   - The rim is the left high (H0), and the right side recovers to within tolerance of H0.
+   - The handle is a build-up (1.7) whose depth is at most 50% of the cup's depth, and whose low is above the cup's low plus half the cup's depth.
+   - The resistance level is the rim.
+4. **Confirmation [VIDEO]:** a break above the rim or resistance.
+5. **Entries [VIDEO]:** T3, the breakout from the tight handle, with the stop below the handle's low (24:05–24:43). T1 and T2 are also allowed.
+6. **Invalidation [ADDED]:** the handle's low falls below the middle of the cup, or price closes below the cup's low.
+7. **Exits [ADDED]:** the measured move (rim plus cup depth) or the swing target. The video doesn't give a specific target for this pattern.
+8. **Failure scenarios [ADDED]:** a handle that's too deep or too long turns into a range. A breakout without a volume rise often fails.
+9. **Pseudocode:**
+   ```
+   find H0 (rim), cup low C after H0, recovery R within tol of H0
+   require dur(H0→R) >= 2*median(prior_pullback_durations) and H0-C >= 2*ATR
+   handle = buildup after R with depth <= 0.5*(H0-C)
+   long_stop_order = max(handle.high, H0) ; stop = handle.low - ATR
+   ```
+10. **Backtest:** relatively few instances on 15-minute charts, so pool BTC, ETH and SOL and widen the history. Report the number of instances separately, because small samples are unreliable.
+
+### 4.8 Inverted cup and handle — bearish continuation
+Mirror of 4.7 **[VIDEO 24:52–27:13]**.
+- **[VIDEO]** The weak rally during the handle can't take out the prior swing high, which signals that sellers are in control.
+- **[VIDEO]** Short the break of the tight build-up's low. Without the build-up, the only logical stop would be far away above the swing high.
+
+### 4.9 Ascending triangle — bullish continuation (and reversal)
+
+1. **Name:** Ascending triangle. It's the presenter's favourite pattern (27:21).
+2. **Formation [VIDEO]** (27:37–30:08):
+   - A flat resistance with **higher lows** pressing into it.
+   - Buyers keep buying just under resistance, which shows they expect higher prices.
+   - Shorts' stop orders pile up above resistance, and they fuel the breakout when it comes.
+   - At least two higher lows are needed. The presenter **prefers three** (30:33–30:48).
+   - The horizontal line is less subjective to draw than a slanted one.
+3. **Detection [ADDED]:**
+   - At least 2 confirmed swing highs within tolerance of each other. The resistance R is their average.
+   - At least 2 (preferably 3) confirmed swing lows, each higher than the last, with a rising regression line through them. The slope must be at least `0.05 × ATR` per bar.
+   - The pattern spans at least 20 bars.
+   - Prior trend: up for the continuation version.
+   - **Reversal version:** the pattern spans **at least 80 bars**, sits at higher-timeframe support, and follows a downtrend **[VIDEO 1:01:54–1:03:40]**.
+4. **Confirmation [VIDEO]:** a break above resistance. **[ADDED]** A volume rise on the breakout, and a build-up at the right edge of the triangle.
+5. **Entries [VIDEO]:**
+   - T1: retest of the old resistance, entering on a hammer.
+   - T3/T7: a buy stop above resistance or the recent swing high. The stop goes below the last higher low, where it's protected by both the trendline and the swing low (31:28–32:42).
+6. **Invalidation [ADDED]:** a close below the rising trendline minus 0.5 ATR, or below the last higher low.
+7. **Exits [VIDEO]:** the swing target for T1 entries. For the reversal version, trail with the 50-period average rather than aiming for 1:1 (1:05:21–1:07:21).
+8. **Failure scenarios [ADDED]:** too few touches, so it's really just a range. A breakout without a build-up or volume. A breakout straight into a higher-timeframe resistance.
+9. **Pseudocode:**
+   ```
+   highs = confirmed pivot highs in window; R = cluster(highs, tol) with ≥2 members
+   lows  = confirmed pivot lows after first R touch; require ≥2 (pref 3) strictly rising
+   slope = regress(lows); require slope >= 0.05*ATR/bar
+   if close[t] > R + 0.1*ATR: BROKEN_UP → T3 entry at next open (or stop-order fill)
+   stop = last_higher_low - ATR
+   reversal_variant = span >= 80 bars and htf_support and prior_trend == DOWN
+   ```
+10. **Backtest:** test the continuation and reversal versions separately. Compare 2 versus 3 or more higher lows, since the presenter's preference for three is a claim that can be tested.
+
+### 4.10 Descending triangle — bearish continuation
+Mirror of 4.9 **[VIDEO 32:51–35:34]**.
+- **[VIDEO]** Flat support with lower highs pressing into it. Each bounce is weaker than the last.
+- **[VIDEO]** Long traders' stops cluster below support, and breakout sellers join in when it breaks.
+- **[VIDEO]** Any of T1, T2 or T0/T3 can be used.
+
+### 4.11 Bullish pennant — bullish continuation
+- **[VIDEO 35:34–39:53]**
+  - An uptrend, then a small converging triangle (lower highs and higher lows) as volatility shrinks.
+  - Enter on a close above the falling upper trendline. Stop below the recent swing low.
+  - Exits: trail with the 50-period average, **or** the measured move (the prior move's length added to the breakout area). Example: a 20-dollar prior move from a level of 50 gives a target of 70.
+- **[ADDED] Detection:**
+  - The flagpole is a move of at least `3 × ATR` within 12 bars.
+  - The pennant lasts 5 to 30 bars. The regression slope of its highs is negative and of its lows is positive.
+  - Its total range is at most 50% of the pole, and `ATR5/ATR20` is at most 0.7.
+  - The breakout is a close above the upper line plus 0.1 ATR.
+- **[ADDED] Invalidation:** a close below the pennant's low, or the pennant retracing more than 50% of the pole.
+
+### 4.12 Bull flag — bullish continuation
+- **[VIDEO 39:53–40:56]** Same idea as the pennant, but the consolidation is a parallel channel sloping slightly down. Enter on a break of the flag's high (a buy stop, or wait for a close). The stop goes below the flag's low.
+- **[ADDED] Detection:**
+  - The pole is as in 4.11.
+  - The flag's highs and lows have regression slopes of the same sign (negative or flat for a bull flag) within ±30% of each other.
+  - Their R² is at least 0.5, and the flag retraces at most 50% of the pole.
+
+### 4.13 Bearish pennant — bearish continuation
+Mirror of 4.11 **[VIDEO 41:04–42:52]**. The presenter again stresses that a completed pattern is only a probability: trading deals in probabilities, never certainty.
+
+### 4.14 Bear flag — bearish continuation
+Mirror of 4.12 **[VIDEO 42:52–43:24]**. A bear flag also forms during the T6 build-up in Strategy 4 **[VIDEO 1:09:45–1:10:00]**.
+
+---
+
+## 5. Backtesting method [ADDED]
+
+The video only shows hand-picked example charts, and says so (52:10), so it gives no testable performance figures. These are the rules the backtester follows:
+
+1. **Data:** 5-minute candles from `crypto_collector.py` or the dashboard's data recorder, grouped into 15-minute candles. Hourly files are grouped into 4-hour candles for context. Only completed candles are used.
+2. **No look-ahead:**
+   - A bar-by-bar loop only sees bars up to *t*.
+   - Pivots become usable *k* bars after the bar they're on.
+   - The higher-timeframe trend at *t* uses only completed 4-hour candles.
+   - Signals are filled at the **next bar's open**, plus slippage.
+3. **Fills:** if one bar touches both the stop and the target, assume the **stop** was hit first (the pessimistic choice). Stop orders fill at the stop price or worse, if the bar opens past it (a gap).
+4. **Costs:** a fee on every fill (`fee_pct` on both sides) plus `slippage_pct` per fill. Results are reported in R after costs.
+5. **Metrics for each pattern × technique × coin:**
+   - number of trades, win rate, average R, expectancy (R per trade), profit factor
+   - maximum drawdown in R, and average holding time
+   - share of trades that hit target 1
+6. **Baselines** that each setup must beat:
+   - a random entry in the same direction with the same stop and target distances, repeated many times
+   - T0 (the naive neckline break) on the same instances
+7. **Splits:**
+   - Walk-forward: tune parameters only on the oldest 70% of the data, then report the newest 30% untouched.
+   - Re-tune on a rolling window, and never on the data being scored.
+8. **Sample size:** don't judge any setup until it has **at least 30 trades** out of sample. Report confidence intervals (for example, a bootstrap of the R values).
+9. **Multiple testing:** with 14 patterns × 8 techniques × 3 coins, some combinations will look good by chance. Prefer setups that work across all three coins and across both halves of the data.
+10. **Continuous improvement loop:** backtest, then paper trade live with the dashboard and recorder, then compare live paper results with the backtest. Only change parameters through the walk-forward process. Log every change, as the dashboard's adjustment log already does.
+
+---
+
+## 6. What `pattern_backtest.py` implements [ADDED]
+
+| Implemented | Not coded yet (documented above only) |
+|---|---|
+| Double top/bottom, triple top/bottom, head and shoulders and inverse, ascending/descending triangle, bull/bear flag, bull/bear pennant, and from the second course: symmetrical triangle, ascending/descending/horizontal channel, rising/falling wedge | Cup and handle, inverted cup and handle, the right-shoulder early entry |
+| Entries: T0 (baseline), T1, T2, T6 (head-and-shoulders family), BO / T3 (triangles, flags, pennants) | T4, T5, T7. These need higher-timeframe levels, so they're the next step. |
+| Fees, slippage, stop-first fills, next-open entries, time exit after 96 bars (24 h), 70/30 time split, random-entry baseline, volume-confirmed subset | Partial exits and trailing exits (it uses a single measured-move target for now) |
+
+**Self-test results:**
+- Look-ahead check: passed at 3 cut points.
+- The planted double tops in synthetic data were detected.
+- On 20 random-walk series with no real patterns (593 trades), pattern trades and random entries had the same average R after costs: the difference was +0.008R ± 0.059 (2 standard errors). So the backtester shows no built-in bias toward patterns.
+
+## 7. Using this with the dashboard [ADDED]
+
+- The dashboard's 15-minute drive grade works as a filter for these patterns. A breakout entry (T3, T7, or the pennant and flag breaks) is more consistent with an A–C drive in the same direction. Retest entries (T1, T5) usually happen *against* the short-term drive, so the drive grade should be checked after the trigger candle rather than before.
+- The 1.5× volume threshold matches the dashboard's spike rule of 3× the median, but is deliberately lower, since a breakout doesn't need a spike.
+- Patterns found here should become one more signal for the benchmark to grade, not something that overrides the risk controls.
+
+---
+
+## 9. Second course: what it adds [VIDEO 2]
+
+### 9.1 New or different ideas
+
+| # | Idea | What the second video says | How the app uses it [ADDED] |
+|---|---|---|---|
+| 1 | **Lines are zones, not exact prices** | Called the most important concept in the video: markets are imperfect, so treat drawn lines as approximate areas. Waiting for textbook-perfect patterns means missing most of the good trades (22:24–23:08). | Every level already uses an ATR-based tolerance. The new key-level factor uses zones half an ATR wide. |
+| 2 | **Trend continuation pattern** | Higher highs and higher lows is a bullish continuation, and lower highs and lower lows a bearish one. Either way, not a sideways market (10:39–11:53). | Dashboard factor **Market structure**. |
+| 3 | **Trend change pattern** | After an uptrend, a lower low marks a trend change (variation 1). A lower high followed by a lower low is the second form (variation 2). Downtrends are the mirror image (12:06–13:53). | **Market structure** scores variation 2 more strongly than variation 1 (±0.9 vs ±0.6). |
+| 4 | **Pattern at a key level gets more weight** | A double top or bottom at an existing support or resistance attracts both level traders and pattern traders, which helps the momentum. The video says this raises trade quality (3:40–5:53). | Dashboard factor **Key level**. In the backtester, a `key_level` tag compares results with and without it. |
+| 5 | **A reaction is not a trade** | A long-wick candle at a level only shows a reaction, and price can still break through. Look *inside* that candle on a lower timeframe for a trend-change pattern before acting (6:38–8:52, 34:22–35:43). | **Key level** gives only a small lean for simply being at a level, and more for a wick rejection. The call also needs **Market structure** and the 15-minute drive to agree. |
+| 6 | **Head and shoulders with a slanted neckline** | When the neckline already shows a lower low (or, for the inverse, a higher high), the trend change is fully formed, not just starting. The video calls this higher quality (14:52–16:16). | In the backtester, a `slanted` tag compares results with and without it. |
+| 7 | **Early, aggressive entry at the right shoulder** | Extend the left shoulder's level. When price returns there and wick candles form, look on a lower timeframe for a reversal pattern (in the example, a descending triangle) and enter on its break (17:59–19:51). | Not coded yet. It needs a multi-timeframe pattern search. |
+| 8 | **Symmetrical triangle, three channels, two wedges** | Each can form in a bullish or bearish market. Trade the direction the pattern breaks: a break with the trend is a continuation, a break against it is a reversal (20:15–30:22). | Added to the backtester. A `with_trend` tag compares continuation and reversal breaks. |
+| 9 | **Pullback entries at a confluence area** | Instead of the breakout, wait for a pullback to the broken level. Better still where several things line up: the new support or resistance, the pattern's trendline, a moving average and a Fibonacci level. Then enter on a short-term trend change (30:32–32:38, 33:48–35:43). | The **Key level** factor scores a retest of a recently broken level (old resistance acting as support, and the mirror). The backtester's T1 and T2 entries already handle retests and pullbacks. |
+| 10 | **Breakout and pullback stops sit in different places** | Stated several times as very important, but the actual rules are only in the paid guide (6:23–6:38, 31:31–31:39, 36:07–36:16). | Not available. The app keeps the first course's rule (1 ATR beyond the structure). |
+| 11 | **Price often pulls back right after a break** | After a breakout, price often dips slightly before the real move. That's why the video takes the entry on a lower timeframe after the break (35:43–35:59). | This supports the first course's break-and-retest and first-pullback entries. |
+
+### 9.2 Where the two courses disagree
+
+- **Bare neckline-break entries:** the first course says don't take them alone (false breaks, wide stops). The second lists them as a valid first variation (3:01–3:40, 16:49–17:24). The backtester's T0 lets the data settle this.
+- **Triangles:** the first course treats the ascending triangle as bullish (and the descending as bearish). The second says any triangle can form in a bullish or bearish market, and you trade whichever way it breaks (20:47–21:50). The backtester follows the first course for ascending and descending triangles, and the second for the new two-line patterns.
+
+### 9.3 Measurement plan for the second course's claims [ADDED]
+
+The second course gives no numbers either. Its "higher quality" claims become questions the backtester answers. For each tag, it reports the **edge**: average R minus the random-entry baseline on the same trades, overall and on the held-out test split.
+
+| Claim | Tag | Supported if… |
+|---|---|---|
+| Patterns at key levels are higher quality | `key_level` | Edge with the tag beats edge without it, in the test split and on at least 2 of 3 coins |
+| Slanted-neckline head and shoulders is higher quality | `slanted` | As above. Instances are rare, so pool all coins and expect wide uncertainty. |
+| Trading with the trend vs reversals | `with_trend` | Reports both; the video treats both as valid |
+| Volume confirmation (first-course addition) | `vol_ok` | As above |
+
+On synthetic random-walk data, every tag's edge came out close to zero, as it should.
+
+## 10. Swing-trading basics [VIDEO 3]
+
+This video is a general introduction for stocks, where a swing trade lasts days to weeks. Applying it to 15-minute crypto is **[ADDED]**. Its main value here is that it states the risk rules plainly.
+
+### 10.1 What the video teaches
+
+| Topic | What the video says [VIDEO 3] | Timestamp |
+|---|---|---|
+| What swing trading is | Trading the moves between peaks and troughs: buy near a trough and sell near the peak, or short the peak and close at the trough. The term is now used loosely for most short-term trading. | 0:45–1:19 |
+| Trade with the bigger trend | Take the up-swings in an uptrend and the down-swings in a downtrend. In a sideways market, both directions can be traded. | 1:19–1:30 |
+| Decide three things before entering | When to get in, when to get out, and how big the position is. | 1:30–1:41 |
+| Ways to find entries and exits | Support and resistance, price patterns such as flags and triangles, or indicators such as moving averages and oscillators, which give more objective signals. | 1:41–2:02 |
+| Support and resistance | Think of them as floors and ceilings where price tends to turn within the bigger trend. | 2:07–2:16 |
+| **Bounce entry** | Price reaches a support or resistance level and turns back. The target is the previous opposite level: entering on a bounce off support, aim for the last resistance. Example: a stock bounced near its previous low of about $170, with a target at the prior high of about $200. | 2:16–2:53 |
+| **Breakout entry** | Price moves through support or resistance. The target is the height of the range (resistance minus support) added beyond the broken level: above resistance for longs, below support for shorts. Example: a $38–44 range broke upward, giving a target near $50. | 2:59–3:33 |
+| Plan two exits | Decide in advance where you get out if it works (target) and if it doesn't (stop). In the breakout example, the stop is $43, just under the old resistance. | 3:40–4:07 |
+| **Stop orders can fill worse than planned** | A triggered stop order becomes a market order, so the fill can be well away from the stop price. | 4:17–4:29 |
+| **Position size** | Shares = (account × risk %) ÷ (entry price − stop price). Example: a $50,000 account risking 1% is $500. With $2 between entry and stop, that's 250 shares. One method among several, to be adjusted to your own risk tolerance. | 4:29–5:12 |
+| **Reward vs risk** | Compare what you could make with what you could lose before entering. Risking $2 to make $5 is reasonable. Risking $2 to make $1 may not be worth it. The examples ignore fees and slippage. | 5:22–5:47 |
+| Target risks | Price may shoot past the target (you miss the extra) or stall just short of it and reverse (you miss the gain if you only exit at the target). | 5:54–6:22 |
+| Trailing stops | Moving the stop up as price rises locks in gains, but leaning entirely on stops can still miss gains or fill badly. | 6:22–6:38 |
+| Practice first | Pick the techniques that suit you, work out money management for your risk tolerance, and paper trade before using real money. | 6:38–6:55 |
+
+### 10.2 How it lines up with the other two courses
+
+- **Agrees with both:**
+  - risk 1% per trade (same as the first course)
+  - size the position from the stop distance
+  - trade with the trend
+  - targets from the range height (the first course's measured move)
+  - trailing stops (the first course's moving-average trail)
+  - paper trading first
+- **New, compared with the first two:**
+  - the **bounce** entry, with its target at the previous opposite level
+  - an explicit **reward-vs-risk check** before entering
+  - the warning that **stop orders fill as market orders**
+  - the two named target risks (overshoot and falling short)
+
+### 10.3 What it changes in the app [ADDED]
+
+**Built into the dashboard:**
+
+| Lesson | How it's applied |
+|---|---|
+| Target the previous opposite level (bounce) or the range height past the broken level (breakout) | The target is now just before the next key level ahead. If there's none, it's the range height past the level price just broke. If neither exists, it's 2 × the risk. The card shows which rule set the target. |
+| Compare reward with risk before entering | A new **Minimum reward : risk** setting (default 1.5) blocks calls whose reward after fees and slippage is too small. It shows as a ✓ / ✗ filter chip on the card. |
+| Costs | New **Fee per side** (default 0.1%) and **Slippage** (default 0.05%) settings. Both count in the reward-to-risk check, the position size (risk = stop distance + round-trip costs), the "gain at target after costs" figure, and the paper results. |
+| Stop orders fill as market orders | Paper grading fills a stop at the stop price minus the slippage setting. |
+| Move the stop up to lock in gains | After the trade is up by the amount risked, the stop moves to break-even and then trails 1 ATR behind the best price. Results are labelled **trailed** or **breakeven**. |
+| Position size = account × risk % ÷ stop distance | Already in place. It now includes costs, then scales for signal strength and volatility, and caps at your maximum position. |
+
+**Built into the backtester:**
+
+| Lesson | How it's applied |
+|---|---|
+| Bounce entry | New **BN** entry: a hammer or shooting star at a major swing level that closes back on the near side. The stop goes 1 ATR beyond the candle and the level, and the target is the next major level on the other side. Tested on a planted support level: it fired once per touch and targeted the resistance above. |
+| Targets | `--target best` (default) uses the farther of the measured move and the next major level. `measured` restores the old behaviour, and `level` always targets the next major level. |
+| Reward vs risk | `--min-rr`, plus a `medRR` column for every setup. |
+
+**What the tests showed:**
+- **Targets weren't the main problem.** On 6 random-walk series, switching to `best` targets barely moved the median reward-to-risk (0.48 → 0.49). The edge over random entries went from +0.005 to +0.073 ± 0.094, which is within noise. The next major level is usually *closer* than the measured target.
+- **The real cause is wide stops** on retest and pullback entries (T1, T2), which come in after part of the move has already happened. A next step is to test tighter stops for those entries (for example, just beyond the retest candle instead of 1 ATR past it), and to compare `--min-rr 1.0` and `1.5` on real data.
+- **The dashboard's own calls** now use the same reward-to-risk check. In an integration test, a LONG with a target at the next level (1.41R after costs) was blocked at the default 1.5 minimum, and allowed at 1.0. At a 0.6% fee per side, the costs exceeded the whole reward, so the call was blocked.
+
+**Tighter stops on retest and pullback entries (tested afterwards):** `--tight-stops` puts the T1 and T2 stops 0.25 ATR beyond the candle or pullback, instead of 1 ATR. On the same 15-minute random-walk test:
+- Median reward-to-risk only rose from 0.26 to 0.36.
+- Far more signals were skipped for stops too tight relative to fees, leaving 25 trades instead of 88.
+- The win rate fell from 40% to 32%, and the average result fell from −0.14R to −0.37R.
+
+On 15-minute candles, a tight stop gets hit by normal noise and costs. **The default stays at 1 ATR.** The option stays for comparison on real data, and on 4-hour or daily candles (`--tf 240 --tight-stops`), where noise and fees are smaller relative to the move.
+
+**Not applied:** the video's "trade with the bigger trend". It would mean using daily or 4-hour trend, which conflicts with the app's current rule that only the 15-minute cycle counts. A swing mode would be the place for it.
+
+## 11. Swing mode in the dashboard [ADDED]
+
+Swing mode applies the three courses on the timeframes they were taught on: daily and 6-hour charts (4-hour when the data comes from Binance.US), with a 3–10 day outlook.
+
+| Part | Rule | Source |
+|---|---|---|
+| Daily trend | Swing structure on daily candles (ZigZag at 2 ATR), price vs the 50-day average, and the 20-day vs the 50-day | [VIDEO 2] trend definitions; averages [ADDED] |
+| Key levels | Zones built from daily and 6-hour swings over months, half a daily ATR wide. Daily swings count double. | [VIDEO 2] lines as zones |
+| Patterns (6-hour) | Double top/bottom, head and shoulders (flagged when the neckline is slanted), ascending/descending/symmetrical triangle, range, channels, wedges | [VIDEO], [VIDEO 2] |
+| Setups | Bounce or rejection at a level (needs a wick), breakout or breakdown (a 6-hour close beyond the level, with or without higher volume), pullback to a level that just broke | [VIDEO 3], [VIDEO], [VIDEO 2] |
+| Call | Always LONG or SHORT (user rule). Calls are *low confidence* and sized at 25% when any of these apply: no setup in the call's direction, a weak score (under ±20), against the daily trend, or reward under the swing minimum (default 2×). | User rule; [VIDEO 3] reward vs risk and trend |
+| Stop and target | Stop beyond the setup's level and the last candle, plus 1 six-hour ATR. Target just before the next level at least one ATR away, otherwise the range height past the break, otherwise 2.5 × the risk. | [VIDEO], [VIDEO 3] |
+| Grading | One call per coin per 6-hour candle while the page is open. Graded on first touch of target or stop within 10 days (stop first if both are hit in the same candle, and stops fill worse by the slippage setting), plus the direction after 3 days. Saved to `swing_calls` files. | [ADDED] |
+
+**Backtester:** `--tf 240` or `--tf 1440` tests the patterns on 4-hour or daily candles built from the collector's hourly files. On 400 days of synthetic hourly data at 4-hour candles:
+- Only 2 signals were skipped for stops too tight relative to fees, against 1,670 on 15-minute data.
+- The median reward-to-risk rose to 0.82, from 0.48 on 15-minute data.
+
+The data is random, so this says nothing about real-market edge. It does show the cost and geometry advantage of swing timeframes.
+
+**User rule: no "no trade".** From now on, every 15-minute and swing call is LONG or SHORT. Failed checks lower the confidence and cut the size to 25% instead of skipping the trade, and the daily loss limit now also only cuts size. **Caveat [ADDED]:** forcing a call on every slot includes the weakest signals in the accuracy numbers. Compare low- and normal-confidence results separately before trusting either.
+
+**Low vs normal confidence are now scored separately** in the 15-minute scorecard, the benchmark table, the 15-minute card records and the swing cards. The 90% target and the tuning hold check use normal-confidence calls only, so forced calls don't drag down the number the system is judged by. The risk settings panel now shows in both modes.
+
+## 12. Pullback swing strategy [VIDEO 4]
+
+### 12.1 What the video teaches
+
+| Topic | What the video says [VIDEO 4] | Timestamp |
+|---|---|---|
+| Swing trading | Hold trades for several days for larger moves, on 1-hour, 4-hour or daily charts. It fits around work and needs patience. The presenter trades many markets (including Bitcoin) so there is usually a setup somewhere. | 0:52–2:14 |
+| Follow the trend | Mark swing highs and lows. A trend is a series of impulses (strong moves) and pullbacks. In an uptrend, buy the pullbacks: buy low, sell high, repeatedly. | 2:22–3:12 |
+| **50 EMA as a trend filter** | Add a 50-period exponential moving average. Price above it: look only for buys. Price below it: look only for sells. The EMA can also act as support during pullbacks. | 3:20–4:18 |
+| **What counts as a pullback** | Roughly three decent-sized candles in a row against the trend that move price back meaningfully. One or two candles, or a shallow dip, isn't a pullback. | 4:18–5:13 |
+| **Look left for the level** | To time the end of a pullback, look left for a level that previously held price (support in an uptrend). The EMA there adds confluence. Enter at that level. | 5:13–6:01 |
+| Stop and target | Stop below the support level or below the wick that tested it. Conservative target: the recent resistance (the last swing high). In a strong trend, aim higher, expecting that high to break. | 6:01–6:27 |
+| **Flip zone** | Old resistance that price broke, retested as support. Short sellers who were wrong exit at break-even there, and traders who missed the breakout buy there, which often produces a strong move. | 6:33–7:29 |
+| **Discounted price (Fibonacci 50%)** | Draw a Fibonacci retracement from the swing low to the swing high of the last impulse. Buy only once the pullback has retraced **below 50%** ("discount"). Buying above 50% ("premium") risks bigger drawdowns or getting stopped out. | 7:38–10:22 |
+| Skip what doesn't qualify | In the walkthrough, a pullback reached a flip zone but never got below 50%, so no trade was taken, even though price then rose. Missing some winners is the price of rules that aim to win more often than lose. | 11:31–13:25 |
+| **Entry trigger: bullish engulfing** | At the level, in the discount zone, wait for a green candle whose body engulfs the previous red candle's body (bodies only, not wicks), then enter. | 13:49–14:15 |
+| Example trade | Level used as resistance twice, then support; discount zone; engulfing candle; stop below the EMA; target the recent swing high. Held about a day on the 1-hour chart. | 13:25–15:33 |
+
+### 12.2 Measurable rules [ADDED]
+
+| Rule | Measurement |
+|---|---|
+| Trend filter | Close above the 50 EMA → longs only, below → shorts only (on the setup timeframe) |
+| Impulse | The last swing low → swing high leg (uptrend), from the ZigZag swings |
+| Pullback | At least 3 consecutive candles closing against the trend, with a combined move of at least 1 ATR |
+| Discount | Pullback has retraced at least 50% of the impulse: price ≤ swing high − 0.5 × (swing high − swing low). Premium is above that. |
+| Look-left level | A key level zone (Section 1.5) inside the discount zone, or within 0.5 ATR of it. A flip zone is a level that was resistance and is now below price after a break. |
+| EMA confluence | The 50 EMA within 0.5 ATR of the level |
+| Bullish engulfing | Previous candle red, current green, current open ≤ previous close and current close ≥ previous open (bodies only). Mirror for bearish. |
+| Stop | Below the level zone or the trigger candle's low (whichever is lower), minus a small buffer (0.25–0.5 ATR) |
+| Target | Conservative: just below the impulse's swing high. Strong trend: the swing high plus part of the impulse, or a trailing stop. |
+
+### 12.3 How it relates to the other courses and the app
+
+- **Agrees with:**
+  - trading with the trend ([VIDEO 3])
+  - levels as zones and "look left" ([VIDEO 2])
+  - flip zones = break and retest ([VIDEO] T1, [VIDEO 2] pullback entries)
+  - targets at the recent swing ([VIDEO])
+- **New:**
+  - the 50 EMA as the trend filter on the entry chart
+  - a measurable definition of a pullback (about 3 candles)
+  - the **50% Fibonacci discount rule**
+  - the **engulfing candle** as the trigger
+  - a stop below the EMA
+- **Already in the app:** Swing mode has a trend filter (daily structure plus 20/50-day averages), multi-month key levels, bounce-with-wick and pullback-to-broken-level setups, and next-level targets.
+- **Now in Swing mode:**
+  - a **1-hour chart** with the 50 EMA, the impulse's 0%, 50% and 100% lines, and a shaded discount zone
+  - a **PB50 checklist**: trend by the 1-hour 50 EMA, a 3+ candle pullback of at least 1 ATR, a discount past 50%, a look-left level or flip zone where the pullback ended, an engulfing trigger on the last *completed* candle, and EMA confluence as a bonus
+  - a new **"Discounted pullback (PB50)"** setup, preferred when all 5 core rules pass, with the stop 0.5 ATR beyond the level or pullback extreme and the target at the impulse's swing (or past it in a strong trend)
+  - a new factor, **1-hour pullback (PB50)**
+- **Low-confidence flags:** a call is low confidence if it goes against the 1-hour 50 EMA, if price never reached a discount, or if there's no trigger candle (engulfing or long wick).
+- **In the backtester:** a **PB50** entry, with no look-ahead (`--tf 60` or `--tf 240`).
+- **Tests:**
+  - On a planted setup, the checklist passed 5 of 5 and the backtester signalled on the engulfing bar.
+  - A shallow 26% pullback correctly failed.
+  - On random-walk hourly data, PB50 lost about the same as random entries (−0.09R vs −0.08R on 4-hour), as it should, since that data has no real patterns.
+- **Bugs fixed during testing:** the first version measured the discount from the current price (after the trigger had already bounced) instead of from the pullback's extreme, and counted the wrong candles as the pullback when the swing high was the latest high.
+- **Conflict with a user rule:** the video skips trades that don't reach the discount zone. The app's rule is "no no-trades", so if applied, a missed discount would make the call low-confidence (25% size) instead of skipping it.
+- **Evidence:** the video's results claims (biggest wins, highest win rate) are not supported by any statistics in the video. The rules above should be tested like everything else: the backtester on `--tf 60` / `--tf 240`, and the swing call record.
+
+## 13. Per-coin method competition (15-minute calls) [ADDED]
+
+**Why:** accuracy was too low with one shared set of signal weights for all coins, tuned on only about 18 slots per coin (5 hours of 1-minute data).
+
+**What changed:**
+- **More data:** the app now keeps about 25 hours of 1-minute candles per coin, fetched in pages, so the replay has about 90–100 slots per coin.
+- **Five competing methods per coin:**
+  - *Weighted signals*: the existing score.
+  - *Learned model*: a logistic regression trained on that coin's own signal values, regularised (L2 penalty).
+  - *Momentum*: follow the last 15 minutes.
+  - *Mean reversion*: fade the last 15 minutes.
+  - *Leader coin*: ETH follows BTC's last 5 minutes, BTC follows ETH, and SOL follows ETH.
+- **Walk-forward scoring:** each slot is predicted only from slots before it. The learned model is retrained on earlier slots every 6 slots. Accuracy is measured on the 48 most recent slots.
+- **Selection:** each coin uses the method with the best recent accuracy, needs at least 20 scored slots, and switches only when another method is 3 or more points better. The live call uses the chosen method, and the card shows which one and its accuracy. If that accuracy is under 55%, the call is low confidence.
+
+**Tests on planted data:**
+- **BTC** with alternating 15-minute moves: weighted signals 0/48 (they follow trends), while mean reversion, the learned model and the leader method each got 48/48.
+- **ETH** copying BTC 15 minutes later: the same result. It switched to the learned model and the live call worked.
+- **SOL** as pure noise: every method scored 46–58%, and it kept its current method.
+
+These planted patterns are far cleaner than real markets.
+
+**Bug found and fixed:** since the "no no-trades" change, the 15-minute call added a check to its filter list before the list was created, which crashed the 15-minute recommendations. It's fixed now, and recommendation calls are covered by tests again.
+
+## 14. Coverage check against the request
+
+| Requested item | Where |
+|---|---|
+| Every pattern discussed (14) | §4.1–4.14 |
+| Bullish and bearish, continuation and reversal | Each heading, and `crypto_patterns.json` → `type`, `bias` |
+| Support and resistance | §1.5 |
+| Breakouts and fakeouts | §1.3, T0, T1, T5, the failure scenarios in each pattern |
+| Entries and exits | §2 and points 5 and 7 of each pattern |
+| Stop-loss placement | §1.3, §2, §3 |
+| Take-profit targets | §1.9, §2 Exits |
+| Volume confirmation | §1.8 — **not in the video; all [ADDED]** |
+| Risk management | §3 |
+| Invalidation | Point 6 of each pattern |
+| Pseudocode | Point 9 of each pattern; full code in `pattern_backtest.py` |
+| Backtesting | §5 and point 10 of each pattern |

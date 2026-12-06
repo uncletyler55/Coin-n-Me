@@ -1,0 +1,45 @@
+name: Collect market data
+
+# Runs the collector in the cloud so data keeps building while every computer is off.
+# Each run fetches the last ~25 hours of 5-minute candles, so a late or skipped run leaves no gaps.
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # every 30 minutes (GitHub may start scheduled runs a few minutes late)
+  workflow_dispatch:          # "Run workflow" button for a manual run
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect BTC, ETH and SOL data
+        run: python crypto_collector.py --once --dir data
+
+      - name: Save new data to the repo
+        run: |
+          git config user.name "crypto-collector[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "No new data this run"
+            exit 0
+          fi
+          git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git pull --rebase --autostash && git push && exit 0
+            sleep 5
+          done
+          exit 1
