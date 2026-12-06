@@ -31,7 +31,7 @@ globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k,
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding};\n}';
 new Function(js)();
 
 (async () => {
@@ -53,6 +53,19 @@ new Function(js)();
     fs.appendFileSync(BCSV, [new Date().toISOString().slice(0, 19) + 'Z', sym, st.mid.toFixed(6), st.spread.toFixed(3), b[1].bid.toFixed(0), b[1].ask.toFixed(0), b[0].imb.toFixed(4), b[1].imb.toFixed(4), b[2].imb.toFixed(4), st.wb ? st.wb.p.toFixed(6) : '', st.wa ? st.wa.p.toFixed(6) : '', 'coinbase_product_book'].join(',') + '\n');
   }
   console.log(`order book snapshots saved: ${nb}`);
+
+  // futures funding rates (Hyperliquid, Binance, Bybit via Hyperliquid's public API; Coinbase International)
+  if (!Object.keys(E.FUND.pred).length) { try { await E.loadFunding(true); } catch (e) {} }
+  const FCSV = path.join(DIR, 'funding', `funding_${new Date().toISOString().slice(0, 7)}.csv`);
+  fs.mkdirSync(path.dirname(FCSV), { recursive: true });
+  if (!fs.existsSync(FCSV)) fs.writeFileSync(FCSV, 'time_utc,coin,venue,rate,interval_h,rate_8h_pct,apr_pct,next_funding_utc\n');
+  const ft = new Date().toISOString().slice(0, 16) + 'Z', names = { HlPerp: 'Hyperliquid', BinPerp: 'Binance', BybitPerp: 'Bybit' }, fr = [];
+  for (const [, sym] of E.COINS) {
+    for (const [k, x] of Object.entries(E.FUND.pred[sym] || {})) fr.push([ft, sym, names[k], x.r, x.ih, (x.r8 * 100).toFixed(5), (x.apr * 100).toFixed(2), x.next ? new Date(x.next).toISOString().slice(0, 16) + 'Z' : ''].join(','));
+    const c = E.FUND.intx[sym]; if (c) fr.push([ft, sym, 'Coinbase International', c.r, c.ih, (c.r8 * 100).toFixed(5), (c.apr * 100).toFixed(2), ''].join(','));
+  }
+  if (fr.length) fs.appendFileSync(FCSV, fr.join('\n') + '\n');
+  console.log(`funding rates saved: ${fr.length}`);
 
   // append new calls to the CSV (never rewrite old rows)
   fs.mkdirSync(path.dirname(CSV), { recursive: true });

@@ -645,3 +645,9 @@ These planted patterns are far cleaner than real markets.
 - Signal "Order book pressure" (15-min calls, weight 1.2): 0.75·tanh(2.5·mix) + 0.25·tanh(4·Δ5m), mix = 0.2·imb0.25 + 0.5·imb0.5 + 0.3·imb1. Only used when the book is under 30 s old.
 - Learning: the last reading within 2 min before each slot start is stored (browser, 7 days) so the replay, method competition and auto-tune can weigh the signal. No history exists before this was added, so its weight starts untested. The cloud engine saves snapshots to data/book/book_YYYY-MM-DD.csv every run (taken just after a slot starts, so not used for that slot's call).
 - Caveat: resting orders can be pulled at any time (spoofing); book pressure is a short-lived hint, not a guarantee.
+
+## Futures funding rates [ADDED]
+- Sources (public, no login): Hyperliquid info API (POST https://api.hyperliquid.xyz/info) `predictedFundings` = next funding for Hyperliquid, Binance and Bybit perps; `fundingHistory` = Hyperliquid hourly funding (8 days loaded). Coinbase International: GET https://api.international.coinbase.com/api/v1/instruments/{SYM}-PERP/funding (values over 1% per hour are treated as implausible and skipped, since the docs don't state units). Cloud engine saves all of it to data/funding/funding_YYYY-MM.csv every run; the page falls back to that file if a source is blocked.
+- Normalised to % per 8 hours (Hyperliquid pays hourly; Binance/Bybit usually every 8 h; interval taken from the API when given).
+- Meaning: positive = longs pay shorts (long side crowded); negative = shorts crowded. Used as a contrarian signal: v = −(0.6·z-part + 0.4·level-part), z-part counts only beyond 1× the 7-day standard deviation (full at 3×), level-part only above ~20% a year (full at 60%).
+- Weights: "Futures funding" 0.6 in 15-min calls (replayed hourly history, no look-ahead, so the self-grading learns it); "Futures funding (crowding)" 1.0 in swing calls.
