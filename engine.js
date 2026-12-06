@@ -4,6 +4,7 @@
 // against the market's own call for that slot. Results: data/calls/auto_calls.csv (append-only).
 // Learned settings (signal weights, method choice) persist in data/engine/state.json.
 'use strict';
+process.env.TZ = process.env.TZ || 'America/New_York';   // times in logs and alerts in US Eastern, like the page
 const fs = require('fs'), path = require('path');
 const DIR = process.argv[2] || 'data';
 const STATE = path.join(DIR, 'engine', 'state.json'), CSV = path.join(DIR, 'calls', 'auto_calls.csv');
