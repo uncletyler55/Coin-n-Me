@@ -72,7 +72,15 @@ async function snapshot(E) {
     await E.bookPoll(id, true); const st = E.bookStats(id);
     // aggressive buys/sells over the last 15 min from Coinbase public trades ('side' is the maker's side, so maker SELL = taker buy)
     let buy = 0, sell = 0, cover = 0;
-    try { const r = await realFetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${pid}/ticker?limit=1000&start=${Math.floor((now - 900000) / 1000)}&end=${Math.floor(now / 1000)}`); const j = await r.json(); const tr = (j.trades || []).map(x => ({ t: Date.parse(x.time), v: +x.price * +x.size, s: x.side })).filter(x => x.t && x.v > 0);
+    try { const seen = new Map(); let end = Math.floor(now / 1000);
+      for (let k = 0; k < 15; k++) {   // newest 1,000 trades per request; page back until the 15 minutes are covered
+        const r = await realFetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${pid}/ticker?limit=1000&end=${end}`); if (!r.ok) break;
+        const j = await r.json(), before = seen.size;
+        for (const x of j.trades || []) { const t = Date.parse(x.time); if (t && t <= now && t >= now - 900000) seen.set(x.trade_id, { t, v: +x.price * +x.size, s: x.side }); }
+        const oldest = Math.min(...(j.trades || []).map(x => Date.parse(x.time)).filter(Boolean));
+        if (seen.size === before || !isFinite(oldest) || oldest <= now - 900000) break;
+        end = Math.floor(oldest / 1000); await new Promise(r => setTimeout(r, 120)); }
+      const tr = [...seen.values()].filter(x => x.v > 0);
       for (const x of tr) { if (x.s === 'SELL') buy += x.v; else if (x.s === 'BUY') sell += x.v; }
       if (tr.length) cover = Math.min(1, (now - Math.min(...tr.map(x => x.t))) / 900000); } catch (e) {}
     const o = E.OI[sym], f = E.FUND.pred[sym] && E.FUND.pred[sym].HlPerp, mix = st ? 0.2 * st.bands[0].imb + 0.5 * st.bands[1].imb + 0.3 * st.bands[2].imb : null;
