@@ -364,7 +364,7 @@ footer a{color:var(--mint)}
       <tbody id="rows"></tbody>
     </table></div>
   </div>
-  <footer>Live candles from Coinbase Exchange (falls back to Binance.US, then CoinGecko), refreshed every 30 seconds. Market caps, volumes and 1h / 24h / 7d changes from <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>, refreshed every 60 seconds. Not financial advice.</footer>
+  <footer>Live candles from Coinbase (api.coinbase.com public market data; the Coinbase Exchange API, Binance.US and CoinGecko as backups), refreshed every 30 seconds. If every live source fails, the dashboard falls back to the data saved by the GitHub collector. Market caps, volumes and 1h / 24h / 7d changes from <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>, refreshed every 60 seconds. Not financial advice.<div id="srcs" style="margin-top:6px"></div></footer>
 </div>
 
 <style>
@@ -417,17 +417,52 @@ const pct=v=>v==null||isNaN(v)?'—':(v>=0?'+':'')+v.toFixed(2)+'%';
 const cls=v=>v==null||isNaN(v)?'':v>=0?'up':'dn';
 const hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 
+const srcLog={};let cgUntil=0;
+const srcName=u=>u.includes('api.coinbase.com')?'Coinbase':u.includes('exchange.coinbase')?'Coinbase Exchange':u.includes('binance.us')?'Binance.US':u.includes('coingecko')?'CoinGecko':u.includes('rss2json')?'News feed':u.includes('cryptocompare')?'CryptoCompare':'other';
 async function getJSON(url){
+  const nm=srcName(url);
+  if(nm==='CoinGecko'&&Date.now()<cgUntil)throw new Error('paused after a rate limit');
   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);
-  try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}
+  try{const r=await fetch(url,{signal:ac.signal});
+    if(!r.ok){if(r.status===429&&nm==='CoinGecko')cgUntil=Date.now()+120000;throw new Error(r.status===429?'rate limited (HTTP 429)':'HTTP '+r.status)}
+    const j=await r.json();srcLog[nm]={ok:true,at:Date.now()};return j}
+  catch(e){const msg=e.name==='AbortError'?'timed out':/Failed to fetch|NetworkError|Load failed|CORS/i.test(e.message)?'blocked by the browser (CORS) or no connection':e.message;
+    if(!srcLog[nm]||!srcLog[nm].ok||Date.now()-srcLog[nm].at>60000)srcLog[nm]={ok:false,at:Date.now(),err:msg};throw e}
+  finally{clearTimeout(t)}
 }
+// Coinbase public candles on api.coinbase.com (no login; the host Coinbase documents for browser access), then the Exchange API
+const AT_G={60:'ONE_MINUTE',300:'FIVE_MINUTE',900:'FIFTEEN_MINUTE',3600:'ONE_HOUR',21600:'SIX_HOUR',86400:'ONE_DAY'};
+async function cbAT(product,sec,endMs,count=300){const end=Math.floor((endMs||Date.now())/1000),start=end-sec*count;
+  const d=await getJSON(`https://api.coinbase.com/api/v3/brokerage/market/products/${product}/candles?start=${start}&end=${end}&granularity=${AT_G[sec]}`);
+  const a=(d&&d.candles)||[];if(!a.length)throw new Error('empty');
+  return a.map(x=>({t:+x.start*1000,o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume})).sort((p,q)=>p.t-q.t)}
+async function cbAny(product,sec,endMs){
+  try{return{c:await cbAT(product,sec,endMs),src:'Coinbase'}}catch(e){}
+  const q=endMs?`&start=${new Date(endMs-sec*300*1000).toISOString()}&end=${new Date(endMs).toISOString()}`:'';
+  const d=await getJSON(`https://api.exchange.coinbase.com/products/${product}/candles?granularity=${sec}${q}`);if(!Array.isArray(d)||!d.length)throw new Error('empty');
+  return{c:d.map(([t,l,h,o,c,v])=>({t:t*1000,o:+o,h:+h,l:+l,c:+c,v:+v})).sort((a,b)=>a.t-b.t),src:'Coinbase'}}
+// last resort: the CSV files the GitHub collector saved into this same site (never blocked by the browser)
+const onWeb=/^https?:$/.test(location.protocol);let repoAt=0,repoOK=false;const repo={};
+async function getText(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}
+function parseCSV(t){const L=t.trim().split(/\r?\n/);if(L.length<2)return[];const h=csvSplit(L[0]);return L.slice(1).map(l=>{const v=csvSplit(l);return Object.fromEntries(h.map((k,i)=>[k,v[i]]))})}
+const rowC=r=>({t:Date.parse(r.time_utc),o:+r.open,h:+r.high,l:+r.low,c:+r.close,v:+r.volume});
+async function loadRepo(){
+  if(!onWeb||Date.now()-repoAt<(repoOK?300000:30000))return;repoAt=Date.now();   // reload saved data every 5 min after a success, retry after 30 s after a miss
+  const now=Date.now(),ds=t=>new Date(t).toISOString().slice(0,10),ms=t=>new Date(t).toISOString().slice(0,7),days=[ds(now-86400e3),ds(now)],mons=[...new Set([ms(now-14*86400e3),ms(now)])];
+  for(const[id,sym]of COINS){const c5=[],h1=[];
+    for(const d of days){try{c5.push(...parseCSV(await getText(`data/candles_5m/${sym}_${d}.csv`)).map(rowC))}catch(e){}}
+    for(const m of mons){try{h1.push(...parseCSV(await getText(`data/candles_1h/${sym}_${m}.csv`)).map(rowC))}catch(e){}}
+    repo[id]={c5:c5.filter(x=>x.t).sort((a,b)=>a.t-b.t),h1:h1.filter(x=>x.t).sort((a,b)=>a.t-b.t)}}
+  for(const d of[days[1],days[0]]){try{repo.markets=parseCSV(await getText(`data/markets/markets_${d}.csv`));if(repo.markets.length)break}catch(e){}}
+  repo.news=[];for(const d of days){try{repo.news.push(...parseCSV(await getText(`data/news/news_${d}.csv`)))}catch(e){}}
+  repoOK=COINS.some(([id])=>repo[id]&&repo[id].c5.length);srcLog['GitHub saved data']={ok:repoOK,at:Date.now(),err:'no saved files found'};
+}
+async function fromRepo(id){await loadRepo();const a=repo[id]&&repo[id].c5;if(!a||!a.length)throw new Error('none');return a}
 
 /* ---- live 5-minute candles: Coinbase -> Binance.US -> CoinGecko ---- */
 async function fromCoinbase(id){
   const p=META[id].cb;if(!p)throw new Error('not listed');
-  const d=await getJSON(`https://api.exchange.coinbase.com/products/${p}/candles?granularity=300`);
-  if(!Array.isArray(d)||!d.length)throw new Error('empty');
-  return d.map(([t,l,h,o,c,v])=>({t:t*1000,o:+o,h:+h,l:+l,c:+c,v:+v})).sort((a,b)=>a.t-b.t);
+  return(await cbAny(p,300)).c;
 }
 async function fromBinance(id){
   for(const s of META[id].bn){
@@ -447,7 +482,7 @@ async function fromGecko(id){
 }
 const cache={};
 async function fetchCandles(id){
-  for(const[name,fn]of[['Coinbase',fromCoinbase],['Binance.US',fromBinance],['CoinGecko',fromGecko]]){
+  for(const[name,fn]of[['Coinbase',fromCoinbase],['Binance.US',fromBinance],['CoinGecko',fromGecko],['GitHub saved data',fromRepo]]){
     try{const a=await fn(id);const cut=Date.now()-24*3600e3;return cache[id]={c5:a.filter(c=>c.t>=cut),src:name,at:Date.now()}}catch(e){}
   }
   return null;
@@ -455,8 +490,7 @@ async function fetchCandles(id){
 const cache1m={};
 async function fetch1m(id){
   const m=META[id];
-  if(m.cb){try{const d=await getJSON(`https://api.exchange.coinbase.com/products/${m.cb}/candles?granularity=60`);
-    if(Array.isArray(d)&&d.length)return{c:d.map(([t,l,h,o,c,v])=>({t:t*1000,o:+o,h:+h,l:+l,c:+c,v:+v})).sort((a,b)=>a.t-b.t),src:'Coinbase'}}catch(e){}}
+  if(m.cb){try{return await cbAny(m.cb,60)}catch(e){}}
   for(const sy of m.bn){try{const d=await getJSON(`https://api.binance.us/api/v3/klines?symbol=${sy}&interval=1m&limit=300`);
     if(Array.isArray(d)&&d.length)return{c:d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]})),src:'Binance.US'}}catch(e){}}
   return null;
@@ -465,9 +499,7 @@ async function fetch1m(id){
 function mergeC(a,b){const m=new Map();for(const x of a||[])m.set(x.t,x);for(const x of b||[])m.set(x.t,x);const cut=Date.now()-26*3600e3;return[...m.values()].filter(x=>x.t>=cut).sort((p,q)=>p.t-q.t)}
 async function fetch1mHist(id){
   const m=META[id],out=[];const end0=Math.floor(Date.now()/60000)*60000;
-  if(m.cb){for(let k=1;k<5;k++){const e=end0-k*300*60000,st=e-300*60000;
-    try{const d=await getJSON(`https://api.exchange.coinbase.com/products/${m.cb}/candles?granularity=60&start=${new Date(st).toISOString()}&end=${new Date(e).toISOString()}`);
-      if(Array.isArray(d))out.push(...d.map(([t,l,h,o,c,v])=>({t:t*1000,o:+o,h:+h,l:+l,c:+c,v:+v})))}catch(e2){}}
+  if(m.cb){for(let k=1;k<5;k++){try{out.push(...(await cbAny(m.cb,60,end0-k*300*60000)).c)}catch(e2){}}
     if(out.length)return out}
   for(const sy of m.bn){try{const d=await getJSON(`https://api.binance.us/api/v3/klines?symbol=${sy}&interval=1m&limit=1000&endTime=${end0-300*60000}`);
     if(Array.isArray(d)&&d.length)return d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}))}catch(e){}}
@@ -636,13 +668,13 @@ function renderLoop(){
 const hourly={};
 async function fetchHourly(id){
   const m=META[id];
-  if(m.cb){try{const d=await getJSON(`https://api.exchange.coinbase.com/products/${m.cb}/candles?granularity=3600`);
-    if(Array.isArray(d)&&d.length)return{c:d.map(([t,l,h,o,c,v])=>({t:t*1000,o:+o,h:+h,l:+l,c:+c,v:+v})),src:'Coinbase',exact:false}}catch(e){}}
+  if(m.cb){try{return{...(await cbAny(m.cb,3600)),exact:false}}catch(e){}}
   for(const sy of m.bn){try{const d=await getJSON(`https://api.binance.us/api/v3/klines?symbol=${sy}&interval=1h&limit=500`);
     if(Array.isArray(d)&&d.length)return{c:d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],buy:+k[9]})),src:'Binance.US',exact:true}}catch(e){}}
   return null;
 }
-async function loadHourly(){await Promise.all(COINS.map(async([id])=>{const h=hourly[id];if(h&&Date.now()-h.at<900000)return;const r=await fetchHourly(id);if(r){r.at=Date.now();hourly[id]=r}}))}
+async function fetchHourlyAny(id){const r=await fetchHourly(id);if(r)return r;try{await loadRepo();const a=repo[id]&&repo[id].h1;if(a&&a.length)return{c:a,src:'GitHub saved data',exact:false}}catch(e){}return null}
+async function loadHourly(){await Promise.all(COINS.map(async([id])=>{const h=hourly[id];if(h&&Date.now()-h.at<900000)return;const r=await fetchHourlyAny(id);if(r){r.at=Date.now();hourly[id]=r}}))}
 function profile(id){
   const h=hourly[id];if(!h)return null;const P=Array.from({length:24},()=>({buy:0,sell:0,v:0,n:0}));
   for(const c of h.c){if(!(c.v>0))continue;let b;
@@ -744,6 +776,7 @@ async function loadNews(){
     if(d&&d.status==='ok')for(const it of d.items||[]){const t=Date.parse(String(it.pubDate||'').replace(' ','T')+'Z');if(it.title&&t)got.push({title:String(it.title),link:String(it.link||''),src,t})}}catch(e){}}));
   if(!got.length){try{const d=await getJSON('https://min-api.cryptocompare.com/data/v2/news/?lang=EN');
     for(const it of(d&&d.Data)||[])got.push({title:String(it.title),link:String(it.url||''),src:String((it.source_info&&it.source_info.name)||it.source||'CryptoCompare'),t:it.published_on*1000})}catch(e){}}
+  if(!got.length){try{await loadRepo();for(const r of repo.news||[])got.push({title:String(r.title||''),link:String(r.link||''),src:String(r.source||'saved'),t:Date.parse(r.published_utc)})}catch(e){}}
   if(got.length){const seenT=new Set();news=got.filter(n=>{const k=n.title.toLowerCase();if(seenT.has(k))return false;seenT.add(k);return Date.now()-n.t<36*3600e3}).sort((a,b)=>b.t-a.t);newsAt=Date.now();newsOK=true}else newsOK=false;
 }
 const BULL=/\b(surge[sd]?|soar(s|ed|ing)?|rall(y|ies|ied)|jump(s|ed)?|gain(s|ed)?|ris(e|es|ing)|rose|record high|all-time high|bull(ish|s)?|breakout|break(s)? above|approv(e|es|ed|al)|inflows?|adopt(s|ion|ed)?|upgrade[sd]?|rebound(s|ed)?|recover(s|y|ed)?|accumulat\w*|buy(s|ing)?|climb(s|ed)?|tops?|reclaim(s|ed)?|green)\b/gi;
@@ -883,8 +916,7 @@ let mode='m15',swTf='d',swSel='bitcoin';try{mode=localStorage.getItem('cld_mode'
 const swingData={};
 async function fetchSwing(id){
   const m=META[id];
-  const cb=async g=>{const d=await getJSON(`https://api.exchange.coinbase.com/products/${m.cb}/candles?granularity=${g}`);if(!Array.isArray(d)||!d.length)throw new Error('empty');
-    return d.map(([t,l,h,o,c,v])=>({t:t*1000,o:+o,h:+h,l:+l,c:+c,v:+v})).sort((a,b)=>a.t-b.t)};
+  const cb=async g=>(await cbAny(m.cb,g)).c;
   const bn=async iv=>{for(const sy of m.bn){try{const d=await getJSON(`https://api.binance.us/api/v3/klines?symbol=${sy}&interval=${iv}&limit=500`);
     if(Array.isArray(d)&&d.length)return d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}))}catch(e){}}throw new Error('none')};
   if(m.cb){try{const[d,h,h1]=await Promise.all([cb(86400),cb(21600),cb(3600)]);return{d,h,h1,hl:'6-hour',hms:21600000,src:'Coinbase'}}catch(e){}}
@@ -1619,15 +1651,18 @@ function renderForecast(){
     </div>`}).join('');
 }
 
+let mktSaved=null;
 async function loadMarkets(){
-  try{
+  try{mktSaved=null;
     const d=await getJSON(`${CG}/coins/markets?vs_currency=usd&ids=${COINS.map(c=>c[0]).join(',')}&sparkline=true&price_change_percentage=1h,24h,7d`);
     markets=d.filter(x=>META[x.id]).map(x=>({id:x.id,current_price:x.current_price,market_cap:x.market_cap,total_volume:x.total_volume,
       pc1h:x.price_change_percentage_1h_in_currency,pc24:x.price_change_percentage_24h_in_currency??x.price_change_percentage_24h,pc7d:x.price_change_percentage_7d_in_currency,
       spark:(x.sparkline_in_7d&&x.sparkline_in_7d.price)||[]}));
     markets.sort((a,b)=>COINS.findIndex(c=>c[0]===a.id)-COINS.findIndex(c=>c[0]===b.id));
     mktOK=true;
-  }catch(e){mktOK=false} // keep the last good market data on screen
+  }catch(e){mktOK=false;try{await loadRepo();const rows=repo.markets||[];const last={};for(const r of rows)last[r.coin]=r;
+    const ms=COINS.map(([id,sym])=>last[sym]?{id,current_price:+last[sym].price,market_cap:+last[sym].market_cap,total_volume:+last[sym].volume_24h,pc1h:+last[sym].chg_1h_pct,pc24:+last[sym].chg_24h_pct,pc7d:+last[sym].chg_7d_pct,spark:[],saved:last[sym].time_utc}:null).filter(Boolean);
+    if(ms.length){markets=ms;mktOK=true;mktSaved=ms[0].saved}}catch(e2){}} // keep the last good market data on screen
 }
 
 /* ---- combine 5-minute candles into 10 / 15 minute ones (clock-aligned) ---- */
@@ -1746,12 +1781,16 @@ function renderTop(){
   $('sub').textContent=`Last 24 hours in ${iv}-minute candles${candOK?' · live from '+src:''}`;
 }
 function renderStatus(){
-  const ok=candOK||mktOK;
-  $('dot').className='dot'+(ok?'':' sim');
-  $('stat').lastChild.textContent=ok?'Live':'Offline';
-  const miss=[!candOK&&'price candles',!mktOK&&'market stats'].filter(Boolean);
-  $('note').style.display=miss.length?'block':'none';
-  $('note').textContent=miss.length?`Couldn't reach live ${miss.join(' or ')} just now. Showing the last data received; retrying every ${TICK} seconds.`:'';
+  const saved=candOK&&/saved/i.test(src),ok=candOK||mktOK;
+  $('dot').className='dot'+(ok&&!saved?'':' sim');
+  $('stat').lastChild.textContent=!ok?'Offline':saved?'Saved data':'Live';
+  const fails=Object.entries(srcLog).filter(([k,v])=>!v.ok&&k!=='other').map(([k,v])=>`${k}: ${v.err}`);
+  const lastSaved=saved&&c5.length?hm(c5[c5.length-1].t+300000):null;
+  const msg=saved?`Live price sources aren't reachable from this browser right now, so the dashboard is using the data your GitHub collector saved (latest candle ${lastSaved}). Calls still run on it, but it updates only when the collector runs.`
+    :!candOK&&!mktOK?`Couldn't reach any price source just now. Retrying every ${TICK} seconds.`:!candOK?`Couldn't reach live price candles just now; retrying every ${TICK} seconds.`:'';
+  $('note').style.display=msg?'block':'none';
+  $('note').textContent=msg+(msg&&fails.length?` Source check: ${fails.join(' · ')}.`:'');
+  if($('srcs'))$('srcs').textContent='Data sources: '+(Object.entries(srcLog).filter(([k])=>k!=='other').map(([k,v])=>`${v.ok?'✓':'✗'} ${k}${v.ok?'':' ('+v.err+')'}`).join(' · ')||'connecting…');
   $('upd').textContent=new Date().toLocaleTimeString();
 }
 function renderAll(){renderTop();renderRecs();renderLink();drawCandles();drawFlow();renderSpikes();renderStats();renderForecast();renderLoop();drawCompare();renderBars();renderStatus()}
