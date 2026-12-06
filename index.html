@@ -1276,6 +1276,42 @@ function renderLink(){
   $('linkN').innerHTML=`<b>Used in the SOL and ETH calls as the "link" signal:</b> ${Math.abs(gap)<0.02?'SOL is moving in line with ETH this cycle.':gap<0?`SOL is <b class="up">lagging</b> what ETH's move implies by ${Math.abs(gap).toFixed(2)}%, which leans toward SOL catching up.`:`SOL is <b class="dn">ahead</b> of what ETH's move implies by ${gap.toFixed(2)}%, which leans toward SOL giving some back.`}${part!=null&&Math.abs(part)<0.3?' <span class="mute">Most of their link is both following Bitcoin.</span>':''}`;
 }
 
+/* fifth video: one-timeframe 15-minute strategy. 1) bias = the last day's 15-min trend (consolidating → don't trade; here: low confidence, user rule).
+   2) liquidity sweep: one candle takes out a resting low (high) then reverses quickly. 3) entry on a fair value gap in the bias direction after the sweep.
+   Stop fixed beyond the sweep (never moved); target 3× risk, but no further than the next liquidity (old highs/lows). */
+function agg15(c5){const o=[];for(const x of c5){const t=Math.floor(x.t/900000)*900000,l=o[o.length-1];if(l&&l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v}else o.push({t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v})}return o}
+function sweepSetup(c5){
+  const c=agg15(c5);if(c.length<40)return null;const n=c.length,cl=c.map(x=>x.c),A=atrs(c),a=A[A.length-1]||1e-9;
+  // 1) bias: straight-line fit of the day's closes. Trend needs a clean slope (R² ≥ 0.35) and a move of at least 2 ATR
+  const xs=cl.map((_,i)=>i),mx=mean(xs),my=mean(cl);let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){sxy+=(i-mx)*(cl[i]-my);sxx+=(i-mx)**2;syy+=(cl[i]-my)**2}
+  const r2=syy?sxy*sxy/(sxx*syy):0,net=cl[n-1]-cl[0],bias=r2>=0.35&&Math.abs(net)>=2*a?Math.sign(net):0;
+  const biasTxt=bias>0?'bullish':bias<0?'bearish':'consolidating';
+  const out={bias,biasTxt,r2,net,a,c,state:'none',dir:bias};
+  out.biasWhy=`last ${Math.round(n/4)}h of 15-min candles: ${biasTxt} (move ${pct(net/cl[0]*100)}, trend fit ${Math.round(r2*100)}%)`;
+  if(!bias){out.why='no trend on the 15-minute chart: the video says skip consolidating markets';return out}
+  const d=bias;
+  // resting liquidity: 15-min swing lows (highs) with two candles either side, plus the day's first-half extreme ("previous day's liquidity")
+  const piv=[];for(let i=2;i<n-2;i++){const x=c[i];if(d>0?x.l<c[i-1].l&&x.l<c[i-2].l&&x.l<=c[i+1].l&&x.l<=c[i+2].l:x.h>c[i-1].h&&x.h>c[i-2].h&&x.h>=c[i+1].h&&x.h>=c[i+2].h)piv.push({i,p:d>0?x.l:x.h})}
+  const half=c.slice(0,Math.floor(n/2));if(half.length){const p=d>0?Math.min(...half.map(x=>x.l)):Math.max(...half.map(x=>x.h));piv.push({i:half.findIndex(x=>(d>0?x.l:x.h)===p),p,day:true})}
+  // 2) sweep in the last 4 hours: a candle trades through the level, then that candle or the next closes back on the bias side
+  let sw=null;for(let k=n-1;k>=Math.max(3,n-16)&&!sw;k--){const x=c[k],ext=d>0?x.l:x.h;
+    for(const L of piv){if(L.i>=k-1)continue;const between=c.slice(L.i+1,k);if(between.some(y=>d*((d>0?y.l:y.h)-L.p)<0))continue;   // first time through the level
+      if(d*(ext-L.p)<0){const back=[x,c[k+1]].filter(Boolean).some(y=>d*(y.c-L.p)>0);if(back){sw={k,L,ext:d>0?Math.min(...c.slice(k,k+2).map(y=>y.l)):Math.max(...c.slice(k,k+2).map(y=>y.h))};break}}}}
+  if(!sw){out.why=`${biasTxt} bias, waiting for a liquidity sweep of a ${d>0?'low':'high'}`;return out}
+  out.sweep=sw;out.state='sweep';
+  if(d*(cl[n-1]-sw.ext)<=0){out.state='failed';out.why=`sweep of ${fmtP(sw.L.p)} failed: price is back beyond the sweep ${d>0?'low':'high'}`;return out}
+  // 3) fair value gap in the bias direction after the sweep (three-candle gap)
+  let g=null;for(let j=sw.k+2;j<n;j++){if(d>0?c[j].l>c[j-2].h:c[j].h<c[j-2].l){g={j,lo:d>0?c[j-2].h:c[j].h,hi:d>0?c[j].l:c[j-2].l}}}
+  const lvl=`${sw.L.day?"the day's ":''}${d>0?'low':'high'} ${fmtP(sw.L.p)}`;
+  if(!g){out.why=`swept ${lvl} at ${hm(c[sw.k].t)}, waiting for a ${d>0?'bullish':'bearish'} fair value gap`;return out}
+  out.fvg=g;out.state='ready';
+  const entry=cl[n-1],stop=sw.ext-d*0.1*a,R=Math.abs(entry-stop);
+  const liq=[];for(let i=2;i<n-2;i++){const x=c[i];if(d>0?x.h>c[i-1].h&&x.h>c[i-2].h&&x.h>=c[i+1].h&&x.h>=c[i+2].h:x.l<c[i-1].l&&x.l<c[i-2].l&&x.l<=c[i+1].l&&x.l<=c[i+2].l)liq.push(d>0?x.h:x.l)}
+  const ahead=liq.filter(p=>d*(p-entry)>0.5*a).sort((x,y)=>d*(x-y));let target=entry+d*3*R,tt='3× risk';
+  if(ahead.length){const far=d>0?Math.max(...ahead):Math.min(...ahead);if(d*(far-target)<0){target=far;tt=`the liquidity at ${fmtP(far)} (the most the video aims for)`}}
+  const used=d*(entry-(d>0?g.hi:g.lo))>3*a;   // price ran far past the gap: late entry
+  Object.assign(out,{entry,stop,target,R,tt,rr:d*(target-entry)/R,late:used,why:`${biasTxt} bias; swept ${lvl} at ${hm(c[sw.k].t)}; ${d>0?'bullish':'bearish'} fair value gap ${fmtP(g.lo)}–${fmtP(g.hi)} at ${hm(c[g.j].t)}${used?' (price already well past the gap)':''}`});
+  return out}
 function recommend(id){
   const r=cache[id];if(!r||r.c5.length<40||!r.f5)return null;
   const sym=META[id].sym,c=r.c5,cl=c.map(x=>x.c),now=cl[cl.length-1],f=r.f5,typ5=median(cl.slice(1).map((v,i)=>Math.abs(v/cl[i]-1)))||1e-4,typ15=scale15(cl);
@@ -1283,6 +1319,7 @@ function recommend(id){
   const F=ST.F,LT=priceFactors(c,f),VW=vwapCalc(c),drive=ST.drive;
   if(LINKS[id]){const lf=linkFactor(id,LINKS[id]);if(lf)F.push(lf)}
   {const c1s=cache1m[id]&&Date.now()-cache1m[id].at<120000?cache1m[id].c:null,sf=structureFactor(c1s,c),kf=keyLevelFactor(c,c1s);if(sf)F.push(sf);if(kf)F.push(kf)}
+  const SS=sweepSetup(c);if(SS)F.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0,why:SS.why});
   const o=loop.rounds.filter(x=>x.sym===sym&&x.a==null&&!x.missed).slice(-1)[0],lg=liveGrade(sym).grade,gw={A:1.6,B:1.3,C:1,D:0.7,F:0.4}[lg]||0.8;
   if(o)LT.push({k:'Self-graded prediction',w:1.2*gw,v:tanh(o.r/typ15),why:`Predicts ${pct(o.r*100)} by ${hm(o.target)} (live grade ${lg==='…'?'not yet':lg})`});
   const pr=profile(id);if(pr){const p=pr.P[new Date().getHours()];if(p.n&&p.buy+p.sell>0)LT.push({k:'Time of day',w:0.5,v:(p.buy-p.sell)/(p.buy+p.sell)*3,why:`${hRange(new Date().getHours())} is usually ${p.buy>=p.sell?'net buying':'net selling'} (last ${pr.days} days)`})}
@@ -1295,6 +1332,7 @@ function recommend(id){
   const A=atrs(c),atr=A[A.length-1],atrP=atr/now,medA=median(A.map((a,i)=>a/c[i].c))||atrP,vr=atrP/medA;
   const sw2=swings(c).filter(e=>e.t>Date.now()-2*3600e3).length;
   const filters=[{k:'Volatility not extreme',ok:vr<=2.5,why:`range ${vr.toFixed(1)}× normal`},{k:'Market not dead',ok:vr>=0.4,why:`range ${vr.toFixed(1)}× normal`},{k:'Not choppy',ok:sw2<3,why:`${sw2} trend swings in 2h`}];
+  if(SS)filters.push({k:'15-min chart trending, not consolidating',ok:!!SS.bias,why:SS.biasWhy});
   filters.unshift({k:'Drive grade C or better',ok:'ABC'.includes(drive.grade),why:`drive ${drive.grade} (${drive.score}/100)`});
   filters.unshift({k:MD.m==='Weighted signals'?`Score at least ±${tune.thr}`:MD.m==='Learned model'?'Model at least 60% sure':'Method accuracy at least 55%',ok:strong&&(MD.acc==null||MD.n<20||MD.acc>=55),why:`${MD.m}: ${MD.why}${MD.acc!=null&&MD.n?` · ${MD.acc.toFixed(0)}% right on the last ${MD.n} slots`:''}`});
   const dayR=todayR(),breaker=dayR<=-risk.day;
@@ -1309,6 +1347,7 @@ function recommend(id){
     if(ahead.length){target=ahead[0].p-dir*ahead[0].zone;tgtType=`just before the next key level ${fmtP(ahead[0].p)} (bounce rule)`}
     else if(behind.length>=2){const H=behind[0].p;target=H+dir*Math.abs(H-behind[1].p);tgtType=`range height past the broken level ${fmtP(H)} (breakout rule)`}
     if(!target||dir*(target-now)<=0){target=now+dir*2*R;tgtType='2× risk (no key level ahead)'}
+    if(SS&&SS.state==='ready'&&SS.dir===dir&&dir*(now-SS.stop)>0){stop=SS.stop;stopType='sweep (fixed)';R=Math.abs(now-stop);target=SS.target;tgtType=SS.tt+' (sweep setup)'}
     rr=(dir*(target-now)-cost)/(R+cost);
     filters.push({k:`Reward ≥ ${risk.minrr}× risk`,ok:rr>=risk.minrr,why:`target ${tgtType}: ${rr.toFixed(2)}× risk`})}
   const lowConf=filters.some(x=>!x.ok),blocked=false,side=lean;   // failed checks lower confidence and size; they no longer block the call
@@ -1316,7 +1355,7 @@ function recommend(id){
   let size=null;if(side!=='NO TRADE'&&R>0){const conf=0.5+0.5*Math.min(1,(Math.abs(score)-tune.thr)/60),volAdj=Math.min(1,1/vr),riskD=risk.acct*risk.pct/100,unit=R+cost;
     let used=riskD*(lowConf?0.25:Math.max(0.5,conf)*volAdj),qty=used/unit;const cap=risk.acct*risk.max/100;let capped=false;if(qty*now>cap){qty=cap/now;used=qty*unit;capped=true}
     size={qty,notional:qty*now,used,riskD,conf:lowConf?0.25:Math.max(0.5,conf),volAdj:lowConf?1:volAdj,capped,lowConf,gain:qty*(Math.abs(target-now)-cost),fees:qty*cost}}
-  return{sym,side,lean,blocked,lowConf,MD,score,F,LT,drive,now,target,stop,stopType,R,rr,tgtType,cost,atr,vr,filters,size,VW,news:nw};
+  return{sym,side,lean,blocked,lowConf,MD,score,F,LT,drive,now,target,stop,stopType,R,rr,tgtType,cost,atr,vr,filters,size,VW,news:nw,SS};
 }
 
 
@@ -1384,6 +1423,7 @@ function slotData(id){
     const b1=c1.filter(x=>x.t+60000<=S),b5=c.filter(x=>x.t+300000<=S),st=shortFactors(b1.length>=35?b1:null,b5);if(!st)continue;
     const p3=b5.slice(-3),fv=st.F.map(x=>({k:x.k,w:x.w,v:x.v}));if(LINKS[id]){const lf=linkFactor(id,LINKS[id],S);if(lf)fv.push({k:lf.k,w:lf.w,v:lf.v})}
     {const sf=structureFactor(b1.length>=60?b1:null,b5),kf=keyLevelFactor(b5,b1.length?b1:null);for(const q of[sf,kf])if(q)fv.push({k:q.k,w:q.w,v:q.v})}
+    {const SS=sweepSetup(b5);if(SS)fv.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0})}
     const L1=cache1m[LEADER[id]],lw=L1?L1.c.filter(x=>x.t>=S-300000&&x.t+60000<=S):[];
     d.push({S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null})}
   slotCache[id]={key,d};return d;
@@ -1460,13 +1500,14 @@ function recTick(){
         if(dir*(lo-st)<=0){px=st*(1-dir*slp);res=be?(dir*(px-x.entry)>0?'trailed':'breakeven'):'stop';break}
         if(dir*(hi-x.target)>=0){px=x.target;res='target';break}
         if(dir*(hi-best)>0)best=hi;
+        if(x.fixed)continue;   // fifth video: the sweep stop is fixed, never moved
         if(!be&&dir*(best-x.entry)>=rd){be=true;st=x.entry}
         if(be){const tr=best-dir*ta;if(dir*(tr-st)>0)st=tr}}
       const end=win[win.length-1].c;x.end=end;if(px==null){px=end;res=null}
       let Rm=(dir*(px-x.entry)-cst)/rd;Rm=Math.max(-1.5,Rm);if(!res)res=Rm>0?'profit':'loss';
       x.res=res;x.R=Rm;x.usd=Rm*(x.risk||0);x.win=Rm>0}
     const slot=Math.floor(now/900000);
-    if(R&&R.side!=='NO TRADE'&&now-slot*900000<=180000&&!recLog.some(y=>y.sym===sym&&y.slot===slot))recLog.push({sym,slot,t:now,side:R.side,entry:R.now,target:R.target,stop:R.stop,rd:R.R,tR:R.rr,cost:R.cost,atr:R.atr,low:!!R.lowConf,risk:R.size?R.size.used:0,score:Math.round(R.score),fv:Object.fromEntries(R.F.map(f=>[f.k,+f.v.toFixed(3)]))});
+    if(R&&R.side!=='NO TRADE'&&now-slot*900000<=180000&&!recLog.some(y=>y.sym===sym&&y.slot===slot))recLog.push({sym,slot,t:now,side:R.side,entry:R.now,target:R.target,stop:R.stop,fixed:R.stopType==='sweep (fixed)',rd:R.R,tR:R.rr,cost:R.cost,atr:R.atr,low:!!R.lowConf,risk:R.size?R.size.used:0,score:Math.round(R.score),fv:Object.fromEntries(R.F.map(f=>[f.k,+f.v.toFixed(3)]))});
   }
   try{benchTick()}catch(e){console.error(e)}
   if(benchAcc().n>=10?benchAcc().pct<90:true){if(!tune.lastAuto||now-tune.lastAuto>3600e3)try{autoTune(false)}catch(e){console.error(e)}}
@@ -1525,12 +1566,13 @@ function renderRecs(){
         <div class="mute" style="font-size:13px;margin-top:2px">Score ${R.score>=0?'+':''}${R.score.toFixed(0)} of ±100 · ${Math.abs(R.score)>=50?'strong':Math.abs(R.score)>=20?'moderate':'signals disagree'}</div></div>
       <div><div class="gauge"><i style="left:${pos}%"></i></div><div class="glab"><span>Short</span><span>No trade</span><span>Long</span></div></div>
       ${R.lowConf?`<div style="font-size:13px"><span class="tag" style="border-color:rgba(240,180,41,.6);color:#f0d68a">Low confidence</span> <span class="mute">failed: ${esc(R.filters.filter(x=>!x.ok).map(x=>x.k).join(', '))}. Position cut to 25% of normal.</span></div>`:''}
+      ${R.SS?`<div style="font-size:13px"><b>Sweep setup (15-min):</b> <span class="${R.SS.state==='ready'?(R.SS.dir>0?'up':'dn'):'mute'}">${R.SS.state==='ready'?(R.SS.dir>0?'▲ long setup ready':'▼ short setup ready'):R.SS.state==='sweep'?'sweep done, waiting for the gap':R.SS.state==='failed'?'sweep failed':R.SS.bias?'waiting for a sweep':'no trend: skip'}</span> <span class="mute">· ${esc(R.SS.why)}${R.SS.state==='ready'?` · stop ${esc(fmtP(R.SS.stop))}, target ${esc(fmtP(R.SS.target))} (${R.SS.rr.toFixed(1)}R)`:''}</span></div>`:''}
       <div class="chipr">${R.filters.map(x=>`<span class="chip ${x.ok?'ok':'no'}" title="${esc(x.why)}">${x.ok?'✓':'✗'} ${esc(x.k)}</span>`).join('')}</div>
       <div class="lvl"><div>Entry<b>${esc(fmtP(R.now))}</b></div><div>Target (${R.rr?R.rr.toFixed(1):"—"}R)<b class="${R.lean==='SHORT'?'dn':'up'}" title="${esc(R.tgtType||'')}">${R.target?esc(fmtP(R.target)):'—'}</b></div><div>Stop (${R.stopType})<b class="dn">${R.stop?esc(fmtP(R.stop)):'—'}</b></div></div>
       <div class="lvl"><div>15-min VWAP<b style="color:#ffb547">${esc(fmtP(R.drive.vwap))}</b></div><div>15-min TWAP<b style="color:#c084fc">${esc(fmtP(R.drive.twap))}</b></div><div>ATR (5-min)<b>${esc(fmtP(R.atr))}</b></div></div>
       ${R.size?`<div class="size"><span>Position: <b>${R.size.qty.toPrecision(4)} ${sym}</b> ≈ <b>${esc(fmtC(R.size.notional))}</b>${R.size.capped?' (capped at max position)':''}</span>
         <span>Risking <b class="dn">$${R.size.used.toFixed(2)}</b> of your $${R.size.riskD.toFixed(2)} limit · gain at target <b class="up">$${R.size.gain.toFixed(2)}</b></span>
-        <span class="mute">${R.size.lowConf?'Size cut to 25% (low confidence).':`Size scaled ${Math.round(R.size.conf*100)}% for signal strength, ${Math.round(R.size.volAdj*100)}% for volatility.`} Target: ${esc(R.tgtType)}. Stop moves to break-even once price is up by the amount risked (1R), then trails 1 ATR behind the best price.</span></div>`:''}
+        <span class="mute">${R.size.lowConf?'Size cut to 25% (low confidence).':`Size scaled ${Math.round(R.size.conf*100)}% for signal strength, ${Math.round(R.size.volAdj*100)}% for volatility.`} Target: ${esc(R.tgtType)}. ${R.stopType==='sweep (fixed)'?'Stop stays fixed beyond the sweep (never moved, per the fifth video).':'Stop moves to break-even once price is up by the amount risked (1R), then trails 1 ATR behind the best price.'}</span></div>`:''}
       <div class="fac">${R.F.map(x=>`<span>${esc(x.k)}</span><span class="fbar"><i style="${x.v>=0?'left:50%':'right:50%'};width:${Math.abs(x.v)*50}%;background:${x.v>=0?'var(--up)':'var(--dn)'}"></i></span><small>${esc(x.why)}</small>`).join('')}</div>
       <details><summary>Not counted: longer-term context (${R.LT.length})</summary><div class="fac" style="margin-top:8px">${R.LT.map(x=>`<span>${esc(x.k)}</span><span class="fbar"><i style="${x.v>=0?'left:50%':'right:50%'};width:${Math.abs(x.v)*50}%;background:${x.v>=0?'var(--up)':'var(--dn)'};opacity:.5"></i></span><small>${esc(x.why)}</small>`).join('')}</div></details>
       <div class="news">${R.news.items.length?R.news.items.map(n=>`<div><a href="${esc(/^https?:/i.test(n.link)?n.link:'#')}" target="_blank" rel="noopener">${esc(n.title)}</a><br><small>${esc(n.src)} · ${hm(n.t)} · <span class="${n.sc>0?'up':n.sc<0?'dn':''}">${n.sc>0?'positive':n.sc<0?'negative':'neutral'}</span></small></div>`).join(''):`<small>${newsOK?'No recent '+sym+' headlines':'News feed unreachable right now'}</small>`}</div>
