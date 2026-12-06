@@ -80,6 +80,14 @@ async function snapshot(E) {
         const oldest = Math.min(...(j.trades || []).map(x => Date.parse(x.time)).filter(Boolean));
         if (seen.size === before || !isFinite(oldest) || oldest <= now - 900000) break;
         end = Math.floor(oldest / 1000); await new Promise(r => setTimeout(r, 120)); }
+      // the Advanced Trade endpoint can't page back; fill the rest of the 15 minutes from Coinbase Exchange trades (cursor paging, also maker side)
+      let after = null;
+      for (let k = 0; k < 60 && (seen.size === 0 || Math.min(...[...seen.values()].map(x => x.t)) > now - 900000); k++) {
+        const r = await realFetch(`https://api.exchange.coinbase.com/products/${pid}/trades?limit=1000${after ? '&after=' + after : ''}`); if (!r.ok) break;
+        const arr = await r.json(); if (!Array.isArray(arr) || !arr.length) break;
+        for (const x of arr) { const t = Date.parse(x.time); if (t && t <= now && t >= now - 900000) seen.set('x' + x.trade_id, { t, v: +x.price * +x.size, s: String(x.side).toUpperCase() }); }
+        after = r.headers.get('cb-after'); if (!after || Math.min(...arr.map(x => Date.parse(x.time))) <= now - 900000) break;
+        await new Promise(r => setTimeout(r, 110)); }
       const tr = [...seen.values()].filter(x => x.v > 0);
       for (const x of tr) { if (x.s === 'SELL') buy += x.v; else if (x.s === 'BUY') sell += x.v; }
       if (tr.length) cover = Math.min(1, (now - Math.min(...tr.map(x => x.t))) / 900000); } catch (e) {}
