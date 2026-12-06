@@ -112,12 +112,12 @@ body:not(.swing) [data-swing]{display:none!important}
 <div class="wrap">
   <div class="card" style="display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Your calls: pick LONG or SHORT</h2>
-      <div class="seg" id="myH" style="margin:0"><button data-h="15">This 15-min slot</button><button data-h="4320">Next 3 days (swing)</button></div></div>
+      <span class="mute" style="font-size:13px">Resets every 15 min · :00 :15 :30 :45</span></div>
     <p class="mute" style="font-size:13px;margin:0">Pick a side for any coin. 15-minute calls follow the market's clock: whenever you pick, the call is locked at the live price and checked at the end of the current slot (:00, :15, :30 or :45). Then the buttons reset for the next slot. With under a minute left in a slot, the pick counts for the next slot. The dashboard's own call for the same slot is checked the same way, so you can compare. Saved in this browser.</p>
     <div class="mypick" id="myPick"></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><b>History</b>
       <div style="display:flex;flex-wrap:wrap;gap:6px"><div class="seg" id="myF" style="margin:0"><button data-f="all">All coins</button><button data-f="BTC">BTC</button><button data-f="ETH">ETH</button><button data-f="SOL">SOL</button></div>
-      <div class="seg" id="myFH" style="margin:0"><button data-fh="all">Both</button><button data-fh="15">15 min</button><button data-fh="4320">3 days</button></div></div></div>
+      </div></div>
     <div class="kv" id="myStats" style="font-size:14px;gap:8px 12px"></div>
     <div class="fig" style="height:240px"><svg id="myChart"></svg></div>
     <div class="legend"><span><i style="background:#f3f3f5"></i>You: running % right</span><span><i style="background:#8c8cff"></i>Dashboard: running % right</span><span><i style="background:#2fd17a"></i>right</span><span><i style="background:#ff4d4d"></i>wrong</span></div>
@@ -2351,7 +2351,7 @@ const MY_SEED=[{seed:'2026-12-06T20:00Z-BTC',sym:'BTC',id:'bitcoin',side:'SHORT'
   {seed:'2026-12-06T20:00Z-SOL',sym:'SOL',id:'solana',side:'SHORT',h:15,t:Date.UTC(2026,11,6,20,0)}];
 for(const x of MY_SEED)if(!myCalls.some(y=>y.seed===x.seed))myCalls.push({...x,entry:null,dash:null});
 myCalls.sort((a,b)=>a.t-b.t);
-const myHor=()=>myH||(mode==='swing'?4320:15);
+const myHor=()=>15;   // user: every pick is a 15-minute call that resets at :00 :15 :30 :45, in both modes
 function nowPx(id){const L=live[id];if(L&&L.price)return L.price;const r=cache[id];return r&&r.c5.length?r.c5[r.c5.length-1].c:null}
 function pxAt(id,T){   // close of the last finished candle at or before T, finest data first
   const src=[[cache1m[id]&&cache1m[id].c,60000],[cache[id]&&cache[id].c5,300000],[hourly[id]&&hourly[id].c,3600000],[swingData[id]&&swingData[id].h,swingData[id]&&swingData[id].hms]];
