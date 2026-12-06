@@ -21,26 +21,62 @@ globalThis.setInterval = () => 0;                                       // no ti
 globalThis.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} };  // live stream not needed here
 globalThis.indexedDB = { open() { const r = {}; setTimeout(() => r.onerror && r.onerror()); return r; } };
 globalThis.Notification = { permission: 'denied', requestPermission: async () => 'denied' };
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opt) => { const u = String(url); if (!/^https?:/i.test(u)) { try { const t = fs.readFileSync(path.join(process.cwd(), u.split('?')[0]), 'utf8'); return { ok: true, status: 200, text: async () => t, json: async () => JSON.parse(t) }; } catch (e) { return { ok: false, status: 404, text: async () => '', json: async () => ({}) }; } } return realFetch(url, opt); };
+globalThis.__ENGINE = true;
 if (!globalThis.navigator) Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'engine' }, configurable: true });
 let saved = {};
 try { saved = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) {}
 const ls = { ...saved };
 globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => { delete ls[k]; } };
 
+// --- 1-minute history: backfill up to 7 UTC days from Coinbase's public candles and keep one CSV per coin per day ---
+const M1 = path.join(DIR, 'candles_1m'), HIST_DAYS = 7, PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD' };
+const M1HEAD = 'time_utc,time_local,open,high,low,close,volume,source';
+const dayOf = t => new Date(t).toISOString().slice(0, 10);
+function readDay(sym, d) { try { return fs.readFileSync(path.join(M1, `${sym}_${d}.csv`), 'utf8').trim().split(/\r?\n/).slice(1).filter(Boolean); } catch (e) { return []; } }
+function writeDay(sym, d, candles) {
+  const m = new Map();
+  for (const l of readDay(sym, d)) m.set(l.slice(0, 20), l);
+  for (const c of candles) { const iso = new Date(c.t).toISOString().slice(0, 19) + 'Z'; m.set(iso, [iso, iso.slice(0, 16).replace('T', ' '), c.o, c.h, c.l, c.c, c.v, 'Coinbase'].join(',')); }
+  fs.mkdirSync(M1, { recursive: true });
+  fs.writeFileSync(path.join(M1, `${sym}_${d}.csv`), M1HEAD + '\n' + [...m.keys()].sort().map(k => m.get(k)).join('\n') + '\n');
+  return m.size;
+}
+async function cb1m(pid, startMs, endMs) {
+  const u = `https://api.coinbase.com/api/v3/brokerage/market/products/${pid}/candles?start=${Math.floor(startMs / 1000)}&end=${Math.floor(endMs / 1000)}&granularity=ONE_MINUTE`;
+  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
+  return (j.candles || []).map(x => ({ t: +x.start * 1000, o: +x.open, h: +x.high, l: +x.low, c: +x.close, v: +x.volume })).filter(x => x.t);
+}
+async function backfill() {
+  const now = Date.now(), today = dayOf(now); let req = 0, days = 0;
+  for (const [sym, pid] of Object.entries(PIDS)) for (let k = HIST_DAYS; k >= 1; k--) {
+    const d = dayOf(now - k * 86400e3); if (readDay(sym, d).length >= 1430) continue;      // that day is already complete
+    const d0 = Date.parse(d + 'T00:00:00Z'), got = [];
+    for (let a = d0; a < d0 + 86400e3; a += 300 * 60000) { try { got.push(...await cb1m(pid, a, Math.min(a + 300 * 60000, d0 + 86400e3))); } catch (e) {} req++; await new Promise(r => setTimeout(r, 150)); }
+    if (got.length) { writeDay(sym, d, got); days++; }
+  }
+  console.log(`1-minute backfill: ${days} coin-days filled with ${req} requests`);
+}
+
 // --- load the page's script and expose what the engine needs ---
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
 js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing};\n}';
-new Function(js)();
+(async () => { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
-(async () => {
+async function main() {
   const E = globalThis.__E, t0 = Date.now();
   await new Promise(r => setTimeout(r, 500));
   while (E.busy && Date.now() - t0 < 150000) await new Promise(r => setTimeout(r, 500));   // the page's start-up refresh
   const got = Object.entries(E.cache1m).map(([id, v]) => `${id} ${v && v.c ? v.c.length : 0} one-minute candles`).join(', ');
   console.log('data:', got || 'none');
   E.recTick();                                       // walk-forward + log every finished slot not logged yet
+
+  // save the live 1-minute candles into today's and yesterday's files
+  for (const [id, sym] of E.COINS) { const c = (E.cache1m[id] && E.cache1m[id].c) || [], now = Date.now();
+    for (const d of [dayOf(now - 86400e3), dayOf(now)]) { const part = c.filter(x => dayOf(x.t) === d && x.t + 60000 <= now); if (part.length) writeDay(sym, d, part); } }
 
   // official order book snapshot (Coinbase public product book) for the record; the page streams it live
   const BCSV = path.join(DIR, 'book', `book_${new Date().toISOString().slice(0, 10)}.csv`);
@@ -108,4 +144,4 @@ new Function(js)();
   const all = E.autoLog.slice(-288), w = all.filter(x => x.ok).length;
   console.log(`logged ${rows.length} new slot calls; last ${all.length} calls ${all.length ? Math.round(w / all.length * 100) : 0}% right; methods ${JSON.stringify(E.methSel)}`);
   process.exit(0);
-})().catch(e => { console.error(e); process.exit(1); });
+}

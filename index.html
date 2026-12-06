@@ -549,7 +549,8 @@ async function fetch1m(id){
   return null;
 }
 // ~25 hours of 1-minute candles (5 × 300) so the replay and the per-coin methods have ~90 slots to learn from
-function mergeC(a,b){const m=new Map();for(const x of a||[])m.set(x.t,x);for(const x of b||[])m.set(x.t,x);const cut=Date.now()-26*3600e3;return[...m.values()].filter(x=>x.t>=cut).sort((p,q)=>p.t-q.t)}
+const HIST_DAYS=7;   // 1-minute history kept: live ~25 h from Coinbase + saved days from the repo (cloud engine backfills and saves them)
+function mergeC(a,b,keep){const m=new Map();for(const x of a||[])m.set(x.t,x);for(const x of b||[])m.set(x.t,x);const cut=Date.now()-(keep||26*3600e3);return[...m.values()].filter(x=>x.t>=cut).sort((p,q)=>p.t-q.t)}
 async function fetch1mHist(id){
   const m=META[id],out=[];const end0=Math.floor(Date.now()/60000)*60000;
   if(m.cb){for(let k=1;k<5;k++){try{out.push(...(await cbAny(m.cb,60,end0-k*300*60000)).c)}catch(e2){}}
@@ -558,10 +559,22 @@ async function fetch1mHist(id){
     if(Array.isArray(d)&&d.length)return d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}))}catch(e){}}
   return out;
 }
+/* saved 1-minute history (data/candles_1m/SYM_YYYY-MM-DD.csv, UTC days): past days are read once, today's every 30 min */
+const hist1m={},histDays={};let histAt=0;
+async function load1mHist(){
+  if(!(onWeb||globalThis.__ENGINE)||Date.now()-histAt<1800000)return;histAt=Date.now();
+  const today=new Date().toISOString().slice(0,10);
+  await Promise.all(COINS.map(async([id,sym])=>{const got=histDays[id]||(histDays[id]={}),add=[];
+    for(let k=HIST_DAYS;k>=0;k--){const d=new Date(Date.now()-k*86400e3).toISOString().slice(0,10);if(got[d]&&d!==today)continue;
+      try{const rows=parseCSV(await getText(`data/candles_1m/${sym}_${d}.csv`)).map(rowC).filter(x=>x.t);if(rows.length){add.push(...rows);got[d]=true}}catch(e){}}
+    if(add.length){hist1m[id]=mergeC(hist1m[id],add,(HIST_DAYS+1)*86400e3);srcLog['Saved 1-minute history']={ok:true,at:Date.now()}}}));
+}
 async function loadCandles(){
+  await load1mHist();
   await Promise.all([...COINS.map(c=>fetchCandles(c[0]).then(r=>{if(r){r.f5=full5(r.c5);r.f15=full15(r.c5);logAll(c[0],r)}})),
     ...COINS.map(([id])=>fetch1m(id).then(async r=>{if(!r)return;const old=cache1m[id];let c=mergeC(old&&old.c,r.c),hAt=old&&old.histAt;
       if(!hAt||Date.now()-hAt>3600e3){const h=await fetch1mHist(id);if(h.length){c=mergeC(c,h);hAt=Date.now()}}
+      const H=hist1m[id];if(H&&H.length)c=mergeC(H,c,(HIST_DAYS+1)*86400e3);   // saved history first, live data wins on overlap
       cache1m[id]={c,src:r.src,at:Date.now(),histAt:hAt}}))]);
   const r=cache[sel];
   if(r&&Date.now()-r.at<TICK*2000){c5=r.c5;src=r.src;candOK=true}else candOK=false;
@@ -1425,10 +1438,10 @@ const bbFactor=(BF,SS)=>BF?{k:'Bollinger extreme fade (15-min)',w:1.2,v:BF.state
 function recommend(id){
   const r=cache[id];if(!r||r.c5.length<40||!r.f5)return null;
   const sym=META[id].sym,c=r.c5,cl=c.map(x=>x.c),now=cl[cl.length-1],f=r.f5,typ5=median(cl.slice(1).map((v,i)=>Math.abs(v/cl[i]-1)))||1e-4,typ15=scale15(cl);
-  const ST=shortFactors(cache1m[id]&&Date.now()-cache1m[id].at<120000?cache1m[id].c:null,c);if(!ST)return null;
+  const ST=shortFactors(cache1m[id]&&Date.now()-cache1m[id].at<120000?cache1m[id].c.slice(-1500):null,c);if(!ST)return null;
   const F=ST.F,LT=priceFactors(c,f),VW=vwapCalc(c),drive=ST.drive;
   if(LINKS[id]){const lf=linkFactor(id,LINKS[id]);if(lf)F.push(lf)}
-  {const c1s=cache1m[id]&&Date.now()-cache1m[id].at<120000?cache1m[id].c:null,sf=structureFactor(c1s,c),kf=keyLevelFactor(c,c1s);if(sf)F.push(sf);if(kf)F.push(kf)}
+  {const c1s=cache1m[id]&&Date.now()-cache1m[id].at<120000?cache1m[id].c.slice(-1500):null,sf=structureFactor(c1s,c),kf=keyLevelFactor(c,c1s);if(sf)F.push(sf);if(kf)F.push(kf)}
   {const of=bookFactor(id);if(of)F.push(of)}
   {const ff=fundFactor(sym);if(ff)F.push(ff)}
   const SS=sweepSetup(c),BF=bbFade(c);{const bf=bbFactor(BF,SS);if(bf)F.push(bf)}
@@ -1538,7 +1551,8 @@ function renderPlan(){
     ['Find where the edge is: accuracy by call strength',B.map(([k,w,n])=>`${k} ${f(w,n)}`).join(' · '),B.some(b=>b[2]>0)],
     ['Add order book pressure (Coinbase, live)',(()=>{const o=sl.find(x=>x.k==='Order book pressure');return o?`right ${o.p.toFixed(0)}% of the time when it leans clearly (${o.n} readings)`:'connected; readings are stored before each slot, so its hit rate appears after a few hours with the page open'})(),COINS.some(([id])=>bookStats(id))],
     ['Add futures funding rates (Hyperliquid, Binance, Bybit, Coinbase Intl)',(()=>{const o=sl.find(x=>x.k==='Futures funding');return o?`right ${o.p.toFixed(0)}% of the time when it leans clearly (${o.n} readings)`:'connected; only counts when funding is unusual, so it may stay quiet for long stretches'})(),Object.keys(FUND.hist).length>0],
-    ['Still to add','futures open interest and liquidations, and more than 25 h of 1-minute history (the cloud engine is now saving data every 15 minutes, so history grows each day).',false]];
+    ['Learn from up to 7 days of 1-minute history',COINS.map(([id,sym])=>{const c=cache1m[id]&&cache1m[id].c;return`${sym}: ${c&&c.length?((c[c.length-1].t-c[0].t)/86400e3).toFixed(1)+' days, '+slotData(id).length+' slots':'loading'}`}).join(' · ')+'. The cloud engine backfills and saves it, so it fills up over the first runs.',COINS.some(([id])=>cache1m[id]&&cache1m[id].c.length>2000)],
+    ['Still to add','futures open interest and liquidations.',false]];
   el.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><b style="font-size:15px">Plan to reach 90% on the 15-minute calls</b>
     <span>${A.n?`Last 24 h, all coins: <b class="${met?'up':'dn'}">${A.pct.toFixed(0)}%</b> (${A.w}/${A.n}) · ${met?'<b class="up">at target: holding</b>':`<b class="dn">${gap.toFixed(0)} points short: adjusting</b>`}`:'<span class="mute">Collecting calls…</span>'}</span></div>
     <div class="kv" style="font-size:13px;gap:6px 12px">${per.map(p=>`<span>${p.sym}, last 24 h</span><b>${f(p.a.w,p.a.n)} ${p.a.n>=20?(p.a.pct>=SC_TARGET?'<span class="up">at 90%: holding</span>':`<span class="dn">${(SC_TARGET-p.a.pct).toFixed(0)} pts short: adjusting ${p.sym} only</span>`):''}</b>`).join('')}</div>
@@ -1585,20 +1599,32 @@ function benchAcc(sym,n=20,all=false){const d=bench.filter(b=>(!sym||b.sym===sym
 
 // replay the last 24h slot by slot with the price + volume signals (what the page would have called), plus simple baselines
 const slotCache={};
+const slotMemo={};
+function agg5(c1){const o=[];for(const x of c1){const t=Math.floor(x.t/300000)*300000,l=o[o.length-1];if(l&&l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v}else o.push({t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v})}return o}
 function slotData(id){
-  const r=cache[id],m1=cache1m[id];if(!r||r.c5.length<12)return[];const c=r.c5,c1=m1?m1.c:[],key=c[c.length-1].t+'|'+(c1.length?c1[c1.length-1].t:0);
+  const r=cache[id],m1=cache1m[id];if(!r||r.c5.length<12)return[];const c1=m1?m1.c:[],live5=r.c5;
+  const key=live5[live5.length-1].t+'|'+(c1.length?c1[0].t+'-'+c1[c1.length-1].t:0)+'|'+Object.keys(FUND.hist).length;
   if(slotCache[id]&&slotCache[id].key===key)return slotCache[id].d;
-  const d=[],t0=Math.max(c1.length?c1[0].t+35*60000:0,c[0].t+60*60000);   // both histories must cover the warm-up (1-min history is ~1 h longer than 5-min)
+  // 5-minute candles for the whole 1-minute history (live 5-min candles win where they exist)
+  const c=c1.length?mergeC(agg5(c1),live5,(HIST_DAYS+1)*86400e3):live5;
+  const memo=slotMemo[id]||(slotMemo[id]=new Map()),ver=Object.keys(FUND.hist).length;
+  const d=[],t0=Math.max(c1.length?c1[0].t+35*60000:0,c[0].t+60*60000);
+  let i1=0,i5=0;
   for(let S=slotOf(t0)+SLOT;S+SLOT<=Date.now()-30000;S+=SLOT){
-    const m=mktCall(c,S);if(!m||!m.done||m.call==='FLAT')continue;
-    const b1=c1.filter(x=>x.t+60000<=S),b5=c.filter(x=>x.t+300000<=S),st=shortFactors(b1.length>=35?b1:null,b5);if(!st)continue;
+    const hit=memo.get(S);if(hit&&hit.ver===ver){if(hit.sd)d.push(hit.sd);continue}
+    const m=mktCall(c,S);if(!m||!m.done||m.call==='FLAT'){if(m&&m.done)memo.set(S,{ver,sd:null});continue}
+    while(i1<c1.length&&c1[i1].t+60000<=S)i1++;while(i5<c.length&&c[i5].t+300000<=S)i5++;
+    // same windows the live call uses: ~25 h of 1-minute candles and 24 h of 5-minute candles before the slot
+    const b1=c1.slice(Math.max(0,i1-1500),i1),b5=c.slice(Math.max(0,i5-288),i5),st=shortFactors(b1.length>=35?b1:null,b5);if(!st){memo.set(S,{ver,sd:null});continue}
     const p3=b5.slice(-3);if(p3.length<3)continue;const fv=st.F.map(x=>({k:x.k,w:x.w,v:x.v}));if(LINKS[id]){const lf=linkFactor(id,LINKS[id],S);if(lf)fv.push({k:lf.k,w:lf.w,v:lf.v})}
     {const sf=structureFactor(b1.length>=60?b1:null,b5),kf=keyLevelFactor(b5,b1.length?b1:null);for(const q of[sf,kf])if(q)fv.push({k:q.k,w:q.w,v:q.v})}
     {const bh=bookHist[META[id].sym]&&bookHist[META[id].sym][S];if(bh)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(bh.mix,bh.d5)})}
     {const ff=fundFactor(META[id].sym,S);if(ff)fv.push({k:ff.k,w:ff.w,v:ff.v})}
     {const SS=sweepSetup(b5),bf=bbFactor(bbFade(b5),SS);if(bf)fv.push({k:bf.k,w:bf.w,v:bf.v});if(SS)fv.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0})}
     const L1=cache1m[LEADER[id]],lw=L1?L1.c.filter(x=>x.t>=S-300000&&x.t+60000<=S):[];
-    d.push({S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null})}
+    const sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
+    memo.set(S,{ver,sd});d.push(sd)}
+  for(const k of memo.keys())if(k<t0-SLOT)memo.delete(k);
   slotCache[id]={key,d};return d;
 }
 /* ---- per-coin method competition (walk-forward: every slot is predicted only from earlier slots) ---- */
@@ -1620,7 +1646,7 @@ function methodsUpdate(id){
   const st=Object.fromEntries(METHODS.map(m=>[m,{n:0,hits:0}])),warm=12;let M=null;
   const hist=[],wf=[];let selC=methSel[id]||'Weighted signals';
   for(let i=warm;i<sl.length;i++){
-    if(!M||i%6===0)M=fitLR(sl.slice(0,i));
+    if(!M||i%12===0)M=fitLR(sl.slice(Math.max(0,i-400),i));
     const sd=sl[i],truth=sd.m.call,p=lrProb(M,sd.fv);
     const ws_=replayCall(sd,TM(sym_),TT(sym_)),preds={'Weighted signals':ws_,'Learned model':p>=0.5?'LONG':'SHORT','Leader coin':sd.lead||ws_};
     // the call the page would have made for this slot: method picked from the 48 slots BEFORE it (same rule as live), signals from before the slot
@@ -1632,7 +1658,7 @@ function methodsUpdate(id){
     if(i>=sl.length-48)for(const m of METHODS){st[m].n++;if(preds[m]===truth)st[m].hits++}}
   wfCalls[id]=wf;
   for(const m of METHODS)st[m].pct=st[m].n?st[m].hits/st[m].n*100:0;
-  methStats[id]=st;methModel[id]=fitLR(sl);
+  methStats[id]=st;methModel[id]=fitLR(sl.slice(-400));
   // choose: best recent walk-forward accuracy with at least 20 slots; switch only when 3+ points better (avoids flip-flopping)
   const elig=METHODS.filter(m=>st[m].n>=20).sort((a,b)=>st[b].pct-st[a].pct),cur=methSel[id]||'Weighted signals';
   if(elig.length&&(!st[cur]||st[cur].n<20||st[elig[0]].pct>=st[cur].pct+3))methSel[id]=elig[0];else methSel[id]=cur;
