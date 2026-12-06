@@ -364,7 +364,7 @@ footer a{color:var(--mint)}
       <tbody id="rows"></tbody>
     </table></div>
   </div>
-  <footer>Live candles from Coinbase (api.coinbase.com public market data; the Coinbase Exchange API, Binance.US and CoinGecko as backups), refreshed every 30 seconds. If every live source fails, the dashboard falls back to the data saved by the GitHub collector. Market caps, volumes and 1h / 24h / 7d changes from <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>, refreshed every 60 seconds. Not financial advice.<div id="srcs" style="margin-top:6px"></div></footer>
+  <footer>Live candles from Coinbase (api.coinbase.com public market data; the Coinbase Exchange API, Binance.US and CoinGecko as backups), streamed live over Coinbase's WebSocket feed (every trade, as it happens), with a full refresh every 30 seconds. If every live source fails, the dashboard falls back to the data saved by the GitHub collector. Market caps, volumes and 1h / 24h / 7d changes from <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>, refreshed every 60 seconds. Not financial advice.<div id="srcs" style="margin-top:6px"></div></footer>
 </div>
 
 <style>
@@ -1610,6 +1610,55 @@ function initChat(){
   setChMode(chMode);
 }
 
+/* ---- LIVE STREAM: Coinbase WebSocket, every trade pushed as it happens (no polling) ---- */
+// primary: Advanced Trade public market data (ticker + market_trades + heartbeats); backup: Coinbase Exchange feed
+const WS_EPS=[{url:'wss://advanced-trade-ws.coinbase.com',name:'Coinbase live stream',kind:'at'},{url:'wss://ws-feed.exchange.coinbase.com',name:'Coinbase Exchange live stream',kind:'ex'}];
+const live={};let ws=null,wsIdx=0,wsTry=0,wsOpenAt=0,wsTicks=0,wsLast=0,wsTimer=null,wsName='';
+const PID2ID=Object.fromEntries(COINS.filter(c=>c[4]).map(c=>[c[4],c[0]]));
+function bump(arr,bucketMs,t,px,sz){
+  if(!arr)return;const k=Math.floor(t/bucketMs)*bucketMs,last=arr[arr.length-1];
+  if(last&&last.t===k){last.h=Math.max(last.h,px);last.l=Math.min(last.l,px);last.c=px;last.v+=sz||0}
+  else if(!last||k>last.t)arr.push({t:k,o:last?last.c:px,h:px,l:px,c:px,v:sz||0});
+}
+function liveTick(id,px,sz,t){
+  if(!id||!(px>0))return;t=t||Date.now();wsTicks++;wsLast=Date.now();if(wsTry){wsTry=0}srcLog[wsName]={ok:true,at:Date.now()};
+  const L=live[id]||(live[id]={n:0});L.prev=L.price;L.price=px;L.t=t;L.n++;
+  if(sz){bump(cache1m[id]&&cache1m[id].c,60000,t,px,sz);bump(cache[id]&&cache[id].c5,300000,t,px,sz)}
+  else{const a=cache1m[id]&&cache1m[id].c,b=cache[id]&&cache[id].c5;for(const[arr,ms]of[[a,60000],[b,300000]]){const l=arr&&arr[arr.length-1];if(l&&Math.floor(t/ms)*ms===l.t){l.h=Math.max(l.h,px);l.l=Math.min(l.l,px);l.c=px}}}
+  const m=markets.find(x=>x.id===id);if(m)m.current_price=px;
+}
+function wsConnect(){
+  if(typeof WebSocket==='undefined')return;
+  const ep=WS_EPS[wsIdx%WS_EPS.length];wsName=ep.name;
+  try{ws=new WebSocket(ep.url)}catch(e){wsRetry();return}
+  const pids=Object.keys(PID2ID);
+  ws.onopen=()=>{wsOpenAt=Date.now();   // healthy only once real trades arrive (see liveTick), so a silent stream fails over
+    if(ep.kind==='at')for(const ch of['heartbeats','ticker','market_trades'])ws.send(JSON.stringify({type:'subscribe',product_ids:pids,channel:ch}));
+    else ws.send(JSON.stringify({type:'subscribe',product_ids:pids,channels:['heartbeat','ticker']}))};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(ep.kind==='at'){
+      if(m.channel==='market_trades')for(const ev of m.events||[]){if(ev.type!=='update')continue;for(const tr of ev.trades||[])liveTick(PID2ID[tr.product_id],+tr.price,+tr.size,Date.parse(tr.time))}
+      else if(m.channel==='ticker')for(const ev of m.events||[])for(const tk of ev.tickers||[])liveTick(PID2ID[tk.product_id],+tk.price,0,Date.parse(m.timestamp))
+      else if(m.channel==='heartbeats')wsLast=Math.max(wsLast,Date.now()-5000);
+      if(m.type==='error'){srcLog[ep.name]={ok:false,at:Date.now(),err:String(m.message||'error')};ws.close()}}
+    else{if(m.type==='ticker')liveTick(PID2ID[m.product_id],+m.price,+m.last_size,Date.parse(m.time));
+      if(m.type==='error'){srcLog[ep.name]={ok:false,at:Date.now(),err:String(m.message||'error')};ws.close()}}};
+  ws.onerror=()=>{srcLog[ep.name]={ok:false,at:Date.now(),err:'could not connect (blocked or offline)'}};
+  ws.onclose=()=>{ws=null;wsRetry()};
+}
+function wsRetry(){clearTimeout(wsTimer);wsTry++;if(wsTry%2===0)wsIdx++;   // alternate endpoints after repeated failures
+  wsTimer=setTimeout(wsConnect,Math.min(30000,1000*2**Math.min(wsTry,5)))}
+// watchdog: if no message for 45 s, reconnect
+setInterval(()=>{if(ws&&ws.readyState===1&&(wsLast&&wsLast>wsOpenAt?Date.now()-wsLast>45000:Date.now()-wsOpenAt>20000)){srcLog[wsName]={ok:false,at:Date.now(),err:'connected but no prices arrived'};try{ws.close()}catch(e){}}},5000);
+const streaming=()=>!!(ws&&ws.readyState===1&&wsLast&&Date.now()-wsLast<20000);
+// fast repaint of prices and the live candle (1 s), heavy analysis stays on the 30 s cycle
+let paintN=0;
+setInterval(()=>{if(!streaming()||document.hidden)return;paintN++;
+  const id=sel;if(cache[id])c5=cache[id].c5;
+  try{renderTop()}catch(e){}
+  if(paintN%2===0){try{drawCandles()}catch(e){}}
+  try{renderStatus()}catch(e){}},1000);
+
 function miniChart(arr,f){
   const pts=arr.slice(-24),W=300,H=90,all=pts.map(c=>c.c).concat([f.lo,f.hi]),lo=Math.min(...all),hi=Math.max(...all),rg=hi-lo||1;
   const n=pts.length,x=i=>6+i*(W-30)/n,y=v=>6+(hi-v)/rg*(H-12),off=n-12;
@@ -1775,7 +1824,8 @@ function renderTop(){
   $('rows').innerHTML=list.map((m,i)=>`<tr data-id="${esc(m.id)}"><td class="mute">${i+1}</td><td><span class="sw" style="background:${META[m.id].col}"></span><b>${META[m.id].name}</b> <span class="mute">${META[m.id].sym}</span></td><td><b>${esc(fmtP(m.current_price))}</b></td><td class="${cls(m.pc1h)}">${pct(m.pc1h)}</td><td class="${cls(m.pc24)}">${pct(m.pc24)}</td><td class="${cls(m.pc7d)}">${pct(m.pc7d)}</td><td>${esc(fmtC(m.market_cap))}</td><td>${esc(fmtC(m.total_volume))}</td><td>${spark(m.spark,m.pc7d>=0?'#2fd17a':'#ff4d4d')}</td></tr>`).join('');
   const m=markets.find(x=>x.id===sel),lastC=c5.length?c5[c5.length-1].c:null;
   $('selName').textContent=`${META[sel].name} · ${META[sel].sym} / USD`;
-  $('selPrice').textContent=fmtP(lastC??(m&&m.current_price));
+  const lp=live[sel]&&Date.now()-live[sel].t<30000?live[sel].price:null;$('selPrice').textContent=fmtP(lp??lastC??(m&&m.current_price));
+  if(lp&&live[sel].prev){$('selPrice').style.color=lp>live[sel].prev?'var(--up)':lp<live[sel].prev?'var(--dn)':'';}
   const ch=c5.length?(c5[c5.length-1].c/c5[0].o-1)*100:(m&&m.pc24);
   $('selChg').textContent=ch!=null?`${pct(ch)} 24h`:'';$('selChg').className='chg '+cls(ch);
   $('sub').textContent=`Last 24 hours in ${iv}-minute candles${candOK?' · live from '+src:''}`;
@@ -1783,14 +1833,16 @@ function renderTop(){
 function renderStatus(){
   const saved=candOK&&/saved/i.test(src),ok=candOK||mktOK;
   $('dot').className='dot'+(ok&&!saved?'':' sim');
-  $('stat').lastChild.textContent=!ok?'Offline':saved?'Saved data':'Live';
+  const st=streaming();if(st&&saved===false){} 
+  $('dot').className='dot'+((ok&&!saved)||st?'':' sim');
+  $('stat').lastChild.textContent=st?`Live · streaming (${Math.max(0,Math.round((Date.now()-wsLast)/1000))}s)`:!ok?'Offline':saved?'Saved data':'Live (updates every 30s)';
   const fails=Object.entries(srcLog).filter(([k,v])=>!v.ok&&k!=='other').map(([k,v])=>`${k}: ${v.err}`);
   const lastSaved=saved&&c5.length?hm(c5[c5.length-1].t+300000):null;
   const msg=saved?`Live price sources aren't reachable from this browser right now, so the dashboard is using the data your GitHub collector saved (latest candle ${lastSaved}). Calls still run on it, but it updates only when the collector runs.`
     :!candOK&&!mktOK?`Couldn't reach any price source just now. Retrying every ${TICK} seconds.`:!candOK?`Couldn't reach live price candles just now; retrying every ${TICK} seconds.`:'';
   $('note').style.display=msg?'block':'none';
   $('note').textContent=msg+(msg&&fails.length?` Source check: ${fails.join(' · ')}.`:'');
-  if($('srcs'))$('srcs').textContent='Data sources: '+(Object.entries(srcLog).filter(([k])=>k!=='other').map(([k,v])=>`${v.ok?'✓':'✗'} ${k}${v.ok?'':' ('+v.err+')'}`).join(' · ')||'connecting…');
+  if($('srcs'))$('srcs').textContent=(st?`Streaming: ${wsName}, ${wsTicks} trade updates since the page opened · `:'Not streaming (live stream unreachable; prices refresh every 30 seconds) · ')+'Data sources: '+(Object.entries(srcLog).filter(([k])=>k!=='other').map(([k,v])=>`${v.ok?'✓':'✗'} ${k}${v.ok?'':' ('+v.err+')'}`).join(' · ')||'connecting…');
   $('upd').textContent=new Date().toLocaleTimeString();
 }
 function renderAll(){renderTop();renderRecs();renderLink();drawCandles();drawFlow();renderSpikes();renderStats();renderForecast();renderLoop();drawCompare();renderBars();renderStatus()}
@@ -1833,7 +1885,7 @@ $('csv').addEventListener('click',saveCSV);
 document.addEventListener('click',e=>{if(e.target.id==='lreset'){loop={w:{},rounds:[],grades:[],target:0,n:0,goalAt:null};saveLoop();loopTick();renderLoop()}});
 setInterval(()=>{cd--;if(cd<=0)refresh(false);if(dirH&&Date.now()-lastSave>300000&&!busy)saveAll();$('cd').textContent=Math.max(cd,0);const l=$('lcd');if(l&&loop.target)l.textContent=mmss(loop.target-Date.now())},1000);
 const ro=new ResizeObserver(()=>{drawCandles();drawCompare();drawFlow();renderLink();if(mode==='swing')drawSwingChart(swNow[swSel])});ro.observe($('swChart'));ro.observe($('linkC'));ro.observe($('candles'));ro.observe($('compare'));ro.observe($('flow'));
-initAlerts();initRisk();initRecorder();setMode(mode);initChat();
+initAlerts();initRisk();initRecorder();setMode(mode);initChat();wsConnect();
 document.addEventListener('click',e=>{const mb=e.target.closest('#modeSw button');if(mb){setMode(mb.dataset.mode);return}const tb=e.target.closest('#swTf button');if(tb){swTf=tb.dataset.tf;document.querySelectorAll('#swTf button').forEach(b=>b.classList.toggle('on',b===tb));renderSwing();return}const sc=e.target.closest('[data-sw]');if(sc){swSel=sc.dataset.sw;renderSwing();return}if(e.target.id==='bTune'){autoTune(true);for(const[id]of COINS)recNow[id]=recommend(id);renderRecs();return}if(e.target.id==='tReset'){tune={thr:20,m:{},log:[]};saveTune();for(const[id]of COINS)recNow[id]=recommend(id);renderRecs()}});
 for(const el of document.querySelectorAll('#ovl input'))el.addEventListener('change',e=>{ovl[e.target.dataset.o]=e.target.checked;drawCandles()});
 renderAll();refresh(true);
