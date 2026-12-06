@@ -1,10 +1,10 @@
-name: Collect market data
+name: Collect market data and log 15-minute calls
 
 # Runs the collector in the cloud so data keeps building while every computer is off.
 # Each run fetches the last ~25 hours of 5-minute candles, so a late or skipped run leaves no gaps.
 on:
   schedule:
-    - cron: "7,37 * * * *"   # every 30 minutes (GitHub may start scheduled runs a few minutes late)
+    - cron: "1,16,31,46 * * * *"   # every 15 minutes, just after each slot ends (GitHub may start scheduled runs late; late runs still log every slot)
   workflow_dispatch:          # "Run workflow" button for a manual run
 
 permissions:
@@ -27,6 +27,14 @@ jobs:
 
       - name: Collect BTC, ETH and SOL data
         run: python crypto_collector.py --once --dir data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Log a LONG/SHORT call for every coin and every 15-minute slot
+        run: node engine.js data
+        continue-on-error: true   # a failed engine run must not stop the data from being saved
 
       - name: Save new data to the repo
         run: |

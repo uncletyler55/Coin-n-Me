@@ -1,0 +1,64 @@
+// Cloud call engine: runs the dashboard's own 15-minute logic (from index.html) in Node on GitHub Actions,
+// so a LONG/SHORT call is logged for every coin and every 15-minute slot even when no browser is open.
+// Each slot's call uses only data from before the slot (same walk-forward the page uses), then it is graded
+// against the market's own call for that slot. Results: data/calls/auto_calls.csv (append-only).
+// Learned settings (signal weights, method choice) persist in data/engine/state.json.
+'use strict';
+const fs = require('fs'), path = require('path');
+const DIR = process.argv[2] || 'data';
+const STATE = path.join(DIR, 'engine', 'state.json'), CSV = path.join(DIR, 'calls', 'auto_calls.csv');
+const KEEP = ['cld_tune', 'cld_meth', 'cld_linkw', 'cld_auto_v1'];
+
+// --- minimal browser stand-ins: the page's drawing code runs but draws nothing ---
+const el = () => new Proxy({ style: {}, classList: { toggle() {}, add() {}, remove() {} }, dataset: {}, addEventListener() {}, appendChild() {}, prepend() {}, remove() {}, querySelectorAll: () => [], clientWidth: 0, clientHeight: 0 },
+  { get(t, k) { if (k in t) return t[k]; if (k === 'textContent' || k === 'innerHTML' || k === 'value' || k === 'name') return ''; if (typeof k === 'symbol' || k === 'then') return undefined; return el(); }, set(t, k, v) { t[k] = v; return true; } });
+const els = {};
+globalThis.document = { getElementById: id => els[id] || (els[id] = el()), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, createElement: el, body: el(), hidden: true };
+globalThis.window = globalThis;
+globalThis.location = { protocol: 'file:', href: 'file:///engine' };   // 'file:' = don't try to read the repo over HTTP
+globalThis.ResizeObserver = class { observe() {} };
+globalThis.setInterval = () => 0;                                       // no timers: one pass per run
+globalThis.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} };  // live stream not needed here
+globalThis.indexedDB = { open() { const r = {}; setTimeout(() => r.onerror && r.onerror()); return r; } };
+globalThis.Notification = { permission: 'denied', requestPermission: async () => 'denied' };
+if (!globalThis.navigator) Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'engine' }, configurable: true });
+let saved = {};
+try { saved = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) {}
+const ls = { ...saved };
+globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => { delete ls[k]; } };
+
+// --- load the page's script and expose what the engine needs ---
+const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
+if (!js.endsWith('}')) throw new Error('unexpected script layout');
+js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel};\n}';
+new Function(js)();
+
+(async () => {
+  const E = globalThis.__E, t0 = Date.now();
+  await new Promise(r => setTimeout(r, 500));
+  while (E.busy && Date.now() - t0 < 150000) await new Promise(r => setTimeout(r, 500));   // the page's start-up refresh
+  const got = Object.entries(E.cache1m).map(([id, v]) => `${id} ${v && v.c ? v.c.length : 0} one-minute candles`).join(', ');
+  console.log('data:', got || 'none');
+  E.recTick();                                       // walk-forward + log every finished slot not logged yet
+
+  // append new calls to the CSV (never rewrite old rows)
+  fs.mkdirSync(path.dirname(CSV), { recursive: true });
+  const head = 'coin,slot_ms,slot_utc,call,method,market,correct,confidence';
+  let have = new Set(), text = '';
+  try { text = fs.readFileSync(CSV, 'utf8'); for (const l of text.trim().split(/\r?\n/).slice(1)) { const v = l.split(','); have.add(v[0] + '|' + v[1]); } } catch (e) {}
+  const rows = E.autoLog.filter(x => !have.has(x.sym + '|' + x.S)).sort((a, b) => a.S - b.S)
+    .map(x => [x.sym, x.S, new Date(x.S).toISOString().slice(0, 16) + 'Z', x.call, `"${x.m}"`, x.mk, x.ok ? 1 : 0, x.conf == null ? '' : x.conf].join(','));
+  if (!text) fs.writeFileSync(CSV, head + '\n');
+  if (rows.length) fs.appendFileSync(CSV, rows.join('\n') + '\n');
+
+  // keep only the small learned settings (the CSV is the record)
+  const out = {};
+  for (const k of KEEP) if (k in ls) out[k] = ls[k];
+  if (out.cld_auto_v1) { try { out.cld_auto_v1 = JSON.stringify(JSON.parse(out.cld_auto_v1).slice(-600)); } catch (e) { delete out.cld_auto_v1; } }
+  fs.mkdirSync(path.dirname(STATE), { recursive: true });
+  fs.writeFileSync(STATE, JSON.stringify(out));
+  const all = E.autoLog.slice(-288), w = all.filter(x => x.ok).length;
+  console.log(`logged ${rows.length} new slot calls; last ${all.length} calls ${all.length ? Math.round(w / all.length * 100) : 0}% right; methods ${JSON.stringify(E.methSel)}`);
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

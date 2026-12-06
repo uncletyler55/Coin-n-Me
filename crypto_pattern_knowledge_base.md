@@ -631,3 +631,10 @@ These planted patterns are far cleaner than real markets.
 - 15-minute: existing "ETH link" / "SOL link" signal (1-minute correlation, beta, who-moves-first lag up to 5 min, catch-up within the cycle), base weight 1.
 - Swing: new "ETH link (swing)" / "SOL link (swing)" signal on 6-hour candles: ~15-day correlation and beta; 60% catch-up (gap between the coin's 5-day move and beta × the other coin's) + 40% follow (other coin's last day), scaled by correlation, ×0.3 below r = 0.3. Base weight 1.5. Uses only candles closed at each past call time.
 - Reminder: SOL does not run on Ethereum; the link is statistical (same traders, both follow BTC).
+
+## Every-slot calls and the 90% plan [ADDED]
+- User rule: a LONG/SHORT call for every coin every 15 minutes; target 90% correct; keep adjusting until reached.
+- Automatic slot log: for each finished 15-minute slot, the call the dashboard would have made from data before the slot, with the per-coin method picked from the 48 slots before it (no look-ahead in the method choice). Frozen once logged. Backfills from ~25 h of 1-minute data whenever the page opens; the GitHub Actions engine (engine.js, every 15 min) runs the same page code in Node and appends to data/calls/auto_calls.csv, which the page merges.
+- Caveat: the signal weights used for backfilled slots are the current learned weights, which were tuned on earlier live results.
+- Plan panel: accuracy vs 90%, per-coin method, signal re-weighting, hourly auto-tune, signal hit rates, accuracy by call strength, and data still missing (order book, funding rates, open interest, longer 1-minute history).
+- Bug fixed: replay crashed when the 1-minute history started earlier than the 5-minute history (fewer than 3 five-minute candles before a slot), which could stop the per-coin method competition from updating.
