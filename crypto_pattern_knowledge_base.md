@@ -587,6 +587,8 @@ These planted patterns are far cleaner than real markets.
 
 **Bug found and fixed:** since the "no no-trades" change, the 15-minute call added a check to its filter list before the list was created, which crashed the 15-minute recommendations. It's fixed now, and recommendation calls are covered by tests again.
 
+**User rule (2026-12-06): no fee or slippage settings in the dashboard.** The settings were removed, and the dashboard now assumes zero trading costs in targets, reward-to-risk, sizing and paper results. **Caveat [ADDED]:** real trades still pay fees and slippage, so paper results will look better than live trading would, most of all on 15-minute calls, where costs can equal much of a typical move. The backtester still has `--fee` and `--slip` options, so costs can be checked there.
+
 ## 14. Coverage check against the request
 
 | Requested item | Where |
