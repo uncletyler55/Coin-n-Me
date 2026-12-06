@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path');
 const DIR = process.argv[2] || 'data';
 const STATE = path.join(DIR, 'engine', 'state.json'), CSV = path.join(DIR, 'calls', 'auto_calls.csv');
-const KEEP = ['cld_tune', 'cld_meth', 'cld_linkw', 'cld_auto_v1', 'cld_ntfy_last'];
+const KEEP = ['cld_tune', 'cld_meth', 'cld_linkw', 'cld_auto_v1', 'cld_ntfy_last', 'cld_locks_v1'];
 
 // --- minimal browser stand-ins: the page's drawing code runs but draws nothing ---
 const el = () => new Proxy({ style: {}, classList: { toggle() {}, add() {}, remove() {} }, dataset: {}, addEventListener() {}, appendChild() {}, prepend() {}, remove() {}, querySelectorAll: () => [], clientWidth: 0, clientHeight: 0 },
@@ -73,6 +73,7 @@ async function main() {
   const got = Object.entries(E.cache1m).map(([id, v]) => `${id} ${v && v.c ? v.c.length : 0} one-minute candles`).join(', ');
   console.log('data:', got || 'none');
   E.recTick();                                       // walk-forward + log every finished slot not logged yet
+  for (const [id] of E.COINS) { try { E.call15(id); } catch (e) {} }   // fix this slot's official call (same one the page shows)
 
   // save the live 1-minute candles into today's and yesterday's files
   for (const [id, sym] of E.COINS) { const c = (E.cache1m[id] && E.cache1m[id].c) || [], now = Date.now();

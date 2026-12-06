@@ -1262,12 +1262,14 @@ function swingTick(){
   swLog=swLog.filter(x=>now-x.t<(x.q?21:120)*86400e3).slice(-7000);try{localStorage.setItem(SW_KEY,JSON.stringify(swLog))}catch(e){}
 }
 /* swing cards show the next-15-minute call (user), fixed for the slot and refreshed when the next 15-min slot starts */
-const lock15={};
+const lock15={},LOCK_KEY='cld_locks_v1';let slotLocks={};try{slotLocks=JSON.parse(localStorage.getItem(LOCK_KEY))||{}}catch(e){}
 function call15(id){
   const S0=Math.floor(Date.now()/900000)*900000,L=lock15[id];if(L&&L.S===S0)return L;
   const sym=META[id].sym,o=recLog.find(y=>y.sym===sym&&y.slot===S0/900000),R=recNow[id];if(!R&&!o)return L&&L.S===S0?L:null;
   const side=o?o.side:R.side,dS=side==='LONG'?1:-1,top=R?R.F.filter(f=>f.v*dS>0.05).sort((a,b)=>b.w*Math.abs(b.v)-a.w*Math.abs(a.v)).slice(0,2):[];
   const why=(R?`Method ${R.MD.m}: ${R.MD.why}. `:'')+(top.length?`Leaning ${side==='LONG'?'up':'down'}: ${top.map(f=>`${f.k} (${f.why})`).join('; ')}.`:'');
+  {const L2=slotLocks[sym]||(slotLocks[sym]={});const pre=L2[S0];if(pre&&!o&&pre.side!==side){/* keep the call already recorded for this slot */return lock15[id]={...pre,S:S0,m:R?R.MD.m:'',why:'',prev:L?L.side:null}}
+   L2[S0]={side,entry:o?o.entry:R.now,stop:o?o.stop:R.stop,target:o?o.target:R.target,rr:o?(o.tR||0):R.rr||0};for(const k in L2)if(Date.now()-k>15*86400e3)delete L2[k];try{localStorage.setItem(LOCK_KEY,JSON.stringify(slotLocks))}catch(e){}}
   return lock15[id]={S:S0,side,entry:o?o.entry:R.now,stop:o?o.stop:R.stop,target:o?o.target:R.target,rr:o?(o.tR||R&&R.rr||0):R.rr||0,m:R?R.MD.m:'',why,prev:L?L.side:null}}
 function renderSwing(){
   if(mode!=='swing')return;
@@ -1285,7 +1287,7 @@ function renderSwing(){
       <div class="lvl"><div>Entry<b>${esc(fmtP(k.entry))}</b></div><div>Stop<b class="dn">${esc(fmtP(k.stop))}</b></div><div>Target (${k.rr.toFixed(1)}R)<b class="up">${esc(fmtP(k.target))}</b></div></div>
       ${limitHint(id,k.side)}
       <div class="rrec">Today's 15-min calls: ${g.length?`<b>${w}/${g.length} right (${Math.round(w/g.length*100)}%)</b>`:'none checked yet'}${mk.length?` · last ${mk.length}, newest first: ${mk.map(x=>`<span title="${hm(x.S)} · ${x.call} · market ${x.mk==='LONG'?'up':'down'}" class="${x.ok?'up':'dn'}">${x.ok?'✓':'✗'}</span>`).join(' ')}`:''}</div>
-      <div class="rrec" style="border-top:1px solid var(--line);padding-top:6px"><b>3–10 day view:</b> <span class="${c}">${A.call}</span> <span class="mute">· score ${A.score>=0?'+':''}${A.score.toFixed(0)} · ${esc(A.why)}</span>${A.plan?`<br><span class="mute">swing plan: entry ${esc(fmtP(A.plan.entry))}, stop ${esc(fmtP(A.plan.stop))}, target ${esc(fmtP(A.plan.target))} (${A.plan.rr.toFixed(1)}R)</span>`:''}</div>`})()}
+      <div class="rrec" style="border-top:1px solid var(--line);padding-top:6px"><b>Longer-term view (3–10 days)</b> <span class="mute">· a different timeframe from the 15-min call above, so it can disagree:</span> <span class="${c}">${A.call}</span> <span class="mute">· score ${A.score>=0?'+':''}${A.score.toFixed(0)} · ${esc(A.why)}</span>${A.plan?`<br><span class="mute">swing plan: entry ${esc(fmtP(A.plan.entry))}, stop ${esc(fmtP(A.plan.stop))}, target ${esc(fmtP(A.plan.target))} (${A.plan.rr.toFixed(1)}R)</span>`:''}</div>`})()}
       <div class="lvl"><div>Support<b>${A.sup?esc(fmtP(A.sup.p)):'—'}</b></div><div>Price<b>${esc(fmtP(A.now))}</b></div><div>Resistance<b>${A.res?esc(fmtP(A.res.p)):'—'}</b></div></div>
       ${(()=>{const st=swMeth[sym]||{active:'full'},E=swEv[id],r=E&&E.res[st.active],mk=swLog.filter(x=>x.sym===sym&&x.q).slice(-16).reverse();
         return`<div class="rrec"><b>3–10 day method: ${esc(swMName(st.active,sym))}</b>${r&&r.n?` · right ${r.ok} of ${r.n} recent calls (${Math.round(r.rate*100)}%), wrong ${Math.round((1-r.rate)*100)}%${1-r.rate>SW_BAD?' <span class="dn">(over 75% wrong: will be replaced)</span>':''}`:''}
@@ -1724,7 +1726,8 @@ function autoTune(manual,only){
    Each slot's call uses only data from before the slot and the method that was best on the 48 slots before it. Once logged, a call is frozen. ---- */
 const AUTO_KEY='cld_auto_v1';let autoLog=[];try{autoLog=JSON.parse(localStorage.getItem(AUTO_KEY))||[]}catch(e){}
 function autoTick(){let add=0;const have=new Set(autoLog.map(x=>x.sym+'|'+x.S));
-  for(const[id,sym]of COINS){for(const w of(wfCalls[id]||[])){if(have.has(sym+'|'+w.S))continue;autoLog.push({sym,S:w.S,call:w.call,m:w.m,mk:w.mk,ok:w.call===w.mk,conf:w.conf,src:'page'});have.add(sym+'|'+w.S);add++}}
+  for(const[id,sym]of COINS){for(const w of(wfCalls[id]||[])){if(have.has(sym+'|'+w.S))continue;const lk=slotLocks[sym]&&slotLocks[sym][w.S],call=lk?lk.side:w.call;   // the call that was shown live wins over the replay
+    autoLog.push({sym,S:w.S,call,m:lk?'live official call':w.m,mk:w.mk,ok:call===w.mk,conf:w.conf,src:lk?'live':'page'});have.add(sym+'|'+w.S);add++}}
   if(add){autoLog.sort((a,b)=>a.S-b.S);autoLog=autoLog.filter(x=>Date.now()-x.S<14*86400e3).slice(-6000);try{localStorage.setItem(AUTO_KEY,JSON.stringify(autoLog))}catch(e){}}return add}
 let repoSwAt=0;
 async function loadRepoSwing(){if(!onWeb||Date.now()-repoSwAt<300000)return;repoSwAt=Date.now();
@@ -1810,11 +1813,12 @@ function renderRecs(){
   $('recs').innerHTML=COINS.map(([id,sym,name])=>{
     const R=recNow[id];
     if(!R)return`<div class="card rec"><div class="rtop"><span class="sym">${sym}</span><span class="mute">${name}</span></div><p class="mute">Gathering live data…</p></div>`;
-    const c=R.side==='LONG'?'up':R.side==='SHORT'?'dn':'',rr=recRecord(sym),pos=(R.score+100)/2;
+    const k=call15(id)||{side:R.side,entry:R.now,stop:R.stop,target:R.target,rr:R.rr,S:Math.floor(Date.now()/900000)*900000},c=k.side==='LONG'?'up':'dn',rr=recRecord(sym),pos=(R.score+100)/2;
     return`<div class="card rec ${c}">
       <div class="rtop"><span class="sym">${sym}</span><span class="mute" style="font-size:12px;display:flex;gap:6px;align-items:center">call record ${gb(rr.grade)}</span></div>
       <div class="grades"><div>${gb(R.drive.grade)}<span>Drive <b class="${R.drive.dir==='Up'?'up':R.drive.dir==='Down'?'dn':''}">${R.drive.dir==='Up'?'▲ Up':R.drive.dir==='Down'?'▼ Down':'■ Sideways'}</b>, ${R.drive.label}<small>${R.drive.score}/100 · ${pct(R.drive.net*100)} this 15-min cycle (${R.drive.unit} candles)</small></span></div></div>
-      <div><div class="call2 ${c}">${R.side==='LONG'?'▲ LONG':R.side==='SHORT'?'▼ SHORT':'■ NO TRADE'}</div>
+      <div><div class="call2 ${c}">${k.side==='LONG'?'▲ LONG':'▼ SHORT'}</div>
+        <div class="mute" style="font-size:12px;margin-top:4px">Official call for ${hm(k.S)}–${hm(k.S+900000)} · same in 15-minute and swing mode · next in ${mmss(k.S+900000-Date.now())}${R.side!==k.side?` · <span class="${R.side==='LONG'?'up':'dn'}">signals now lean ${R.side} (counts from the next slot)</span>`:''}</div>
         <div class="mute" style="font-size:13px;margin-top:6px">Method: <b style="color:var(--ink)">${esc(R.MD.m)}</b>${R.MD.acc!=null&&R.MD.n?` (${R.MD.acc.toFixed(0)}% on last ${R.MD.n} slots)`:''} · ${esc(R.MD.why)}</div>
         <div class="mute" style="font-size:13px;margin-top:2px">Score ${R.score>=0?'+':''}${R.score.toFixed(0)} of ±100 · ${Math.abs(R.score)>=50?'strong':Math.abs(R.score)>=20?'moderate':'signals disagree'}</div></div>
       <div><div class="gauge"><i style="left:${pos}%"></i></div><div class="glab"><span>Short</span><span>No trade</span><span>Long</span></div></div>
@@ -1822,8 +1826,8 @@ function renderRecs(){
       ${R.SS?`<div style="font-size:13px"><b>Sweep setup (15-min):</b> <span class="${R.SS.state==='ready'?(R.SS.dir>0?'up':'dn'):'mute'}">${R.SS.state==='ready'?(R.SS.dir>0?'▲ long setup ready':'▼ short setup ready'):R.SS.state==='sweep'?'sweep done, waiting for the gap':R.SS.state==='failed'?'sweep failed':R.SS.bias?'waiting for a sweep':'no trend: skip'}</span> <span class="mute">· ${esc(R.SS.why)}${R.SS.state==='ready'?` · stop ${esc(fmtP(R.SS.stop))}, target ${esc(fmtP(R.SS.target))} (${R.SS.rr.toFixed(1)}R)`:''}</span></div>`:''}
       ${R.BF?`<div style="font-size:13px"><b>Bollinger fade (15-min):</b> <span class="${R.BF.state==='ready'?(R.BF.dir>0?'up':'dn'):'mute'}">${R.BF.state==='ready'?(R.BF.dir>0?'▲ long fade ready':'▼ short fade ready'):R.BF.state==='stretched'?'stretched past 3 SD, waiting for confirmation':R.BF.state==='done'?'fade done':R.BF.state==='failed'?'fade failed':'no setup'}</span> <span class="mute">· ${esc(R.BF.why)}${R.BF.state==='ready'?` · stop ${esc(fmtP(R.BF.stop))}, target ${esc(fmtP(R.BF.target))} (${R.BF.rr.toFixed(1)}R)`:''}</span></div>`:''}
       <div class="chipr">${R.filters.map(x=>`<span class="chip ${x.ok?'ok':'no'}" title="${esc(x.why)}">${x.ok?'✓':'✗'} ${esc(x.k)}</span>`).join('')}</div>
-      <div class="lvl"><div>Entry<b>${esc(fmtP(R.now))}</b></div><div>Target (${R.rr?R.rr.toFixed(1):"—"}R)<b class="${R.lean==='SHORT'?'dn':'up'}" title="${esc(R.tgtType||'')}">${R.target?esc(fmtP(R.target)):'—'}</b></div><div>Stop (${R.stopType})<b class="dn">${R.stop?esc(fmtP(R.stop)):'—'}</b></div></div>
-      ${limitHint(id,R.side)}
+      <div class="lvl"><div>Entry<b>${esc(fmtP(k.entry))}</b></div><div>Target (${k.rr?k.rr.toFixed(1):"—"}R)<b class="${k.side==='SHORT'?'dn':'up'}">${k.target?esc(fmtP(k.target)):'—'}</b></div><div>Stop<b class="dn">${k.stop?esc(fmtP(k.stop)):'—'}</b></div></div>
+      ${limitHint(id,k.side)}
       <div class="lvl"><div>15-min VWAP<b style="color:#ffb547">${esc(fmtP(R.drive.vwap))}</b></div><div>15-min TWAP<b style="color:#c084fc">${esc(fmtP(R.drive.twap))}</b></div><div>ATR (5-min)<b>${esc(fmtP(R.atr))}</b></div></div>
       ${R.size?`<div class="size"><span>Position: <b>${R.size.qty.toPrecision(4)} ${sym}</b> ≈ <b>${esc(fmtC(R.size.notional))}</b>${R.size.capped?' (capped at max position)':''}</span>
         <span>Risking <b class="dn">$${R.size.used.toFixed(2)}</b> of your $${R.size.riskD.toFixed(2)} limit · gain at target <b class="up">$${R.size.gain.toFixed(2)}</b></span>
@@ -2459,7 +2463,7 @@ const myEnd=x=>x.end||(x.t+x.h*60000);
 function slotEnd(t){const nb=Math.ceil((t+1)/900000)*900000;return nb-t<60000?nb+900000:nb}
 function myPick(id,side){
   const sym=META[id].sym,H=myHor(),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null&&Date.now()<myEnd(x));if(open)return;
-  const px=nowPx(id);if(!px)return;const dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
+  const px=nowPx(id);if(!px)return;const dash=H===15?((call15(id)||{}).side||(recNow[id]&&recNow[id].side)):(swNow[id]&&swNow[id].call);
   const t=Date.now();myCalls.push({sym,id,side,h:H,t,end:H===15?slotEnd(t):t+H*60000,entry:px,dash:dash==='LONG'||dash==='SHORT'?dash:null});saveMy();renderMine()}
 function myTick(){const now=Date.now();let ch=false;
   for(const x of myCalls){if(x.res!=null)continue;
@@ -2475,7 +2479,7 @@ function renderMine(){
   document.querySelectorAll('#myF button').forEach(b=>b.classList.toggle('on',b.dataset.f===myF));
   document.querySelectorAll('#myFH button').forEach(b=>b.classList.toggle('on',b.dataset.fh===String(myFH)));
   const left=ms=>ms>=86400e3?`${Math.floor(ms/86400e3)}d ${Math.floor(ms%86400e3/3600e3)}h`:ms>=3600e3?`${Math.floor(ms/3600e3)}h ${Math.floor(ms%3600e3/60000)}m`:mmss(ms);
-  $('myPick').innerHTML=COINS.map(([id,sym,name])=>{const px=nowPx(id),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null&&Date.now()<myEnd(x)),dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
+  $('myPick').innerHTML=COINS.map(([id,sym,name])=>{const px=nowPx(id),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null&&Date.now()<myEnd(x)),dash=H===15?((call15(id)||{}).side||(recNow[id]&&recNow[id].side)):(swNow[id]&&swNow[id].call);
     let st='';if(open){const mv=px&&open.entry?(px-open.entry)/open.entry:0,win=open.side==='LONG'?mv>0:mv<0;st=`<div style="font-size:13px">Your <b class="${open.side==='LONG'?'up':'dn'}">${open.side}</b> from ${open.entry!=null?esc(fmtP(open.entry)):'(price loading)'} · now <b class="${mv===0?'':win?'up':'dn'}">${pct(mv*100)}</b> (${mv===0?'flat':win?'winning':'losing'}) · checked at ${hm(myEnd(open))} (in ${left(myEnd(open)-now)})</div>`}
     return`<div class="card"><div class="fch"><b>${sym}</b><span class="mute">${px?esc(fmtP(px)):'…'}</span></div>
       <div class="mute" style="font-size:12px">Dashboard says: ${dash?`<b class="${dash==='LONG'?'up':'dn'}">${dash}</b>`:'—'}${H!==15&&!swNow[id]?' (open Swing mode once to load)':''}</div>
