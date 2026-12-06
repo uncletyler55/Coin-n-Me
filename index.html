@@ -1517,7 +1517,7 @@ function recommend(id){
 /* ---- self-adjustment while accuracy is under the scorecard target (90%, user setting) ---- */
 const SC_TARGET=90;   // user: every 15-min call should be 90% correct; keep adjusting until it is
 let tune={thr:20,m:{},log:[]};try{Object.assign(tune,JSON.parse(localStorage.getItem('cld_tune'))||{})}catch(e){}
-const saveTune=()=>{try{localStorage.setItem('cld_tune',JSON.stringify(tune))}catch(e){}};
+const saveTune=()=>{tune.upd=Date.now();try{localStorage.setItem('cld_tune',JSON.stringify(tune))}catch(e){}};
 /* each coin has its own signal weights, trade bar and 90% status (user: tune BTC, ETH and SOL separately). Starts from the old shared settings. */
 tune.c=tune.c||{};for(const[,sym]of COINS)if(!tune.c[sym])tune.c[sym]={m:{...tune.m},thr:tune.thr,lastAuto:null};
 const TC=sym=>tune.c[sym]||(tune.c[sym]={m:{...tune.m},thr:tune.thr,lastAuto:null}),TM=sym=>TC(sym).m,TT=sym=>TC(sym).thr;
@@ -1573,8 +1573,8 @@ function renderPlan(){
   const steps=[
     ['Make a call for every coin every 15 minutes',autoLog.length?`${autoLog.length} slot calls logged; newest ${hm(autoLog[autoLog.length-1].S)}. Slots missed while the page was closed are filled from the last ~25 h of 1-minute data (each only from data before the slot); the cloud engine adds them every 15 min when GitHub runs it.`:'starting',!!autoLog.length],
     ['Use the best method for each coin',per.map(p=>`${p.sym}: ${p.m}${p.st&&p.st[p.m]&&p.st[p.m].n?` ${p.st[p.m].pct.toFixed(0)}%`:''}`).join(' · ')+'. Re-chosen every slot from the last 48 slots.',true],
-    ['Tune each coin separately: its own signal weights and trade bar, re-weighted after each of its wrong calls while that coin is under 90%',COINS.map(([,sm])=>{const T=TC(sm);return`${sm}: ${Object.values(T.m).filter(v=>Math.abs(v-1)>0.02).length} signals re-weighted, bar ±${T.thr}`}).join(' · ')+`; ${tune.log.length} adjustments logged.`,true],
-    ['Hourly auto-tune per coin, on its own older slots, kept only if better on its newer slots',COINS.map(([,sm])=>`${sm} ${TC(sm).lastAuto?hm(TC(sm).lastAuto):'waiting for 24 slots'}`).join(' · '),COINS.some(([,sm])=>TC(sm).lastAuto)],
+    ['Learn every 15 minutes: each finished slot re-weights that coin\'s signals and trade bar (cloud 24/7, shared with this page); per-coin models retrained every slot',COINS.map(([,sm])=>{const T=TC(sm);return`${sm}: ${Object.values(T.m).filter(v=>Math.abs(v-1)>0.02).length} signals re-weighted, bar ±${T.thr}`}).join(' · ')+`; ${tune.log.length} adjustments logged.`,true],
+    ['Auto-tune every 15 minutes per coin, on its own older slots, kept only if better on its newer slots',COINS.map(([,sm])=>`${sm} ${TC(sm).lastAuto?hm(TC(sm).lastAuto):'waiting for 24 slots'}`).join(' · '),COINS.some(([,sm])=>TC(sm).lastAuto)],
     ['Drop weight from signals that are wrong more than right',sl.length?`best: ${sl.slice(0,3).map(x=>`${x.k} ${x.p.toFixed(0)}%`).join(', ')} · worst: ${sl.slice(-2).map(x=>`${x.k} ${x.p.toFixed(0)}%`).join(', ')} (when leaning clearly, last ~24 h)`:'needs ~15 clear readings per signal',sl.length>0],
     ['Find where the edge is: accuracy by call strength',B.map(([k,w,n])=>`${k} ${f(w,n)}`).join(' · '),B.some(b=>b[2]>0)],
     ['Add order book pressure (Coinbase, live)',(()=>{const o=sl.find(x=>x.k==='Order book pressure');return o?`right ${o.p.toFixed(0)}% of the time when it leans clearly (${o.n} readings)`:'connected; readings are stored before each slot, so its hit rate appears after a few hours with the page open'})(),COINS.some(([id])=>bookStats(id))],
@@ -1620,7 +1620,7 @@ function benchTick(){
     for(const b of bench.filter(y=>y.sym===sym&&!y.mkt&&now>=y.S+SLOT+30000)){const m=mktCall(r.c5,b.S);
       if(!m||!m.done){if(now-b.S>2*3600e3)b.mkt='skip';continue}
       Object.assign(b,{mkt:m.call,open:m.open,close:m.close,mv:m.mv,match:b.side==='NO TRADE'||m.call==='FLAT'?null:b.side===m.call});
-      if(b.match!=null)try{tuneOn({sym,side:b.side,win:b.match,entry:m.open,end:m.close,fv:b.fv})}catch(e){}}
+      }
   }
   bench=bench.filter(b=>now-b.S<7*86400e3).slice(-2000);try{localStorage.setItem(BENCH_KEY,JSON.stringify(bench))}catch(e){}
 }
@@ -1726,6 +1726,25 @@ function autoTune(manual,only){
 /* ---- automatic call for EVERY 15-minute slot (also backfills slots while the page was closed, from the ~25 h of 1-minute data).
    Each slot's call uses only data from before the slot and the method that was best on the 48 slots before it. Once logged, a call is frozen. ---- */
 const AUTO_KEY='cld_auto_v1';let autoLog=[];try{autoLog=JSON.parse(localStorage.getItem(AUTO_KEY))||[]}catch(e){}
+/* ---- learn every 15 minutes: each finished slot updates that coin's signal weights (online learning). Signals that pointed the way
+   the market went are trusted a bit more, the others a bit less; a wrong call raises the coin's trade bar. Only recent slots, once each. ---- */
+function learnSlots(){
+  tune.learned=tune.learned||{};const now=Date.now();let n=0;
+  for(const[id,sym]of COINS){const last=tune.learned[sym]||now-45*60000,T=TC(sym),acc=coinAcc(sym),sd=slotData(id);
+    for(const x of autoLog.filter(y=>y.sym===sym&&y.S>last&&y.S>=now-45*60000).sort((a,b)=>a.S-b.S)){
+      const d=sd.find(z=>z.S===x.S);tune.learned[sym]=x.S;if(!d)continue;
+      if(acc.n>=10&&acc.pct>=SC_TARGET)continue;   // at 90%: hold this coin's settings
+      const move=x.mk==='LONG'?1:-1,up=[],down=[];
+      for(const f of d.fv){if(Math.abs(f.v)<0.05)continue;const right=Math.sign(f.v)===move,m0=T.m[f.k]||1;T.m[f.k]=+Math.max(0.25,Math.min(3,m0*(right?1+0.08*Math.abs(f.v):1-0.08*Math.abs(f.v)))).toFixed(3);(right?up:down).push(f.k)}
+      const t0=T.thr;if(!x.ok)T.thr=Math.min(60,T.thr+1);else if(T.thr>10)T.thr=Math.max(10,T.thr-0.5);
+      tune.log.unshift({t:now,txt:`Learned from ${sym} ${hm(x.S)}–${hm(x.S+900000)}: call ${x.call}, market ${x.mk==='LONG'?'up':'down'} → ${x.ok?'right':'wrong'}. ${up.length?'More trust: '+up.slice(0,4).join(', ')+'. ':''}${down.length?'Less trust: '+down.slice(0,4).join(', ')+'.':''}${T.thr!==t0?` Bar ±${T.thr}.`:''}`});n++}}
+  if(n){tune.log=tune.log.slice(0,300);saveTune();for(const k in methCache)delete methCache[k]}return n}
+// the cloud recorder learns every slot around the clock; the page adopts its newer learned settings so every device uses the same model
+let cloudAt=0;
+async function syncCloudLearning(){if(!onWeb||Date.now()-cloudAt<600000)return;cloudAt=Date.now();
+  try{const st=JSON.parse(await getText('data/engine/state.json')),ct=st.cld_tune&&JSON.parse(st.cld_tune);if(!ct||!ct.upd)return;
+    if(ct.upd>(tune.upd||0)&&ct.upd>(tune.cloudUpd||0)){Object.assign(tune,ct,{cloudUpd:ct.upd,upd:ct.upd});try{localStorage.setItem('cld_tune',JSON.stringify(tune))}catch(e){}
+      if(st.cld_meth){try{Object.assign(methSel,JSON.parse(st.cld_meth))}catch(e){}}for(const k in methCache)delete methCache[k];srcLog['Cloud learning']={ok:true,at:Date.now()}}}catch(e){}}
 function autoTick(){let add=0;const have=new Set(autoLog.map(x=>x.sym+'|'+x.S));
   for(const[id,sym]of COINS){for(const w of(wfCalls[id]||[])){if(have.has(sym+'|'+w.S))continue;const lk=slotLocks[sym]&&slotLocks[sym][w.S],call=lk?lk.side:w.call;   // the call that was shown live wins over the replay
     autoLog.push({sym,S:w.S,call,m:lk?'live official call':w.m,mk:w.mk,ok:call===w.mk,conf:w.conf,src:lk?'live':'page'});have.add(sym+'|'+w.S);add++}}
@@ -1747,7 +1766,7 @@ const REC_KEY='cld_recs_v1';let recLog=[];try{recLog=JSON.parse(localStorage.get
 const recNow={};
 function recTick(){
   const now=Date.now();
-  for(const[id]of COINS){try{methodsUpdate(id)}catch(e){console.error(e)}}try{autoTick()}catch(e){console.error(e)}
+  for(const[id]of COINS){try{methodsUpdate(id)}catch(e){console.error(e)}}try{autoTick();learnSlots()}catch(e){console.error(e)}
   for(const[id,sym]of COINS){const r=cache[id],R=recommend(id);recNow[id]=R;if(!r)continue;
     for(const x of recLog.filter(y=>y.sym===sym&&!y.res&&now>=y.t+900000)){/*graded below*/
       const win=r.c5.filter(cn=>cn.t+300000>x.t&&cn.t<x.t+900000);if(!win.length||now-(x.t+900000)>3600e3){x.res='skip';continue}
@@ -1768,7 +1787,7 @@ function recTick(){
     if(R&&R.side!=='NO TRADE'&&now-slot*900000<=180000&&!recLog.some(y=>y.sym===sym&&y.slot===slot))recLog.push({sym,slot,t:now,side:R.side,entry:R.now,target:R.target,stop:R.stop,fixed:R.stopType==='sweep (fixed)',rd:R.R,tR:R.rr,cost:R.cost,atr:R.atr,low:!!R.lowConf,risk:R.size?R.size.used:0,score:Math.round(R.score),fv:Object.fromEntries(R.F.map(f=>[f.k,+f.v.toFixed(3)]))});
   }
   try{benchTick()}catch(e){console.error(e)}
-  for(const[,sym]of COINS){const a=coinAcc(sym),T=TC(sym);if((a.n>=10?a.pct<SC_TARGET:true)&&(!T.lastAuto||now-T.lastAuto>3600e3))try{autoTune(false,sym)}catch(e){console.error(e)}}
+  for(const[,sym]of COINS){const a=coinAcc(sym),T=TC(sym);if((a.n>=10?a.pct<SC_TARGET:true)&&(!T.lastAuto||now-T.lastAuto>14*60000))try{autoTune(false,sym)}catch(e){console.error(e)}}
   recLog=recLog.filter(y=>now-y.t<7*86400e3).slice(-500);try{localStorage.setItem(REC_KEY,JSON.stringify(recLog))}catch(e){}
 }
 function recRecord(sym){const d=recLog.filter(y=>y.sym===sym&&y.res&&y.res!=='skip').slice(-20),w=d.filter(y=>y.win).length;return{n:d.length,w,R:d.reduce((a,y)=>a+(y.R||0),0),usd:d.reduce((a,y)=>a+(y.usd||0),0),grade:grade(d.length?w/d.length*100:0,0,d.length)}}
@@ -2522,7 +2541,7 @@ function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}try{ren
 
 let busy=false;
 async function refresh(full){if(busy)return;busy=true;cd=TICK;
-  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),OI.BTC&&!full?null:loadOI()]);tickN++;
+  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),syncCloudLearning(),OI.BTC&&!full?null:loadOI()]);tickN++;
   try{loopTick()}catch(e){console.error(e)}
   try{alertsTick()}catch(e){console.error(e)}
   try{recTick()}catch(e){console.error(e)}
