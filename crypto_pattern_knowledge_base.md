@@ -625,3 +625,9 @@ These planted patterns are far cleaner than real markets.
 - [VIDEO 6] Rule 2 (confirmation): a later candle closes back inside the 2-SD band → trade the reversal. Emergency stop just past the swing extreme; trail it as the trade works. Exit at a small fixed move, the 20 SMA, or the opposite 2-SD band. Avoid trading just before big data releases.
 - [VIDEO 6] Presenter's caveats: trading with the trend is more profitable and less stressful; strategy built and traded on forex only, other markets untested. Risk/reward is often modest.
 - [ADDED] App rules: 15-min candles from 5-min data. Stretch must be in the last 4 hours. Confirmation also needs the candle to turn (close better than the one before), since a steady slide can slip back inside widening bands without turning. Stop = extreme since the stretch ± 0.25 ATR; target = 20 SMA, or the opposite 2-SD band when the SMA is less than 1× risk away. Signal "Bollinger extreme fade (15-min)" weight 1.2: ready ±1 (±0.6 if against the 15-min trend from Video 5), failed ∓0.3, otherwise 0. Not handled: economic news calendar. Replayed in self-grading, so its weight adjusts with results.
+
+## SOL ↔ ETH link weight option [ADDED]
+- User option in the "How they move together" panel: Off / 0.5× / 1× / 2× / 3× (saved in the browser). Scales the link signal in SOL and ETH calls in both modes; self-tuning can still adjust it.
+- 15-minute: existing "ETH link" / "SOL link" signal (1-minute correlation, beta, who-moves-first lag up to 5 min, catch-up within the cycle), base weight 1.
+- Swing: new "ETH link (swing)" / "SOL link (swing)" signal on 6-hour candles: ~15-day correlation and beta; 60% catch-up (gap between the coin's 5-day move and beta × the other coin's) + 40% follow (other coin's last day), scaled by correlation, ×0.3 below r = 0.3. Base weight 1.5. Uses only candles closed at each past call time.
+- Reminder: SOL does not run on Ethereum; the link is statistical (same traders, both follow BTC).
