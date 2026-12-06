@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path');
 const DIR = process.argv[2] || 'data';
 const STATE = path.join(DIR, 'engine', 'state.json'), CSV = path.join(DIR, 'calls', 'auto_calls.csv');
-const KEEP = ['cld_tune', 'cld_meth', 'cld_linkw', 'cld_auto_v1'];
+const KEEP = ['cld_tune', 'cld_meth', 'cld_linkw', 'cld_auto_v1', 'cld_ntfy_last'];
 
 // --- minimal browser stand-ins: the page's drawing code runs but draws nothing ---
 const el = () => new Proxy({ style: {}, classList: { toggle() {}, add() {}, remove() {} }, dataset: {}, addEventListener() {}, appendChild() {}, prepend() {}, remove() {}, querySelectorAll: () => [], clientWidth: 0, clientHeight: 0 },
@@ -63,7 +63,7 @@ async function backfill() {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
@@ -113,6 +113,39 @@ async function main() {
   const sw = E.swLog.filter(x => x.q && !sHave.has(x.sym + '|' + x.slot)).map(x => [x.sym, x.slot, new Date(x.t).toISOString().slice(0, 19) + 'Z', x.side, `"${x.method || ''}"`, `"${String(x.type || '').replace(/"/g, "'")}"`, x.entry, x.stop, x.target, x.score, x.low ? 1 : 0].join(','));
   if (sw.length) fs.appendFileSync(SCSV, sw.join('\n') + '\n');
   console.log(`swing calls saved: ${sw.length}`);
+
+  // open interest (Hyperliquid) every run, so the page and the replay have its history
+  try { if (!Object.keys(E.OI).length) await E.loadOI(); } catch (e) {}
+  const OCSV = path.join(DIR, 'derivs', `oi_${new Date().toISOString().slice(0, 7)}.csv`);
+  fs.mkdirSync(path.dirname(OCSV), { recursive: true });
+  if (!fs.existsSync(OCSV)) fs.writeFileSync(OCSV, 'time_utc,coin,open_interest,mark_price,oi_usd,funding_hourly,source\n');
+  const orows = Object.entries(E.OI).map(([sym, o]) => [new Date(o.t).toISOString().slice(0, 19) + 'Z', sym, o.oi, o.px, Math.round(o.usd), o.fund, 'hyperliquid'].join(','));
+  if (orows.length) fs.appendFileSync(OCSV, orows.join('\n') + '\n');
+  console.log(`open interest saved: ${orows.length}`);
+
+  // phone alerts through ntfy (free, no account): set a GitHub secret NTFY_TOPIC to a hard-to-guess name and subscribe to it in the ntfy app.
+  // NTFY_MODE=setups sends only setups/alerts; default also sends each slot's three calls in one message.
+  const topic = (process.env.NTFY_TOPIC || '').trim();
+  if (topic) {
+    const send = async (title, body, prio, tags) => { try { const r = await realFetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', headers: { Title: title, Priority: String(prio), Tags: tags }, body }); return r.ok; } catch (e) { return false; } };
+    const last = +(ls.cld_ntfy_last || 0), S0 = Math.floor(Date.now() / 900000) * 900000, msgs = [];
+    for (const a of E.alog.filter(a => a.t > last && Date.now() - a.t < 30 * 60000)) msgs.push(['Alert: ' + a.sym, a.msg, 4, 'rotating_light']);
+    const setups = [];
+    for (const [id, sym] of E.COINS) { const R = E.recNow[id]; if (!R) continue;
+      if (R.SS && R.SS.state === 'ready') setups.push(`${sym} ${R.SS.dir > 0 ? 'LONG' : 'SHORT'} sweep setup: ${R.SS.why}`);
+      if (R.BF && R.BF.state === 'ready') setups.push(`${sym} ${R.BF.dir > 0 ? 'LONG' : 'SHORT'} Bollinger fade: ${R.BF.why}`); }
+    if (S0 > last) {
+      if (setups.length) msgs.push(['Setup ready', setups.join('\n'), 4, 'dart']);
+      if ((process.env.NTFY_MODE || 'calls') !== 'setups') {
+        const lines = E.COINS.map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });
+        const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+        msgs.push([`15-min calls ${hm(S0)}–${hm(S0 + 900000)} ET`, lines.join('\n'), 2, 'chart_with_upwards_trend']);
+      }
+    }
+    let sent = 0; for (const [t, b, p, g] of msgs) if (await send(t, b, p, g)) sent++;
+    ls.cld_ntfy_last = String(Date.now());
+    console.log(`phone alerts sent: ${sent}`);
+  }
 
   // append new calls to the CSV (never rewrite old rows)
   fs.mkdirSync(path.dirname(CSV), { recursive: true });

@@ -34,6 +34,9 @@ jobs:
 
       - name: Log a LONG/SHORT call for every coin and every 15-minute slot
         run: node engine.js data
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}   # optional: phone alerts via the ntfy app
+          NTFY_MODE: ${{ secrets.NTFY_MODE }}     # optional: 'setups' = only setups and alerts
         continue-on-error: true   # a failed engine run must not stop the data from being saved
 
       - name: Save new data to the repo
