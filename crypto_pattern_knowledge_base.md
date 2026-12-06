@@ -662,3 +662,8 @@ These planted patterns are far cleaner than real markets.
 - Each slot's call is logged with entry, stop and target and graded two ways: direction after 3 days (✓/✗ on the card) and target-or-stop first within 10 days. Kept 21 days.
 - Cloud engine writes the current slot's swing calls to data/calls/swing_calls.csv every run; the page merges them, so slots are covered while the page is closed (when GitHub runs the job).
 - Expect the call to change rarely between slots: swing signals move with daily and 6-hour candles, not 15-minute ones.
+
+## Changes 2026-12-06 evening [ADDED]
+- User removed low/normal confidence: every call (15-min and swing) is full size; the checks under each call are shown for information only and no longer cut size. Scorecard/benchmark normal/low rows removed. Note: the daily loss limit used to act through low confidence (25% size); it is now informational only.
+- User removed the 15-min "Momentum (follow last 15 min)" and "Mean reversion (fade last 15 min)" methods and the "follow the last 15 min" benchmark baseline. Remaining per-coin methods: Weighted signals, Learned model, Leader coin. (The separate 5-minute price forecaster keeps its own methods.)
+- Official call log: today's every-slot calls since local midnight (backfilled), each checked against the market's direction for that slot; resets at midnight; yesterday summarized (per coin accuracy, LONG vs SHORT accuracy, up/down slots, longest right streak, best/worst hour, main method); 14-day daily table. Cloud engine rebuilds data/calls/daily_summary.csv (US Eastern days) every run.

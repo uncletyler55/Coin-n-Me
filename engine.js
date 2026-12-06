@@ -88,6 +88,17 @@ new Function(js)();
   if (!text) fs.writeFileSync(CSV, head + '\n');
   if (rows.length) fs.appendFileSync(CSV, rows.join('\n') + '\n');
 
+  // daily summary (US Eastern days), rebuilt from the full call record; the day in progress is left out
+  try {
+    const all = fs.readFileSync(CSV, 'utf8').trim().split(/\r?\n/).slice(1).map(l => { const v = l.match(/("[^"]*"|[^,]*)(,|$)/g).map(x => x.replace(/,$/, '').replace(/^"|"$/g, '')); return { coin: v[0], S: +v[1], call: v[3], mk: v[5], ok: v[6] === '1' }; });
+    const etDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+    const today = etDay(Date.now()), g = {};
+    for (const x of all) { const d = etDay(x.S); if (d >= today) continue; const k = d + '|' + x.coin; const o = g[k] || (g[k] = { d, coin: x.coin, n: 0, w: 0, ln: 0, lw: 0, sn: 0, sw: 0 }); o.n++; if (x.ok) o.w++; if (x.call === 'LONG') { o.ln++; if (x.ok) o.lw++; } else { o.sn++; if (x.ok) o.sw++; } }
+    const lines = Object.values(g).sort((a, b) => (a.d + a.coin).localeCompare(b.d + b.coin)).map(o => [o.d, o.coin, o.n, o.w, (o.w / o.n * 100).toFixed(1), o.lw, o.ln, o.sw, o.sn].join(','));
+    fs.writeFileSync(path.join(DIR, 'calls', 'daily_summary.csv'), 'date_et,coin,calls,right,pct_right,long_right,long_calls,short_right,short_calls\n' + lines.join('\n') + (lines.length ? '\n' : ''));
+    console.log(`daily summary: ${lines.length} coin-days`);
+  } catch (e) { console.error('daily summary failed', e.message); }
+
   // keep only the small learned settings (the CSV is the record)
   const out = {};
   for (const k of KEEP) if (k in ls) out[k] = ls[k];
