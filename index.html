@@ -139,7 +139,7 @@ body:not(.swing) [data-swing]{display:none!important}
   </style>
 
   <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
-    <h2 style="margin:0">Prediction scorecard: target 90% correct</h2>
+    <h2 style="margin:0">Prediction scorecard: target 60% correct</h2>
     <div class="scroll"><table class="ia" id="scoreT"></table></div>
     <div style="font-size:13px" id="tuneNow"></div>
     <details><summary>Adjustment log</summary><div id="tuneLog" style="font-size:13px;display:grid;gap:6px;margin-top:8px"></div></details>
@@ -1381,18 +1381,19 @@ function recommend(id){
 }
 
 
-/* ---- self-adjustment while accuracy is under 90% ---- */
+/* ---- self-adjustment while accuracy is under the scorecard target (60%, user setting) ---- */
+const SC_TARGET=60;
 let tune={thr:20,m:{},log:[]};try{Object.assign(tune,JSON.parse(localStorage.getItem('cld_tune'))||{})}catch(e){}
 const saveTune=()=>{try{localStorage.setItem('cld_tune',JSON.stringify(tune))}catch(e){}};
 function recAcc(){return benchAcc(null,20)}
 function tuneOn(x){
-  const acc=recAcc();if(acc.n>=10&&acc.pct>=90)return; // at target: hold settings
+  const acc=recAcc();if(acc.n>=10&&acc.pct>=SC_TARGET)return; // at target: hold settings
   const move=Math.sign((x.end??x.entry)-x.entry);if(!move||!x.fv)return;
   const up=[],down=[];
   for(const[k,v]of Object.entries(x.fv)){if(Math.abs(v)<0.05)continue;const right=Math.sign(v)===move,m0=tune.m[k]||1;
     const m=Math.max(0.25,Math.min(3,m0*(right?1+0.15*Math.abs(v):1-0.15*Math.abs(v))));tune.m[k]=+m.toFixed(3);(right?up:down).push(k)}
   const t0=tune.thr;if(!x.win)tune.thr=Math.min(60,tune.thr+2);
-  tune.log.unshift({t:Date.now(),txt:`${x.sym} ${x.side} call was ${x.win?'right':'wrong'} vs the market → accuracy ${acc.n?acc.pct.toFixed(0)+'% ('+acc.w+'/'+acc.n+')':'not enough checks yet'}, under 90%. ${tune.thr!==t0?`Raised trade bar to ±${tune.thr}. `:''}${up.length?'Trusting more: '+up.join(', ')+'. ':''}${down.length?'Trusting less: '+down.join(', ')+'.':''}`});
+  tune.log.unshift({t:Date.now(),txt:`${x.sym} ${x.side} call was ${x.win?'right':'wrong'} vs the market → accuracy ${acc.n?acc.pct.toFixed(0)+'% ('+acc.w+'/'+acc.n+')':'not enough checks yet'}, under ${SC_TARGET}%. ${tune.thr!==t0?`Raised trade bar to ±${tune.thr}. `:''}${up.length?'Trusting more: '+up.join(', ')+'. ':''}${down.length?'Trusting less: '+down.join(', ')+'.':''}`});
   tune.log=tune.log.slice(0,200);saveTune();
 }
 function renderScore(){
@@ -1401,13 +1402,13 @@ function renderScore(){
   const Rc=sym=>{const d=bench.filter(b=>b.sym===sym&&b.match!=null);return[d.filter(b=>b.match).length,d.length]};
   const Rn=sym=>{const d=bench.filter(b=>b.sym===sym&&b.match!=null&&!b.low);return[d.filter(b=>b.match).length,d.length]};
   const Rl=sym=>{const d=bench.filter(b=>b.sym===sym&&b.match!=null&&b.low);return[d.filter(b=>b.match).length,d.length]};
-  const rows=[['5-min price forecasts','last 24h',P,'switches to the best of 6 methods every 30 s'],['15-min self-graded loop','last 300 checks',L,'re-weights its methods after every check, faster while under 90%'],['Long / short calls vs live market','official call at :00 :15 :30 :45, last 7 days',Rc,'re-weights signals after every miss; re-fits on the last 24h hourly while under 90%'],
+  const rows=[['5-min price forecasts','last 24h',P,'switches to the best of 6 methods every 30 s'],['15-min self-graded loop','last 300 checks',L,'re-weights its methods after every check, faster while under 60%'],['Long / short calls vs live market','official call at :00 :15 :30 :45, last 7 days',Rc,'re-weights signals after every miss; re-fits on the last 24h hourly while under 90%'],
     ['… normal-confidence calls only','passed every check, full size',Rn,'the number to judge the system by'],
     ['… low-confidence calls only','forced calls (failed a check), 25% size',Rl,'if this stays near 50%, the checks are doing their job']];
-  const cell=([c,n])=>n?`${c} / ${n} <span class="${c/n>=0.9?'up':'mute'}">(${Math.round(c/n*100)}%)</span>`:'<span class="mute">0 / 0</span>';
+  const cell=([c,n])=>n?`${c} / ${n} <span class="${c/n>=SC_TARGET/100?'up':'mute'}">(${Math.round(c/n*100)}%)</span>`:'<span class="mute">0 / 0</span>';
   $('scoreT').innerHTML=`<thead><tr><th>Prediction</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th><th>Status</th></tr></thead><tbody>${rows.map(([k,per,fn,how])=>{
     const per3=COINS.map(c=>fn(c[1])),all=per3.reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]),pc=all[1]?all[0]/all[1]*100:0;
-    const st=all[1]<10?`<span class="mute">Collecting (${all[1]}/10)</span>`:pc>=90?'<b class="up">At 90%+: holding</b>':`<b class="dn">${pc.toFixed(0)}%, under 90%: adjusting</b>`;
+    const st=all[1]<10?`<span class="mute">Collecting (${all[1]}/10)</span>`:pc>=SC_TARGET?`<b class="up">${pc.toFixed(0)}%, at ${SC_TARGET}%+: holding</b>`:`<b class="dn">${pc.toFixed(0)}%, under ${SC_TARGET}%: adjusting</b>`;
     return`<tr><td>${k}<br><span style="font-size:11px">${per} · ${how}</span></td>${per3.map(x=>`<td>${cell(x)}</td>`).join('')}<td><b>${cell(all)}</b></td><td style="white-space:normal">${st}</td></tr>`}).join('')}</tbody>`;
   const ms=Object.entries(tune.m).filter(([,v])=>Math.abs(v-1)>0.02).sort((a,b)=>b[1]-a[1]);
   $('tuneNow').innerHTML=`<span class="mute">Current recommendation settings:</span> trade bar <b>±${tune.thr}</b>${ms.length?' · signal weights '+ms.map(([k,v])=>`${esc(k)} <b class="${v>=1?'up':'dn'}">×${v.toFixed(2)}</b>`).join(', '):' · all signals at normal weight'} <button id="tReset" style="margin-left:8px;min-height:32px;padding:4px 10px">Reset tuning</button>`;
@@ -1532,7 +1533,7 @@ function recTick(){
     if(R&&R.side!=='NO TRADE'&&now-slot*900000<=180000&&!recLog.some(y=>y.sym===sym&&y.slot===slot))recLog.push({sym,slot,t:now,side:R.side,entry:R.now,target:R.target,stop:R.stop,fixed:R.stopType==='sweep (fixed)',rd:R.R,tR:R.rr,cost:R.cost,atr:R.atr,low:!!R.lowConf,risk:R.size?R.size.used:0,score:Math.round(R.score),fv:Object.fromEntries(R.F.map(f=>[f.k,+f.v.toFixed(3)]))});
   }
   try{benchTick()}catch(e){console.error(e)}
-  if(benchAcc().n>=10?benchAcc().pct<90:true){if(!tune.lastAuto||now-tune.lastAuto>3600e3)try{autoTune(false)}catch(e){console.error(e)}}
+  if(benchAcc().n>=10?benchAcc().pct<SC_TARGET:true){if(!tune.lastAuto||now-tune.lastAuto>3600e3)try{autoTune(false)}catch(e){console.error(e)}}
   recLog=recLog.filter(y=>now-y.t<7*86400e3).slice(-500);try{localStorage.setItem(REC_KEY,JSON.stringify(recLog))}catch(e){}
 }
 function recRecord(sym){const d=recLog.filter(y=>y.sym===sym&&y.res&&y.res!=='skip'&&!y.low).slice(-20),w=d.filter(y=>y.win).length;return{n:d.length,w,R:d.reduce((a,y)=>a+(y.R||0),0),usd:d.reduce((a,y)=>a+(y.usd||0),0),grade:grade(d.length?w/d.length*100:0,0,d.length)}}
