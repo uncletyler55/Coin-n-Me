@@ -1224,6 +1224,14 @@ function swingTick(){
   }
   swLog=swLog.filter(x=>now-x.t<(x.q?21:120)*86400e3).slice(-7000);try{localStorage.setItem(SW_KEY,JSON.stringify(swLog))}catch(e){}
 }
+/* swing cards show the next-15-minute call (user), fixed for the slot and refreshed when the next 15-min slot starts */
+const lock15={};
+function call15(id){
+  const S0=Math.floor(Date.now()/900000)*900000,L=lock15[id];if(L&&L.S===S0)return L;
+  const sym=META[id].sym,o=recLog.find(y=>y.sym===sym&&y.slot===S0/900000),R=recNow[id];if(!R&&!o)return L&&L.S===S0?L:null;
+  const side=o?o.side:R.side,dS=side==='LONG'?1:-1,top=R?R.F.filter(f=>f.v*dS>0.05).sort((a,b)=>b.w*Math.abs(b.v)-a.w*Math.abs(a.v)).slice(0,2):[];
+  const why=(R?`Method ${R.MD.m}: ${R.MD.why}. `:'')+(top.length?`Leaning ${side==='LONG'?'up':'down'}: ${top.map(f=>`${f.k} (${f.why})`).join('; ')}.`:'');
+  return lock15[id]={S:S0,side,entry:o?o.entry:R.now,stop:o?o.stop:R.stop,target:o?o.target:R.target,rr:o?(o.tR||R&&R.rr||0):R.rr||0,m:R?R.MD.m:'',why,prev:L?L.side:null}}
 function renderSwing(){
   if(mode!=='swing')return;
   $('swCards').innerHTML=COINS.map(([id,sym,name])=>{const A=swNow[id];
@@ -1232,16 +1240,19 @@ function renderSwing(){
     const dAll=swLog.filter(x=>x.sym===sym&&x.res&&x.res!=='skip'),d=dAll.filter(x=>!x.low),dl=dAll.filter(x=>x.low),w=d.filter(x=>x.win).length,wl=dl.filter(x=>x.win).length,d3=swLog.filter(x=>x.sym===sym&&x.dir3!=null),w3=d3.filter(x=>x.dir3).length;
     return`<div class="card${id===swSel?' on':''}" data-sw="${id}">
       <div class="fch"><b>${sym}</b><span class="tag ${tc}">Daily trend: ${A.trend==='Up'?'▲ Up':A.trend==='Down'?'▼ Down':'■ Sideways'}</span></div>
-      ${(()=>{const S0=Math.floor(Date.now()/900000)*900000,cur=swLog.find(x=>x.sym===sym&&x.q&&x.slot===S0/900000),prev=swLog.filter(x=>x.sym===sym&&x.q&&x.slot<S0/900000).slice(-1)[0],g=swLog.filter(x=>x.sym===sym&&x.q&&x.dir3!=null),w=g.filter(x=>x.dir3).length;
-        return`<div style="font-size:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between"><span><b>Swing call for ${hm(S0)}–${hm(S0+900000)}</b> <span class="mute">· new call every 15 min · next in ${mmss(S0+900000-Date.now())}</span></span><span class="mute">${prev&&prev.side!==A.call?`changed from ${prev.side}`:prev?`same as last slot`:''}${g.length?` · 15-min swing calls right ${w}/${g.length} (${Math.round(w/g.length*100)}%) after 3 days`:''}</span></div>`})()}
-      <div class="fbig"><span class="call2 ${c}" style="font-size:30px">${A.call==='LONG'?'▲ LONG':'▼ SHORT'}</span>${A.lowConf?'<span class="tag" style="border-color:rgba(240,180,41,.6);color:#f0d68a">Low confidence</span>':''}<span class="mute">score ${A.score>=0?'+':''}${A.score.toFixed(0)}</span></div>
-      <div style="font-size:13px">${esc(A.why)}</div>
-      ${A.plan?`<div class="lvl"><div>Entry<b>${esc(fmtP(A.plan.entry))}</b></div><div>Stop<b class="dn">${esc(fmtP(A.plan.stop))}</b></div><div>Target (${A.plan.rr.toFixed(1)}R)<b class="up">${esc(fmtP(A.plan.target))}</b></div></div>`:''}
+      ${(()=>{const k=call15(id),S0=Math.floor(Date.now()/900000)*900000,g=autoLog.filter(x=>x.sym===sym&&x.S>=dayStartOf(Date.now())),w=g.filter(x=>x.ok).length,mk=autoLog.filter(x=>x.sym===sym).slice(-16).reverse();
+        if(!k)return`<div class="mute" style="font-size:13px">15-minute call: gathering live data…</div>`;const kc=k.side==='LONG'?'up':'dn';
+        return`<div style="font-size:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between"><span><b>Call for ${hm(S0)}–${hm(S0+900000)}</b> <span class="mute">· updates every 15 min · next in ${mmss(S0+900000-Date.now())}</span></span><span class="mute">${k.prev?k.prev!==k.side?`changed from ${k.prev}`:'same as last slot':''}</span></div>
+      <div class="fbig"><span class="call2 ${kc}" style="font-size:30px">${k.side==='LONG'?'▲ LONG':'▼ SHORT'}</span><span class="mute">next 15 min · ${esc(k.m)}</span></div>
+      <div style="font-size:13px">${esc(k.why)}</div>
+      <div class="lvl"><div>Entry<b>${esc(fmtP(k.entry))}</b></div><div>Stop<b class="dn">${esc(fmtP(k.stop))}</b></div><div>Target (${k.rr.toFixed(1)}R)<b class="up">${esc(fmtP(k.target))}</b></div></div>
+      <div class="rrec">Today's 15-min calls: ${g.length?`<b>${w}/${g.length} right (${Math.round(w/g.length*100)}%)</b>`:'none checked yet'}${mk.length?` · last ${mk.length}, newest first: ${mk.map(x=>`<span title="${hm(x.S)} · ${x.call} · market ${x.mk==='LONG'?'up':'down'}" class="${x.ok?'up':'dn'}">${x.ok?'✓':'✗'}</span>`).join(' ')}`:''}</div>
+      <div class="rrec" style="border-top:1px solid var(--line);padding-top:6px"><b>3–10 day view:</b> <span class="${c}">${A.call}</span> <span class="mute">· score ${A.score>=0?'+':''}${A.score.toFixed(0)} · ${esc(A.why)}</span>${A.plan?`<br><span class="mute">swing plan: entry ${esc(fmtP(A.plan.entry))}, stop ${esc(fmtP(A.plan.stop))}, target ${esc(fmtP(A.plan.target))} (${A.plan.rr.toFixed(1)}R)</span>`:''}</div>`})()}
       <div class="lvl"><div>Support<b>${A.sup?esc(fmtP(A.sup.p)):'—'}</b></div><div>Price<b>${esc(fmtP(A.now))}</b></div><div>Resistance<b>${A.res?esc(fmtP(A.res.p)):'—'}</b></div></div>
       ${(()=>{const st=swMeth[sym]||{active:'full'},E=swEv[id],r=E&&E.res[st.active],mk=swLog.filter(x=>x.sym===sym&&x.q).slice(-16).reverse();
-        return`<div class="rrec"><b>Method: ${esc(swMName(st.active,sym))}</b>${r&&r.n?` · right ${r.ok} of ${r.n} recent calls (${Math.round(r.rate*100)}%), wrong ${Math.round((1-r.rate)*100)}%${1-r.rate>SW_BAD?' <span class="dn">(over 75% wrong: will be replaced)</span>':''}`:''}
-        ${mk.length?`<br>Recent 15-min swing calls (newest first, ✓/✗ = right/wrong 3 days later): ${mk.map(x=>`<span title="${new Date(x.t).toLocaleString()} · ${x.side}${x.method?' · '+esc(swM(x.method).name):''}" class="${x.dir3==null?'mute':x.dir3?'up':'dn'}">${x.dir3==null?'·':x.dir3?'✓':'✗'}</span>`).join(' ')}`:''}</div>`})()}
-      <div class="rrec">${dAll.length?`Swing calls: ${dAll.filter(x=>x.win).length} of ${dAll.length} won (${Math.round(dAll.filter(x=>x.win).length/dAll.length*100)}%), ${dAll.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:'No graded swing calls yet'}${d3.length?` · direction after 3 days ${w3}/${d3.length}`:''}</div></div>`}).join('');
+        return`<div class="rrec"><b>3–10 day method: ${esc(swMName(st.active,sym))}</b>${r&&r.n?` · right ${r.ok} of ${r.n} recent calls (${Math.round(r.rate*100)}%), wrong ${Math.round((1-r.rate)*100)}%${1-r.rate>SW_BAD?' <span class="dn">(over 75% wrong: will be replaced)</span>':''}`:''}
+</div>`})()}
+      <div class="rrec">${dAll.length?`3–10 day calls: ${dAll.filter(x=>x.win).length} of ${dAll.length} won (${Math.round(dAll.filter(x=>x.win).length/dAll.length*100)}%), ${dAll.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:'No graded swing calls yet'}${d3.length?` · direction after 3 days ${w3}/${d3.length}`:''}</div></div>`}).join('');
   const A=swNow[swSel];
   $('swTitle').textContent=A?`${A.sym} · ${swTf==='d'?'daily':swTf==='1'?'1-hour':A.S.hl} candles · ${A.S.src}`:'—';
   drawSwingChart(A);
