@@ -605,3 +605,9 @@ These planted patterns are far cleaner than real markets.
 | Invalidation | Point 6 of each pattern |
 | Pseudocode | Point 9 of each pattern; full code in `pattern_backtest.py` |
 | Backtesting | §5 and point 10 of each pattern |
+
+## Swing method replacement [ADDED]
+- Six swing methods compete per coin: Full analysis (weighted score), Trend following (50/20-day averages), Momentum (10-day direction), Mean reversion (5-day average), Channel breakout (5-day high/low), Leader coin (BTC↔ETH, SOL follows ETH).
+- Each method makes a LONG/SHORT call at past 6-hour closes every 12 hours (last 24 calls, no look-ahead: only candles closed at that time). A call is correct if price is on its side 3 days later.
+- User rule: if the method in use is wrong on more than 75% of its recent calls (minimum 8 graded), it is replaced by the method with the highest correct rate. Replacements are logged on the page.
+- Live swing calls record which method made them and are marked ✓/✗ after 3 days.

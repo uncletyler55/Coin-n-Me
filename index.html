@@ -81,7 +81,7 @@ body:not(.swing) [data-swing]{display:none!important}
   <div class="sw-grid">
     <div class="card"><div class="mute" id="swTitle" style="font-size:14px;margin-bottom:6px">—</div><div class="fig" style="height:420px"><svg id="swChart"></svg></div>
       <div class="legend"><span><i style="background:#ffb547"></i>20-day average</span><span><i style="background:#c084fc"></i>50-day average</span><span><i style="background:rgba(184,245,208,.35)"></i>key level zones</span><span><i style="background:#f3f3f5"></i>pattern lines (6-hour)</span><span><i style="background:#5aa9ff"></i>50 EMA, 50% line and discount zone (1-hour)</span><span class="mute">dashed: plan entry / stop / target</span></div></div>
-    <div class="card" style="display:grid;gap:12px;align-content:start"><h2 style="margin:0" id="swAT">Analysis</h2><div class="fac" id="swFac"></div><div class="pat" id="swPB"></div><div class="pat" id="swPat"></div><div class="plan" id="swPlan"></div></div>
+    <div class="card" style="display:grid;gap:12px;align-content:start"><h2 style="margin:0" id="swAT">Analysis</h2><div class="fac" id="swFac"></div><div class="pat" id="swPB"></div><div class="pat" id="swPat"></div><div class="plan" id="swPlan"></div><div class="pat" id="swMT"></div></div>
   </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:10px"><h2 style="margin:0">Swing call record</h2><div class="scroll"><table class="ia" id="swRec"></table></div>
     <p class="disc" style="margin:0">One call per coin is logged per 6-hour candle while the page is open. Every call is a LONG or a SHORT. Calls that fail a rule are marked <b>low confidence</b> and sized at 25%. Each call is graded on whichever its price hits first, the target or the stop, within 10 days (a stop counts first if both are hit in the same candle). A second, simpler check compares the call with the market's direction 3 days later. Grades follow the A–F scale (A = 90%+). <b>How calls are made:</b> trade with the daily trend; in a sideways market, trade both edges of the range (third video). Entries are a bounce at a key level, a breakout through one, or a pullback to a level that just broke (all three courses). The stop goes beyond the level by 1 ATR (first course), and the target is the next level ahead or the range height past the break, with at least 2:1 reward to risk. The score is a weighted blend of signals, not a probability. Research and paper trading only.</p></div>
@@ -999,8 +999,8 @@ function pb50(c,lv){
     stop:near?(dir>0?Math.min(near.p-near.zone,pbExt,trig.l)-0.5*a:Math.max(near.p+near.zone,pbExt,trig.h)+0.5*a):null,
     target:dir>0?H-0.1*a:Lo+0.1*a};
 }
-function swingAnalyze(id){
-  const S=swingData[id];if(!S||S.d.length<60||S.h.length<60)return null;
+function swingAnalyze(id,S0,force,mName){
+  const S=S0||swingData[id];if(!S||S.d.length<60||S.h.length<60)return null;
   const sym=META[id].sym,dc=S.d.slice(0,-1),hc=S.h.slice(0,-1),now=S.h[S.h.length-1].c;
   const Ad=atrs(dc),ad=Ad[Ad.length-1],Ah=atrs(hc),ah=Ah[Ah.length-1];
   const dStr=structOf(zigzag(dc,2),now),hStr=structOf(zigzag(hc,1.5),now),s20=smaL(dc,20),s50=smaL(dc,50);
@@ -1037,7 +1037,8 @@ function swingAnalyze(id){
   const pick=setups.filter(x=>allowed(x.dir)).sort((a,b)=>Math.sign(score)===b.dir?1:-1)[0],skipped=setups.filter(x=>!allowed(x.dir));
   // always a direction (user rule: no 'wait'): the setup's direction when it agrees with the score, otherwise the score's sign
   const costU=now*2*((risk.fee||0)+(risk.slip||0))/100,minrr=risk.swingRR||2;
-  const sd0=Math.sign(score)||(trend==='Down'?-1:1),usePick=pick&&pick.dir===sd0?pick:null,d=sd0,issues=[];
+  const sd0=Math.sign(score)||(trend==='Down'?-1:1),d=force||sd0,usePick=pick&&pick.dir===d?pick:null,issues=[];
+  if(force&&force!==sd0)issues.push(`the full-analysis score (${score>=0?'+':''}${score.toFixed(0)}) leans the other way`);
   const z=usePick?usePick.z:(d>0?sup:res),lastC=lc[lc.length-1];
   let stop=z?(d>0?Math.min(z.p-z.zone,lastC.l):Math.max(z.p+z.zone,lastC.h))-d*ah:now-d*2*ah;
   if(d*(now-stop)<=0.5*ah)stop=now-d*1.5*ah;
@@ -1058,18 +1059,50 @@ function swingAnalyze(id){
   if(!allowed(d))issues.push(`against the daily ${trend.toLowerCase()}trend`);
   if(rr<minrr)issues.push(`reward only ${rr.toFixed(1)}× risk (minimum ${minrr}×)`);
   const lowConf=issues.length>0;
-  const why=(usePick?`${usePick.type}: ${usePick.why}`:`Score ${score>=0?'+':''}${score.toFixed(0)} leans ${d>0?'up':'down'}`)+(lowConf?`. Low confidence: ${issues.join('; ')}. Size cut to 25%.`:'');
+  const why=(mName?`${mName} method says ${d>0?'up':'down'}. `:'')+(usePick?`${usePick.type}: ${usePick.why}`:`Score ${score>=0?'+':''}${score.toFixed(0)} leans ${Math.sign(score)>0?'up':'down'}`)+(lowConf?`. Low confidence: ${issues.join('; ')}. Size cut to 25%.`:'');
   let size=null;if(plan){const riskD=risk.acct*risk.pct/100*(lowConf?0.25:1);let qty=riskD/(plan.R+costU);const cap=risk.acct*risk.max/100;if(qty*now>cap)qty=cap/now;size={qty,notional:qty*now,used:qty*(plan.R+costU),gain:qty*(Math.abs(plan.target-now)-costU)}}
   return{id,sym,now,trend,score,F,lv,sup,res,P,PB,call,plan,why,size,lowConf,ad,ah,S,dc,hc,s20,s50,dStr};
 }
+/* swing methods: each one makes a LONG/SHORT call at past 6-hour closes (every 12 hours); a call is marked correct when price is on its side 3 days later.
+   User rule: if the method in use is wrong on more than 75% of its recent calls, replace it with the method that was right most often. */
+const SWM_KEY='cld_swmeth_v1';let swMeth={};try{swMeth=JSON.parse(localStorage.getItem(SWM_KEY))||{}}catch(e){}
+const SW_LEAD={bitcoin:'ethereum',ethereum:'bitcoin',solana:'ethereum'},SW_WIN=24,SW_MIN=8,SW_BAD=0.75,swEv={};
+const closeAt=(S,T)=>{let r=null;for(const c of S.h){if(c.t+S.hms<=T)r=c;else break}return r?r.c:null};
+const SW_METHODS=[
+ {k:'full',name:'Full analysis',about:'the weighted score: daily trend, 6-hour structure, momentum, volume, patterns, PB50, room to move',dir:(id,S)=>{const A=swingAnalyze(id,S);return A?A.plan.dir:0}},
+ {k:'trend',name:'Trend following',about:'price vs the 50-day average and the 20-day vs the 50-day',dir:(id,S)=>{const dc=S.d.slice(0,-1),now=S.h[S.h.length-1].c,s20=smaL(dc,20),s50=smaL(dc,50);if(!s50)return 0;const v=Math.sign(now-s50)+Math.sign(s20-s50);return v?Math.sign(v):(Math.sign(now-s20)||1)}},
+ {k:'mom',name:'Momentum',about:'the direction of the last 10 days',dir:(id,S)=>{const h=S.h,n=Math.round(10*86400e3/S.hms);return h.length>n?(Math.sign(h[h.length-1].c-h[h.length-1-n].c)||1):0}},
+ {k:'rev',name:'Mean reversion',about:'bets on a snap back toward the 5-day average',dir:(id,S)=>{const h=S.h,n=Math.round(5*86400e3/S.hms);if(h.length<n)return 0;const m=mean(h.slice(-n).map(x=>x.c));return -Math.sign(h[h.length-1].c-m)||1}},
+ {k:'brk',name:'Channel breakout',about:'follows the latest close outside the 5-day high/low channel',dir:(id,S)=>{const h=S.h,n=Math.round(5*86400e3/S.hms);if(h.length<=n)return 0;let last=0;for(let i=Math.max(n,h.length-60);i<h.length;i++){let hi=-Infinity,lo=Infinity;for(let j=i-n;j<i;j++){if(h[j].h>hi)hi=h[j].h;if(h[j].l<lo)lo=h[j].l}if(h[i].c>hi)last=1;else if(h[i].c<lo)last=-1}return last||(Math.sign(h[h.length-1].c-h[h.length-1-n].c)||1)}},
+ {k:'lead',name:'Leader coin',about:'follows the leader coin’s last 3 days (BTC follows ETH; ETH follows BTC; SOL follows ETH)',dir:(id,S,T)=>{const L=swingData[SW_LEAD[id]];if(!L)return 0;const a=closeAt(L,T),b=closeAt(L,T-3*86400e3);return a&&b?(Math.sign(a-b)||1):0}}];
+const swM=k=>SW_METHODS.find(m=>m.k===k)||SW_METHODS[0];
+function swCut(S,T){const dc=S.d.filter(c=>c.t+86400e3<=T),h=S.h.filter(c=>c.t+S.hms<=T),last=h[h.length-1];   // only candles closed by T: no look-ahead
+  return{...S,d:last?dc.concat([{t:T,o:last.c,h:last.c,l:last.c,c:last.c,v:0}]):dc,h,h1:S.h1?S.h1.filter(c=>c.t+3600e3<=T):null}}
+function swEval(id){
+  const S=swingData[id];if(!S)return null;const key=S.at+'|'+S.h.length+'|'+(swingData[SW_LEAD[id]]||{}).at;if(swEv[id]&&swEv[id].key===key)return swEv[id];
+  const h=S.h,H=Math.round(3*86400e3/S.hms),step=Math.max(1,Math.round(12*3600e3/S.hms)),last=h.length-2,rows=[];
+  for(let i=last-H,n=0;n<SW_WIN&&i>=80;i-=step,n++){const T=h[i].t+S.hms,Sc=swCut(S,T),mv=h[i+H].c-h[i].c,r={t:T,mv:mv/h[i].c,calls:{}};
+    for(const m of SW_METHODS){let d=0;try{d=m.dir(id,Sc,T)}catch(e){}if(d)r.calls[m.k]={d,ok:d*mv>0}}rows.push(r)}
+  const res={};for(const m of SW_METHODS){const c=rows.map(r=>r.calls[m.k]).filter(Boolean),ok=c.filter(x=>x.ok).length;res[m.k]={n:c.length,ok,rate:c.length?ok/c.length:null}}
+  return swEv[id]={key,rows,res,H,at:Date.now()}}
+function swPick(id,sym){
+  const E=swEval(id),st=swMeth[sym]||(swMeth[sym]={active:'full',log:[]});if(!E)return st;
+  const cur=E.res[st.active];
+  if(cur&&cur.n>=SW_MIN&&1-cur.rate>SW_BAD){
+    const best=SW_METHODS.filter(m=>m.k!==st.active&&E.res[m.k].n>=SW_MIN).sort((a,b)=>E.res[b.k].rate-E.res[a.k].rate)[0];
+    if(best&&E.res[best.k].rate>cur.rate){st.log.unshift({t:Date.now(),from:st.active,to:best.k,wrong:Math.round((1-cur.rate)*100),n:cur.n,right:Math.round(E.res[best.k].rate*100)});st.log=st.log.slice(0,20);st.active=best.k}}
+  try{localStorage.setItem(SWM_KEY,JSON.stringify(swMeth))}catch(e){}
+  return st}
 /* swing call log: one call per coin per 6-hour candle, graded by first touch within 10 days, plus 3-day direction */
 const SW_KEY='cld_swing_v1';let swLog=[];try{swLog=JSON.parse(localStorage.getItem(SW_KEY))||[]}catch(e){}
 const swNow={};
 function swingTick(){
   const now=Date.now();
-  for(const[id,sym]of COINS){const A=swingAnalyze(id);swNow[id]=A;const S=swingData[id];if(!S)continue;
+  for(const[id,sym]of COINS){const S=swingData[id];let A=null;
+    if(S){const st=swPick(id,sym),m=swM(st.active);if(m.k==='full')A=swingAnalyze(id);else{let d=0;try{d=m.dir(id,S,now)}catch(e){}A=swingAnalyze(id,null,d||null,d?m.name:null)}if(A)A.method=m.k}
+    swNow[id]=A;if(!S)continue;
     if(A){const slot=Math.floor(now/S.hms);if(!swLog.some(x=>x.sym===sym&&x.slot===slot))
-      swLog.push({sym,slot,t:now,side:A.call,entry:A.plan.entry,stop:A.plan.stop,target:A.plan.target,rd:A.plan.R,cost:A.now*2*((risk.fee||0)+(risk.slip||0))/100,type:A.plan.type,score:Math.round(A.score),low:A.lowConf})}
+      swLog.push({sym,slot,t:now,side:A.call,method:A.method,entry:A.plan.entry,stop:A.plan.stop,target:A.plan.target,rd:A.plan.R,cost:A.now*2*((risk.fee||0)+(risk.slip||0))/100,type:A.plan.type,score:Math.round(A.score),low:A.lowConf})}
     for(const x of swLog.filter(y=>y.sym===sym&&!y.res)){
       const after=S.h.filter(c=>c.t+S.hms>x.t),dir=x.side==='LONG'?1:-1;let res=null,px=null;
       for(const c of after){if(c===S.h[S.h.length-1]&&c.t+S.hms>now)break;const lo=dir>0?c.l:c.h,hi=dir>0?c.h:c.l;
@@ -1092,12 +1125,20 @@ function renderSwing(){
       <div style="font-size:13px">${esc(A.why)}</div>
       ${A.plan?`<div class="lvl"><div>Entry<b>${esc(fmtP(A.plan.entry))}</b></div><div>Stop<b class="dn">${esc(fmtP(A.plan.stop))}</b></div><div>Target (${A.plan.rr.toFixed(1)}R)<b class="up">${esc(fmtP(A.plan.target))}</b></div></div>`:''}
       <div class="lvl"><div>Support<b>${A.sup?esc(fmtP(A.sup.p)):'—'}</b></div><div>Price<b>${esc(fmtP(A.now))}</b></div><div>Resistance<b>${A.res?esc(fmtP(A.res.p)):'—'}</b></div></div>
+      ${(()=>{const st=swMeth[sym]||{active:'full'},E=swEv[id],r=E&&E.res[st.active],mk=swLog.filter(x=>x.sym===sym).slice(-12).reverse();
+        return`<div class="rrec"><b>Method: ${esc(swM(st.active).name)}</b>${r&&r.n?` · right ${r.ok} of ${r.n} recent calls (${Math.round(r.rate*100)}%), wrong ${Math.round((1-r.rate)*100)}%${1-r.rate>SW_BAD?' <span class="dn">(over 75% wrong: will be replaced)</span>':''}`:''}
+        ${mk.length?`<br>Your calls (newest first, checked 3 days later): ${mk.map(x=>`<span title="${new Date(x.t).toLocaleString()} · ${x.side}${x.method?' · '+esc(swM(x.method).name):''}" class="${x.dir3==null?'mute':x.dir3?'up':'dn'}">${x.dir3==null?'·':x.dir3?'✓':'✗'}</span>`).join(' ')}`:''}</div>`})()}
       <div class="rrec">${d.length?`Normal confidence: ${w} of ${d.length} won (${Math.round(w/d.length*100)}%), ${d.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:'No graded normal-confidence swing calls yet'}${d3.length?` · direction after 3 days ${w3}/${d3.length}`:''}${dl.length?`<br>Low confidence: ${wl} of ${dl.length} won (${Math.round(wl/dl.length*100)}%), ${dl.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:''}</div></div>`}).join('');
   const A=swNow[swSel];
   $('swTitle').textContent=A?`${A.sym} · ${swTf==='d'?'daily':swTf==='1'?'1-hour':A.S.hl} candles · ${A.S.src}`:'—';
   drawSwingChart(A);
   if(!A){$('swFac').innerHTML='';$('swPat').innerHTML='';$('swPlan').innerHTML='';return}
   $('swAT').textContent=`${A.sym} analysis`;
+  {const st=swMeth[A.sym]||{active:'full',log:[]},E=swEv[A.id];
+   $('swMT').innerHTML=`<b>Prediction methods · ${A.sym}</b><div class="mute" style="font-size:12px">Each method's LONG/SHORT calls at 6-hour closes over the last ${E&&E.rows.length?Math.round((Date.now()-E.rows[E.rows.length-1].t)/86400e3):'—'} days, every 12 hours, marked correct if price was on the call's side 3 days later. A method wrong more than 75% of the time is replaced by the one right most often.</div>`+
+   (E?SW_METHODS.map(m=>{const r=E.res[m.k],on=m.k===st.active;return`<div>${on?'<b class="up">▶</b>':'<span class="mute">·</span>'} <b>${esc(m.name)}</b> <span class="${r.rate==null?'mute':r.rate>=0.5?'up':'dn'}">${r.n?`${r.ok}/${r.n} right (${Math.round(r.rate*100)}%)`:'no calls'}</span> <span class="mute">· ${esc(m.about)}</span></div>`}).join(''):'<div class="mute">Scoring methods…</div>')+
+   (E&&E.rows.length?`<div style="font-size:12px;margin-top:4px">Method in use, oldest → newest: ${E.rows.slice().reverse().map(r=>{const c=r.calls[st.active];return c?`<span class="${c.ok?'up':'dn'}" title="${new Date(r.t).toLocaleString()} · ${c.d>0?'LONG':'SHORT'} · price ${r.mv>=0?'+':''}${(r.mv*100).toFixed(1)}% after 3 days">${c.ok?'✓':'✗'}</span>`:'·'}).join(' ')}</div>`:'')+
+   (st.log&&st.log.length?`<div style="font-size:12px;margin-top:4px"><b>Replacements</b>${st.log.slice(0,5).map(x=>`<div>${new Date(x.t).toLocaleString()}: ${esc(swM(x.from).name)} was wrong ${x.wrong}% of ${x.n} calls → switched to ${esc(swM(x.to).name)} (${x.right}% right)</div>`).join('')}</div>`:'')}
   $('swPB').innerHTML=A.PB&&A.PB.checks.length?`<b>Discounted pullback checklist (1-hour, ${A.PB.dir>0?'long':'short'} side) · ${A.PB.ready?'<span class="up">ready</span>':`${A.PB.passed}/${A.PB.total}`}</b>${A.PB.checks.map(x=>`<div><b class="${x.ok?'ok':'no'}">${x.ok?'✓':'✗'}</b> ${esc(x.k)}${x.bonus?' <span class="mute">(bonus)</span>':''} <span class="mute">· ${esc(x.why)}</span></div>`).join('')}`
     :`<b>Discounted pullback checklist (1-hour)</b><span class="mute">${A.PB?esc(A.PB.why||''):'Waiting for 1-hour candles.'}</span>`;
   $('swFac').innerHTML=A.F.map(x=>`<span>${esc(x.k)}</span><span class="fbar"><i style="${x.v>=0?'left:50%':'right:50%'};width:${Math.abs(x.v)*50}%;background:${x.v>=0?'var(--up)':'var(--dn)'}"></i></span><small>${esc(x.why)}</small>`).join('');
@@ -1547,6 +1588,7 @@ function ans15(id,detail){
 function ansSwing(id,detail){
   const A=swNow[id],sym=META[id].sym;if(!A)return`${sym}: no swing call yet. Switch to Swing mode once so the daily and 6-hour data loads.`;
   let t=`**${sym}: ${A.call} on the swing (3–10 days)**${A.lowConf?' (low confidence)':''}. Daily trend ${A.trend}. ${A.why}`;
+  {const st=swMeth[sym]||{active:'full'},r=swEv[id]&&swEv[id].res[st.active];t+=`\nMethod: ${swM(st.active).name}${r&&r.n?`, right on ${r.ok} of ${r.n} recent swing calls (${Math.round(r.rate*100)}%) checked 3 days later`:''}.`}
   if(A.plan)t+=`\nPlan: entry ${fmtP(A.plan.entry)}, stop ${fmtP(A.plan.stop)}, target ${fmtP(A.plan.target)} (${A.plan.rr.toFixed(1)}× risk, ${A.plan.tt}).`;
   const dS=A.call==='LONG'?1:-1,supS=topF(A.F.filter(f=>f.v*dS>0.05)),oppS=topF(A.F.filter(f=>f.v*dS<-0.05),2);
   t+=`\nSupporting: ${supS.length?supS.map(f=>`${f.k} (${f.why})`).join('; '):'no single signal strongly'}.`;
