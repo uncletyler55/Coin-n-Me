@@ -31,7 +31,7 @@ globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k,
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS};\n}';
 new Function(js)();
 
 (async () => {
@@ -41,6 +41,18 @@ new Function(js)();
   const got = Object.entries(E.cache1m).map(([id, v]) => `${id} ${v && v.c ? v.c.length : 0} one-minute candles`).join(', ');
   console.log('data:', got || 'none');
   E.recTick();                                       // walk-forward + log every finished slot not logged yet
+
+  // official order book snapshot (Coinbase public product book) for the record; the page streams it live
+  const BCSV = path.join(DIR, 'book', `book_${new Date().toISOString().slice(0, 10)}.csv`);
+  fs.mkdirSync(path.dirname(BCSV), { recursive: true });
+  if (!fs.existsSync(BCSV)) fs.writeFileSync(BCSV, 'time_utc,coin,mid,spread_bps,bids_usd_0.5pct,asks_usd_0.5pct,imbalance_0.25pct,imbalance_0.5pct,imbalance_1pct,buy_wall,sell_wall,source\n');
+  let nb = 0;
+  for (const [id, sym] of E.COINS) {
+    await E.bookPoll(id, true); const st = E.bookStats(id); if (!st) continue; nb++;
+    const b = st.bands;
+    fs.appendFileSync(BCSV, [new Date().toISOString().slice(0, 19) + 'Z', sym, st.mid.toFixed(6), st.spread.toFixed(3), b[1].bid.toFixed(0), b[1].ask.toFixed(0), b[0].imb.toFixed(4), b[1].imb.toFixed(4), b[2].imb.toFixed(4), st.wb ? st.wb.p.toFixed(6) : '', st.wa ? st.wa.p.toFixed(6) : '', 'coinbase_product_book'].join(',') + '\n');
+  }
+  console.log(`order book snapshots saved: ${nb}`);
 
   // append new calls to the CSV (never rewrite old rows)
   fs.mkdirSync(path.dirname(CSV), { recursive: true });

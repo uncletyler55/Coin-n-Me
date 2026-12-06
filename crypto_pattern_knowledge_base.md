@@ -638,3 +638,10 @@ These planted patterns are far cleaner than real markets.
 - Caveat: the signal weights used for backfilled slots are the current learned weights, which were tuned on earlier live results.
 - Plan panel: accuracy vs 90%, per-coin method, signal re-weighting, hourly auto-tune, signal hit rates, accuracy by call strength, and data still missing (order book, funding rates, open interest, longer 1-minute history).
 - Bug fixed: replay crashed when the 1-minute history started earlier than the 5-minute history (fewer than 3 five-minute candles before a slot), which could stop the per-coin method competition from updating.
+
+## Official order book (Coinbase) [ADDED]
+- Source: Coinbase Advanced Trade public market data (no login). Live: `level2` WebSocket channel on wss://advanced-trade-ws.coinbase.com (own connection, separate from the price stream; snapshot then incremental updates, new_quantity = new size, "0" removes the level; sequence_num gaps force a resync). Fallback every 10 s and in the cloud engine: REST GET /api/v3/brokerage/market/product_book?product_id=…&limit=1000.
+- Measures: mid, spread (bps), dollar bids vs asks within ±0.25/0.5/1% and imbalance (bids−asks)/(bids+asks), walls (0.05% price bins within ±1% with ≥4× the median bin), 5-minute change in the 0.5% imbalance (reading from 4–6 min earlier).
+- Signal "Order book pressure" (15-min calls, weight 1.2): 0.75·tanh(2.5·mix) + 0.25·tanh(4·Δ5m), mix = 0.2·imb0.25 + 0.5·imb0.5 + 0.3·imb1. Only used when the book is under 30 s old.
+- Learning: the last reading within 2 min before each slot start is stored (browser, 7 days) so the replay, method competition and auto-tune can weigh the signal. No history exists before this was added, so its weight starts untested. The cloud engine saves snapshots to data/book/book_YYYY-MM-DD.csv every run (taken just after a slot starts, so not used for that slot's call).
+- Caveat: resting orders can be pulled at any time (spoofing); book pressure is a short-lived hint, not a guarantee.
