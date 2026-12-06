@@ -1075,7 +1075,7 @@ const SW_METHODS=[
  {k:'rev',name:'Mean reversion',about:'bets on a snap back toward the 5-day average',dir:(id,S)=>{const h=S.h,n=Math.round(5*86400e3/S.hms);if(h.length<n)return 0;const m=mean(h.slice(-n).map(x=>x.c));return -Math.sign(h[h.length-1].c-m)||1}},
  {k:'brk',name:'Channel breakout',about:'follows the latest close outside the 5-day high/low channel',dir:(id,S)=>{const h=S.h,n=Math.round(5*86400e3/S.hms);if(h.length<=n)return 0;let last=0;for(let i=Math.max(n,h.length-60);i<h.length;i++){let hi=-Infinity,lo=Infinity;for(let j=i-n;j<i;j++){if(h[j].h>hi)hi=h[j].h;if(h[j].l<lo)lo=h[j].l}if(h[i].c>hi)last=1;else if(h[i].c<lo)last=-1}return last||(Math.sign(h[h.length-1].c-h[h.length-1-n].c)||1)}},
  {k:'lead',name:'Leader coin',about:'follows the leader coin’s last 3 days (BTC follows ETH; ETH follows BTC; SOL follows ETH)',dir:(id,S,T)=>{const L=swingData[SW_LEAD[id]];if(!L)return 0;const a=closeAt(L,T),b=closeAt(L,T-3*86400e3);return a&&b?(Math.sign(a-b)||1):0}}];
-const swM=k=>SW_METHODS.find(m=>m.k===k)||SW_METHODS[0];
+const swM=k=>SW_METHODS.find(m=>m.k===k)||SW_METHODS[0],swMName=(k,sym)=>k==='sim'&&swMeth[sym]&&swMeth[sym].sim?'Simulated: '+swMeth[sym].sim.name:swM(k).name;
 function swCut(S,T){const dc=S.d.filter(c=>c.t+86400e3<=T),h=S.h.filter(c=>c.t+S.hms<=T),last=h[h.length-1];   // only candles closed by T: no look-ahead
   return{...S,d:last?dc.concat([{t:T,o:last.c,h:last.c,l:last.c,c:last.c,v:0}]):dc,h,h1:S.h1?S.h1.filter(c=>c.t+3600e3<=T):null}}
 function swEval(id){
@@ -1085,11 +1085,50 @@ function swEval(id){
     for(const m of SW_METHODS){let d=0;try{d=m.dir(id,Sc,T)}catch(e){}if(d)r.calls[m.k]={d,ok:d*mv>0}}rows.push(r)}
   const res={};for(const m of SW_METHODS){const c=rows.map(r=>r.calls[m.k]).filter(Boolean),ok=c.filter(x=>x.ok).length;res[m.k]={n:c.length,ok,rate:c.length?ok/c.length:null}}
   return swEv[id]={key,rows,res,H,at:Date.now()}}
+/* simulator (user rule: keep going until a method is wrong on no more than 25% of calls).
+   Tests 34 single methods, then 3-way and 5-way majority votes of the best ones. Every call is LONG or SHORT, checked 3 days later.
+   Methods are ranked on the OLDER half of the history and must also be ≤25% wrong on the NEWER half they were not picked on. */
+const SIM_TARGET=0.25,simNow={};
+function simVariants(){const V=[],sg=x=>Math.sign(x)||1,cpd=S=>Math.round(86400e3/S.hms);
+  const smaH=(h,n)=>{let a=0;for(let j=h.length-n;j<h.length;j++)a+=h[j].c;return a/n};
+  for(const n of[1,2,3,5,7,10,14,20])V.push({k:'mom'+n,name:`Momentum ${n}-day`,dir:(id,S)=>{const h=S.h,m=n*cpd(S);return h.length>m?sg(h[h.length-1].c-h[h.length-1-m].c):0}});
+  for(const n of[1,2,3,5,7,10])V.push({k:'rev'+n,name:`Mean reversion ${n}-day`,dir:(id,S)=>{const h=S.h,m=n*cpd(S);return h.length>=m?-sg(h[h.length-1].c-smaH(h,m)):0}});
+  for(const n of[2,3,5,7,10,14])V.push({k:'brk'+n,name:`Breakout ${n}-day channel`,dir:(id,S)=>{const h=S.h,m=n*cpd(S);if(h.length<=m+1)return 0;let last=0;for(let i=Math.max(m,h.length-3*m);i<h.length;i++){let hi=-Infinity,lo=Infinity;for(let j=i-m;j<i;j++){if(h[j].h>hi)hi=h[j].h;if(h[j].l<lo)lo=h[j].l}if(h[i].c>hi)last=1;else if(h[i].c<lo)last=-1}return last||sg(h[h.length-1].c-h[h.length-1-m].c)}});
+  for(const[a,b]of[[1,3],[2,5],[3,10],[5,20],[7,30],[10,50]])V.push({k:`x${a}_${b}`,name:`Average cross ${a}/${b}-day`,dir:(id,S)=>{const h=S.h,c=cpd(S);return h.length>=b*c?sg(smaH(h,a*c)-smaH(h,b*c)):0}});
+  for(const n of[1,2,3,5])V.push({k:'ld'+n,name:`Leader coin ${n}-day`,dir:(id,S,T)=>{const L=swingData[SW_LEAD[id]];if(!L)return 0;const a=closeAt(L,T),b=closeAt(L,T-n*86400e3);return a&&b?sg(a-b):0}});
+  for(const m of SW_METHODS)if(m.k!=='full')V.push({k:'b_'+m.k,name:m.name,dir:m.dir});
+  return V}
+const SIM_V=simVariants(),simV=k=>SIM_V.find(v=>v.k===k);
+function simDir(id,S,T,keys){let v=0;for(const k of keys){const x=simV(k);if(x){try{v+=x.dir(id,S,T)}catch(e){}}}return Math.sign(v)}
+function simulate(id){
+  const S=swingData[id];if(!S||S.h.length<150)return null;const key=S.at+'|'+(swingData[SW_LEAD[id]]||{}).at;if(simNow[id]&&simNow[id].key===key)return simNow[id];
+  const h=S.h,H=Math.round(3*86400e3/S.hms),step=Math.max(1,Math.round(12*3600e3/S.hms)),start=Math.round(20*86400e3/S.hms)+1,pts=[];
+  for(let i=start;i+H<=h.length-2;i+=step){const T=h[i].t+S.hms,Sc=swCut(S,T),mv=h[i+H].c-h[i].c,c={};for(const v of SIM_V){let d=0;try{d=v.dir(id,Sc,T)}catch(e){}c[v.k]=d}pts.push({T,mv,c})}
+  if(pts.length<2*SW_MIN)return simNow[id]={key,pts:pts.length,rounds:[],found:null,best:null,at:Date.now()};
+  const half=Math.floor(pts.length/2),tr=pts.slice(0,half),te=pts.slice(half);
+  const score=(set,keys)=>{let n=0,ok=0;for(const p of set){let v=0;for(const k of keys)v+=p.c[k]||0;const d=Math.sign(v);if(!d)continue;n++;if(d*p.mv>0)ok++}return{n,ok,wrong:n?1-ok/n:1}};
+  const name=keys=>keys.length===1?simV(keys[0]).name:'Vote of '+keys.map(k=>simV(k).name).join(' + ');
+  const rounds=[];let found=null,best=null;
+  const judge=(cands,label)=>{const r=cands.map(keys=>({keys,tr:score(tr,keys),te:score(te,keys)})).filter(x=>x.tr.n>=SW_MIN&&x.te.n>=SW_MIN).sort((a,b)=>a.tr.wrong-b.tr.wrong||a.te.wrong-b.te.wrong);
+    for(const x of r.slice(0,10)){if(!best||x.te.wrong<best.te.wrong)best=x;if(!found&&x.tr.wrong<=SIM_TARGET&&x.te.wrong<=SIM_TARGET)found=x}
+    rounds.push({label,tested:r.length,top:r[0]?{name:name(r[0].keys),tr:r[0].tr.wrong,te:r[0].te.wrong}:null});return r};
+  const singles=judge(SIM_V.map(v=>[v.k]),'single methods'),top=singles.slice(0,10).map(x=>x.keys[0]);
+  const combos=(arr,k)=>{const out=[];const go=(s,acc)=>{if(acc.length===k){out.push(acc.slice());return}for(let i=s;i<arr.length;i++){acc.push(arr[i]);go(i+1,acc);acc.pop()}};go(0,[]);return out};
+  if(!found)judge(combos(top.slice(0,8),3),'3-way votes');
+  if(!found)judge(combos(top,5),'5-way votes');
+  for(const x of[found,best])if(x)x.name=name(x.keys);
+  return simNow[id]={key,pts:pts.length,trN:tr.length,teN:te.length,days:Math.round((pts[pts.length-1].T-pts[0].T)/86400e3),rounds,found,best,at:Date.now()}}
+SW_METHODS.push({k:'sim',name:'Simulated method',about:'the method the simulator found (see below)',dir:(id,S,T)=>{const st=swMeth[META[id].sym];return st&&st.sim?simDir(id,S,T,st.sim.keys):0}});
 function swPick(id,sym){
   const E=swEval(id),st=swMeth[sym]||(swMeth[sym]={active:'full',log:[]});if(!E)return st;
-  const cur=E.res[st.active];
+  let cur=E.res[st.active];
+  if(st.active==='sim'&&!st.sim){st.active='full';cur=E.res.full}
+  if(!(cur&&cur.n>=SW_MIN&&1-cur.rate<=SIM_TARGET)){const R=simulate(id);   // method in use is wrong more than 25%: run the simulator
+    if(R&&R.found&&!(st.sim&&st.sim.keys.join()===R.found.keys.join()&&st.active==='sim')){st.log.unshift({t:Date.now(),from:st.active,to:'sim',sim:R.found.name,wrong:cur&&cur.n?Math.round((1-cur.rate)*100):null,n:cur?cur.n:0,right:Math.round((1-R.found.te.wrong)*100)});st.log=st.log.slice(0,20);
+      st.sim={keys:R.found.keys,name:R.found.name,tr:R.found.tr.wrong,te:R.found.te.wrong,at:Date.now()};st.active='sim';delete swEv[id];
+      try{localStorage.setItem(SWM_KEY,JSON.stringify(swMeth))}catch(e){}return st}}
   if(cur&&cur.n>=SW_MIN&&1-cur.rate>SW_BAD){
-    const best=SW_METHODS.filter(m=>m.k!==st.active&&E.res[m.k].n>=SW_MIN).sort((a,b)=>E.res[b.k].rate-E.res[a.k].rate)[0];
+    const best=SW_METHODS.filter(m=>m.k!==st.active&&m.k!=='sim'&&E.res[m.k].n>=SW_MIN).sort((a,b)=>E.res[b.k].rate-E.res[a.k].rate)[0];
     if(best&&E.res[best.k].rate>cur.rate){st.log.unshift({t:Date.now(),from:st.active,to:best.k,wrong:Math.round((1-cur.rate)*100),n:cur.n,right:Math.round(E.res[best.k].rate*100)});st.log=st.log.slice(0,20);st.active=best.k}}
   try{localStorage.setItem(SWM_KEY,JSON.stringify(swMeth))}catch(e){}
   return st}
@@ -1099,7 +1138,7 @@ const swNow={};
 function swingTick(){
   const now=Date.now();
   for(const[id,sym]of COINS){const S=swingData[id];let A=null;
-    if(S){const st=swPick(id,sym),m=swM(st.active);if(m.k==='full')A=swingAnalyze(id);else{let d=0;try{d=m.dir(id,S,now)}catch(e){}A=swingAnalyze(id,null,d||null,d?m.name:null)}if(A)A.method=m.k}
+    if(S){const st=swPick(id,sym),m=swM(st.active);if(m.k==='full')A=swingAnalyze(id);else{let d=0;try{d=m.dir(id,S,now)}catch(e){}A=swingAnalyze(id,null,d||null,d?swMName(m.k,sym):null)}if(A)A.method=m.k}
     swNow[id]=A;if(!S)continue;
     if(A){const slot=Math.floor(now/S.hms);if(!swLog.some(x=>x.sym===sym&&x.slot===slot))
       swLog.push({sym,slot,t:now,side:A.call,method:A.method,entry:A.plan.entry,stop:A.plan.stop,target:A.plan.target,rd:A.plan.R,cost:A.now*2*((risk.fee||0)+(risk.slip||0))/100,type:A.plan.type,score:Math.round(A.score),low:A.lowConf})}
@@ -1126,7 +1165,7 @@ function renderSwing(){
       ${A.plan?`<div class="lvl"><div>Entry<b>${esc(fmtP(A.plan.entry))}</b></div><div>Stop<b class="dn">${esc(fmtP(A.plan.stop))}</b></div><div>Target (${A.plan.rr.toFixed(1)}R)<b class="up">${esc(fmtP(A.plan.target))}</b></div></div>`:''}
       <div class="lvl"><div>Support<b>${A.sup?esc(fmtP(A.sup.p)):'—'}</b></div><div>Price<b>${esc(fmtP(A.now))}</b></div><div>Resistance<b>${A.res?esc(fmtP(A.res.p)):'—'}</b></div></div>
       ${(()=>{const st=swMeth[sym]||{active:'full'},E=swEv[id],r=E&&E.res[st.active],mk=swLog.filter(x=>x.sym===sym).slice(-12).reverse();
-        return`<div class="rrec"><b>Method: ${esc(swM(st.active).name)}</b>${r&&r.n?` · right ${r.ok} of ${r.n} recent calls (${Math.round(r.rate*100)}%), wrong ${Math.round((1-r.rate)*100)}%${1-r.rate>SW_BAD?' <span class="dn">(over 75% wrong: will be replaced)</span>':''}`:''}
+        return`<div class="rrec"><b>Method: ${esc(swMName(st.active,sym))}</b>${r&&r.n?` · right ${r.ok} of ${r.n} recent calls (${Math.round(r.rate*100)}%), wrong ${Math.round((1-r.rate)*100)}%${1-r.rate>SW_BAD?' <span class="dn">(over 75% wrong: will be replaced)</span>':''}`:''}
         ${mk.length?`<br>Your calls (newest first, checked 3 days later): ${mk.map(x=>`<span title="${new Date(x.t).toLocaleString()} · ${x.side}${x.method?' · '+esc(swM(x.method).name):''}" class="${x.dir3==null?'mute':x.dir3?'up':'dn'}">${x.dir3==null?'·':x.dir3?'✓':'✗'}</span>`).join(' ')}`:''}</div>`})()}
       <div class="rrec">${d.length?`Normal confidence: ${w} of ${d.length} won (${Math.round(w/d.length*100)}%), ${d.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:'No graded normal-confidence swing calls yet'}${d3.length?` · direction after 3 days ${w3}/${d3.length}`:''}${dl.length?`<br>Low confidence: ${wl} of ${dl.length} won (${Math.round(wl/dl.length*100)}%), ${dl.reduce((a,x)=>a+x.R,0).toFixed(1)}R`:''}</div></div>`}).join('');
   const A=swNow[swSel];
@@ -1135,10 +1174,15 @@ function renderSwing(){
   if(!A){$('swFac').innerHTML='';$('swPat').innerHTML='';$('swPlan').innerHTML='';return}
   $('swAT').textContent=`${A.sym} analysis`;
   {const st=swMeth[A.sym]||{active:'full',log:[]},E=swEv[A.id];
-   $('swMT').innerHTML=`<b>Prediction methods · ${A.sym}</b><div class="mute" style="font-size:12px">Each method's LONG/SHORT calls at 6-hour closes over the last ${E&&E.rows.length?Math.round((Date.now()-E.rows[E.rows.length-1].t)/86400e3):'—'} days, every 12 hours, marked correct if price was on the call's side 3 days later. A method wrong more than 75% of the time is replaced by the one right most often.</div>`+
+   $('swMT').innerHTML=`<b>Prediction methods · ${A.sym}</b><div class="mute" style="font-size:12px">Each method's LONG/SHORT calls at 6-hour closes over the last ${E&&E.rows.length?Math.round((Date.now()-E.rows[E.rows.length-1].t)/86400e3):'—'} days, every 12 hours, marked correct if price was on the call's side 3 days later. If the method in use is wrong more than 25% of the time the simulator searches for a better one; a method wrong more than 75% is replaced by the one right most often.</div>`+
    (E?SW_METHODS.map(m=>{const r=E.res[m.k],on=m.k===st.active;return`<div>${on?'<b class="up">▶</b>':'<span class="mute">·</span>'} <b>${esc(m.name)}</b> <span class="${r.rate==null?'mute':r.rate>=0.5?'up':'dn'}">${r.n?`${r.ok}/${r.n} right (${Math.round(r.rate*100)}%)`:'no calls'}</span> <span class="mute">· ${esc(m.about)}</span></div>`}).join(''):'<div class="mute">Scoring methods…</div>')+
    (E&&E.rows.length?`<div style="font-size:12px;margin-top:4px">Method in use, oldest → newest: ${E.rows.slice().reverse().map(r=>{const c=r.calls[st.active];return c?`<span class="${c.ok?'up':'dn'}" title="${new Date(r.t).toLocaleString()} · ${c.d>0?'LONG':'SHORT'} · price ${r.mv>=0?'+':''}${(r.mv*100).toFixed(1)}% after 3 days">${c.ok?'✓':'✗'}</span>`:'·'}).join(' ')}</div>`:'')+
-   (st.log&&st.log.length?`<div style="font-size:12px;margin-top:4px"><b>Replacements</b>${st.log.slice(0,5).map(x=>`<div>${new Date(x.t).toLocaleString()}: ${esc(swM(x.from).name)} was wrong ${x.wrong}% of ${x.n} calls → switched to ${esc(swM(x.to).name)} (${x.right}% right)</div>`).join('')}</div>`:'')}
+   (()=>{const R=simNow[A.id];if(!R)return`<div style="font-size:12px;margin-top:6px"><b>Simulator</b> <span class="mute">runs when the method in use is wrong more than 25% of the time${st.active!=='sim'&&E&&E.res[st.active].n&&1-E.res[st.active].rate<=SIM_TARGET?' (not needed: it is at or under 25% wrong)':''}.</span></div>`;
+     const f=x=>`${Math.round(x*100)}%`;
+     return`<div style="font-size:12px;margin-top:6px"><b>Simulator · target: wrong ≤25%</b><div class="mute">${R.pts} past calls over ${R.days||0} days. Methods are ranked on the older ${R.trN||0} calls, then must also be ≤25% wrong on the newer ${R.teN||0} they were not picked on. Reruns every data refresh (about 15 minutes).</div>`+
+       R.rounds.map((r,i)=>`<div>Round ${i+1}: ${r.tested} ${esc(r.label)} · best ${r.top?`${esc(r.top.name)}, wrong ${f(r.top.tr)} older / ${f(r.top.te)} newer`:'—'}</div>`).join('')+
+       (R.found?`<div class="up">Reached: ${esc(R.found.name)}, wrong ${f(R.found.tr.wrong)} on older calls and ${f(R.found.te.wrong)} on newer calls.</div>`:`<div class="dn">Not reached yet.${R.best?` Closest on newer calls: ${esc(R.best.name)}, wrong ${f(R.best.te.wrong)}.`:''} The current method stays under the 75% rule; the simulator tries again with fresh data.</div>`)+'</div>'})()+
+   (st.log&&st.log.length?`<div style="font-size:12px;margin-top:4px"><b>Replacements</b>${st.log.slice(0,5).map(x=>`<div>${new Date(x.t).toLocaleString()}: ${esc(swM(x.from).name)}${x.wrong!=null?` was wrong ${x.wrong}% of ${x.n} calls`:''} → ${x.to==='sim'?`simulated method ${esc(x.sim)} (${x.right}% right on calls it wasn't picked on)`:`${esc(swM(x.to).name)} (${x.right}% right)`}</div>`).join('')}</div>`:'')}
   $('swPB').innerHTML=A.PB&&A.PB.checks.length?`<b>Discounted pullback checklist (1-hour, ${A.PB.dir>0?'long':'short'} side) · ${A.PB.ready?'<span class="up">ready</span>':`${A.PB.passed}/${A.PB.total}`}</b>${A.PB.checks.map(x=>`<div><b class="${x.ok?'ok':'no'}">${x.ok?'✓':'✗'}</b> ${esc(x.k)}${x.bonus?' <span class="mute">(bonus)</span>':''} <span class="mute">· ${esc(x.why)}</span></div>`).join('')}`
     :`<b>Discounted pullback checklist (1-hour)</b><span class="mute">${A.PB?esc(A.PB.why||''):'Waiting for 1-hour candles.'}</span>`;
   $('swFac').innerHTML=A.F.map(x=>`<span>${esc(x.k)}</span><span class="fbar"><i style="${x.v>=0?'left:50%':'right:50%'};width:${Math.abs(x.v)*50}%;background:${x.v>=0?'var(--up)':'var(--dn)'}"></i></span><small>${esc(x.why)}</small>`).join('');
@@ -1588,7 +1632,7 @@ function ans15(id,detail){
 function ansSwing(id,detail){
   const A=swNow[id],sym=META[id].sym;if(!A)return`${sym}: no swing call yet. Switch to Swing mode once so the daily and 6-hour data loads.`;
   let t=`**${sym}: ${A.call} on the swing (3–10 days)**${A.lowConf?' (low confidence)':''}. Daily trend ${A.trend}. ${A.why}`;
-  {const st=swMeth[sym]||{active:'full'},r=swEv[id]&&swEv[id].res[st.active];t+=`\nMethod: ${swM(st.active).name}${r&&r.n?`, right on ${r.ok} of ${r.n} recent swing calls (${Math.round(r.rate*100)}%) checked 3 days later`:''}.`}
+  {const st=swMeth[sym]||{active:'full'},r=swEv[id]&&swEv[id].res[st.active];t+=`\nMethod: ${swMName(st.active,sym)}${r&&r.n?`, right on ${r.ok} of ${r.n} recent swing calls (${Math.round(r.rate*100)}%) checked 3 days later`:''}.`}
   if(A.plan)t+=`\nPlan: entry ${fmtP(A.plan.entry)}, stop ${fmtP(A.plan.stop)}, target ${fmtP(A.plan.target)} (${A.plan.rr.toFixed(1)}× risk, ${A.plan.tt}).`;
   const dS=A.call==='LONG'?1:-1,supS=topF(A.F.filter(f=>f.v*dS>0.05)),oppS=topF(A.F.filter(f=>f.v*dS<-0.05),2);
   t+=`\nSupporting: ${supS.length?supS.map(f=>`${f.k} (${f.why})`).join('; '):'no single signal strongly'}.`;
