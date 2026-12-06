@@ -2038,6 +2038,12 @@ function renderStatus(){
 /* ---- user's own LONG/SHORT calls, graded like the dashboard's and charted ---- */
 const MY_KEY='cld_mycalls_v1';let myCalls=[],myH=null,myF='all',myFH='all';try{myCalls=JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){}
 const saveMy=()=>{try{localStorage.setItem(MY_KEY,JSON.stringify(myCalls.slice(-2000)))}catch(e){}};
+/* calls the user gave in chat, added once to this browser's history (entry price filled from the candles at that time) */
+const MY_SEED=[{seed:'2026-12-06T20:00Z-BTC',sym:'BTC',id:'bitcoin',side:'SHORT',h:15,t:Date.UTC(2026,11,6,20,0)},
+  {seed:'2026-12-06T20:00Z-ETH',sym:'ETH',id:'ethereum',side:'SHORT',h:15,t:Date.UTC(2026,11,6,20,0)},
+  {seed:'2026-12-06T20:00Z-SOL',sym:'SOL',id:'solana',side:'SHORT',h:15,t:Date.UTC(2026,11,6,20,0)}];
+for(const x of MY_SEED)if(!myCalls.some(y=>y.seed===x.seed))myCalls.push({...x,entry:null,dash:null});
+myCalls.sort((a,b)=>a.t-b.t);
 const myHor=()=>myH||(mode==='swing'?4320:15);
 function nowPx(id){const L=live[id];if(L&&L.price)return L.price;const r=cache[id];return r&&r.c5.length?r.c5[r.c5.length-1].c:null}
 function pxAt(id,T){   // close of the last finished candle at or before T, finest data first
@@ -2048,7 +2054,10 @@ function myPick(id,side){
   const px=nowPx(id);if(!px)return;const dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
   myCalls.push({sym,id,side,h:H,t:Date.now(),entry:px,dash:dash==='LONG'||dash==='SHORT'?dash:null});saveMy();renderMine()}
 function myTick(){const now=Date.now();let ch=false;
-  for(const x of myCalls){if(x.res!=null)continue;const end=x.t+x.h*60000;if(now<end)continue;
+  for(const x of myCalls){if(x.res!=null)continue;
+    if(x.entry==null){const p0=pxAt(x.id,x.t);if(p0!=null){x.entry=p0;ch=true}else{if(now-x.t>2*86400e3){x.res='skip';ch=true}continue}}
+    if(x.seed&&!x.dash){const r=recLog.find(y=>y.sym===x.sym&&y.slot===Math.floor(x.t/900000));if(r){x.dash=r.side;ch=true}}
+    const end=x.t+x.h*60000;if(now<end)continue;
     const p=pxAt(x.id,end);if(p==null){if(now-end>(x.h===15?2*3600e3:2*86400e3)){x.res='skip';ch=true}continue}
     const mv=p-x.entry;x.exit=p;x.mv=mv/x.entry;x.res=mv===0?'flat':'done';x.ok=mv!==0?(x.side==='LONG'?mv>0:mv<0):null;x.dok=mv!==0&&x.dash?(x.dash==='LONG'?mv>0:mv<0):null;ch=true}
   if(ch)saveMy()}
@@ -2059,7 +2068,7 @@ function renderMine(){
   document.querySelectorAll('#myFH button').forEach(b=>b.classList.toggle('on',b.dataset.fh===String(myFH)));
   const left=ms=>ms>=86400e3?`${Math.floor(ms/86400e3)}d ${Math.floor(ms%86400e3/3600e3)}h`:ms>=3600e3?`${Math.floor(ms/3600e3)}h ${Math.floor(ms%3600e3/60000)}m`:mmss(ms);
   $('myPick').innerHTML=COINS.map(([id,sym,name])=>{const px=nowPx(id),open=myCalls.find(x=>x.sym===sym&&x.h===H&&x.res==null),dash=H===15?(recNow[id]&&recNow[id].side):(swNow[id]&&swNow[id].call);
-    let st='';if(open){const mv=px?(px-open.entry)/open.entry:0,win=open.side==='LONG'?mv>0:mv<0;st=`<div style="font-size:13px">Your <b class="${open.side==='LONG'?'up':'dn'}">${open.side}</b> from ${esc(fmtP(open.entry))} · now <b class="${mv===0?'':win?'up':'dn'}">${pct(mv*100)}</b> (${mv===0?'flat':win?'winning':'losing'}) · checked in ${left(open.t+open.h*60000-now)}</div>`}
+    let st='';if(open){const mv=px&&open.entry?(px-open.entry)/open.entry:0,win=open.side==='LONG'?mv>0:mv<0;st=`<div style="font-size:13px">Your <b class="${open.side==='LONG'?'up':'dn'}">${open.side}</b> from ${open.entry!=null?esc(fmtP(open.entry)):'(price loading)'} · now <b class="${mv===0?'':win?'up':'dn'}">${pct(mv*100)}</b> (${mv===0?'flat':win?'winning':'losing'}) · checked in ${left(open.t+open.h*60000-now)}</div>`}
     return`<div class="card"><div class="fch"><b>${sym}</b><span class="mute">${px?esc(fmtP(px)):'…'}</span></div>
       <div class="mute" style="font-size:12px">Dashboard says: ${dash?`<b class="${dash==='LONG'?'up':'dn'}">${dash}</b>`:'—'}${H!==15&&!swNow[id]?' (open Swing mode once to load)':''}</div>
       <div class="bt"><button class="l" data-my="${id}" data-side="LONG" ${open||!px?'disabled':''}>▲ LONG</button><button class="s" data-my="${id}" data-side="SHORT" ${open||!px?'disabled':''}>▼ SHORT</button></div>${st}</div>`}).join('');
@@ -2079,7 +2088,7 @@ function renderMine(){
     g+=`<text x="${pl}" y="${Hh-4}" fill="#8b8b96" font-size="11">${esc(new Date(G[0].t).toLocaleDateString())}</text><text x="${W-pr}" y="${Hh-4}" fill="#8b8b96" font-size="11" text-anchor="end">${n} checked call${n>1?'s':''}</text>`;
     sv.innerHTML=g}
   const rows=myCalls.filter(x=>(myF==='all'||x.sym===myF)&&(myFH==='all'||x.h===+myFH)).slice().reverse().slice(0,200);
-  $('myTable').innerHTML=`<thead><tr><th>When</th><th>Coin</th><th>Time frame</th><th>You</th><th>Entry</th><th>Checked at</th><th>Move</th><th>Result</th><th>Dashboard</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(new Date(c.t).toLocaleString())}</td><td>${c.sym}</td><td>${c.h===15?'15 min':'3 days'}</td><td class="${c.side==='LONG'?'up':'dn'}">${c.side}</td><td>${esc(fmtP(c.entry))}</td><td>${c.exit!=null?esc(fmtP(c.exit)):'—'}</td><td>${c.mv!=null?pct(c.mv*100):'—'}</td><td>${c.res==null?'<span class="mute">open</span>':c.res==='done'?(c.ok?'<b class="up">✓ right</b>':'<b class="dn">✗ wrong</b>'):`<span class="mute">${c.res==='flat'?'no move':'no price data'}</span>`}</td><td>${c.dash?`${c.dash}${c.dok==null?'':c.dok?' ✓':' ✗'}`:'—'}</td></tr>`).join('')||'<tr><td colspan="9" class="mute">No calls yet.</td></tr>'}</tbody>`}
+  $('myTable').innerHTML=`<thead><tr><th>When</th><th>Coin</th><th>Time frame</th><th>You</th><th>Entry</th><th>Checked at</th><th>Move</th><th>Result</th><th>Dashboard</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(new Date(c.t).toLocaleString())}</td><td>${c.sym}</td><td>${c.h===15?'15 min':'3 days'}</td><td class="${c.side==='LONG'?'up':'dn'}">${c.side}</td><td>${c.entry!=null?esc(fmtP(c.entry)):'—'}</td><td>${c.exit!=null?esc(fmtP(c.exit)):'—'}</td><td>${c.mv!=null?pct(c.mv*100):'—'}</td><td>${c.res==null?'<span class="mute">open</span>':c.res==='done'?(c.ok?'<b class="up">✓ right</b>':'<b class="dn">✗ wrong</b>'):`<span class="mute">${c.res==='flat'?'no move':'no price data'}</span>`}</td><td>${c.dash?`${c.dash}${c.dok==null?'':c.dok?' ✓':' ✗'}`:'—'}</td></tr>`).join('')||'<tr><td colspan="9" class="mute">No calls yet.</td></tr>'}</tbody>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-my]');if(b){myPick(b.dataset.my,b.dataset.side);return}
   const h=e.target.closest('#myH button');if(h){myH=+h.dataset.h;renderMine();return}
   const f=e.target.closest('#myF button');if(f){myF=f.dataset.f;renderMine();return}
