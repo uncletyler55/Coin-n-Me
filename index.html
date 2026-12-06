@@ -1580,6 +1580,7 @@ function renderPlan(){
     ['Add order book pressure (Coinbase, live)',(()=>{const o=sl.find(x=>x.k==='Order book pressure');return o?`right ${o.p.toFixed(0)}% of the time when it leans clearly (${o.n} readings)`:'connected; readings are stored before each slot, so its hit rate appears after a few hours with the page open'})(),COINS.some(([id])=>bookStats(id))],
     ['Add futures funding rates (Hyperliquid, Binance, Bybit, Coinbase Intl)',(()=>{const o=sl.find(x=>x.k==='Futures funding');return o?`right ${o.p.toFixed(0)}% of the time when it leans clearly (${o.n} readings)`:'connected; only counts when funding is unusual, so it may stay quiet for long stretches'})(),Object.keys(FUND.hist).length>0],
     ['Learn from up to 7 days of 1-minute history',COINS.map(([id,sym])=>{const c=cache1m[id]&&cache1m[id].c;return`${sym}: ${c&&c.length?((c[c.length-1].t-c[0].t)/86400e3).toFixed(1)+' days, '+slotData(id).length+' slots':'loading'}`}).join(' · ')+'. The cloud engine backfills and saves it, so it fills up over the first runs.',COINS.some(([id])=>cache1m[id]&&cache1m[id].c.length>2000)],
+    ['Record the market for learning, 24/7',(()=>{const n=Object.values(repoRead).reduce((a,o)=>a+Object.keys(o).length,0);return`cloud recorder saves order book, CVD, open interest and funding ~1 min before every slot, plus 1-minute candles, funding and calls; ${n?n+' pre-slot readings loaded into the replay':'readings start with the first recorder runs'}.`})(),Object.keys(repoRead).length>0],
     ['Add order flow: CVD, open interest, liquidations',['CVD (taker flow)','Open interest','Liquidations'].map(k=>{const o=sl.find(x=>x.k===k);return`${k}: ${o?`right ${o.p.toFixed(0)}% when clear (${o.n})`:'learning'}`}).join(' · '),COINS.some(([,sm])=>OI[sm])]];
   el.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><b style="font-size:15px">Plan to reach 90% on the 15-minute calls</b>
     <span>${A.n?`Last 24 h, all coins: <b class="${met?'up':'dn'}">${A.pct.toFixed(0)}%</b> (${A.w}/${A.n}) · ${met?'<b class="up">at target: holding</b>':`<b class="dn">${gap.toFixed(0)} points short: adjusting</b>`}`:'<span class="mute">Collecting calls…</span>'}</span></div>
@@ -1631,11 +1632,11 @@ const slotMemo={};
 function agg5(c1){const o=[];for(const x of c1){const t=Math.floor(x.t/300000)*300000,l=o[o.length-1];if(l&&l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v}else o.push({t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v})}return o}
 function slotData(id){
   const r=cache[id],m1=cache1m[id];if(!r||r.c5.length<12)return[];const c1=m1?m1.c:[],live5=r.c5;
-  const key=live5[live5.length-1].t+'|'+(c1.length?c1[0].t+'-'+c1[c1.length-1].t:0)+'|'+Object.keys(FUND.hist).length;
+  const nRead=Object.values(repoRead).reduce((a,o)=>a+Object.keys(o).length,0),key=live5[live5.length-1].t+'|'+(c1.length?c1[0].t+'-'+c1[c1.length-1].t:0)+'|'+Object.keys(FUND.hist).length+'|'+nRead;
   if(slotCache[id]&&slotCache[id].key===key)return slotCache[id].d;
   // 5-minute candles for the whole 1-minute history (live 5-min candles win where they exist)
   const c=c1.length?mergeC(agg5(c1),live5,(HIST_DAYS+1)*86400e3):live5;
-  const memo=slotMemo[id]||(slotMemo[id]=new Map()),ver=Object.keys(FUND.hist).length;
+  const memo=slotMemo[id]||(slotMemo[id]=new Map()),ver=Object.keys(FUND.hist).length+'|'+nRead;
   const d=[],t0=Math.max(c1.length?c1[0].t+35*60000:0,c[0].t+60*60000);
   let i1=0,i5=0;
   for(let S=slotOf(t0)+SLOT;S+SLOT<=Date.now()-30000;S+=SLOT){
@@ -1646,9 +1647,9 @@ function slotData(id){
     const b1=c1.slice(Math.max(0,i1-1500),i1),b5=c.slice(Math.max(0,i5-288),i5),st=shortFactors(b1.length>=35?b1:null,b5);if(!st){memo.set(S,{ver,sd:null});continue}
     const p3=b5.slice(-3);if(p3.length<3)continue;const fv=st.F.map(x=>({k:x.k,w:x.w,v:x.v}));if(LINKS[id]){const lf=linkFactor(id,LINKS[id],S);if(lf)fv.push({k:lf.k,w:lf.w,v:lf.v})}
     {const sf=structureFactor(b1.length>=60?b1:null,b5),kf=keyLevelFactor(b5,b1.length?b1:null);for(const q of[sf,kf])if(q)fv.push({k:q.k,w:q.w,v:q.v})}
-    {const bh=bookHist[META[id].sym]&&bookHist[META[id].sym][S];if(bh)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(bh.mix,bh.d5)})}
+    {const sy=META[id].sym,bh=bookHist[sy]&&bookHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];if(bh)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(bh.mix,bh.d5)});else if(rr&&rr.mix!=null)fv.push({k:'Order book pressure',w:1.2,v:bookFactorV(rr.mix,null)})}
     {const ff=fundFactor(META[id].sym,S);if(ff)fv.push({k:ff.k,w:ff.w,v:ff.v})}
-    {const sy=META[id].sym,ch=cvdHist[sy]&&cvdHist[sy][S];if(ch&&ch.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(ch.r15,ch.r60)});if(ch&&ch.liq!=null)fv.push({k:'Liquidations',w:0.6,v:ch.liq});const of_=oiFactor(sy,S-60000);if(of_)fv.push({k:of_.k,w:of_.w,v:of_.v})}
+    {const sy=META[id].sym,ch=cvdHist[sy]&&cvdHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];if(ch&&ch.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(ch.r15,ch.r60)});else if(rr&&rr.cvd!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(rr.cvd,null)});if(ch&&ch.liq!=null)fv.push({k:'Liquidations',w:0.6,v:ch.liq});const of_=oiFactor(sy,S-60000);if(of_)fv.push({k:of_.k,w:of_.w,v:of_.v})}
     {const SS=sweepSetup(b5),bf=bbFactor(bbFade(b5),SS);if(bf)fv.push({k:bf.k,w:bf.w,v:bf.v});if(SS)fv.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0})}
     const L1=cache1m[LEADER[id]],lw=L1?L1.c.filter(x=>x.t>=S-300000&&x.t+60000<=S):[];
     const sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
@@ -2445,6 +2446,16 @@ function renderFees(){
   $('feeBt').innerHTML=`<b>If every official 15-minute call over the last ${days.toFixed(1)} days had been traded at ${f$(pos)}:</b> ${all.length} trades, ${Math.round(win/all.length*100)}% right · price moves ${g>=0?'+':'−'}${f$(Math.abs(g))} · fees −${f$(fees)} · <b class="${net>=0?'up':'dn'}">net ${net>=0?'+':'−'}${f$(Math.abs(net))}</b>. <span class="mute">Average move per slot ${(all.reduce((a,w)=>a+Math.abs(w.mv),0)/all.length).toFixed(3)}% vs ${rt.toFixed(3)}% in fees per trade. Trading fewer, better calls with limit orders is what closes that gap.</span>`}
 function limitHint(id,side){const st=bookStats(id);if(!st||st.age>30000)return'';const px=side==='LONG'?st.bb:st.ba,save=feeS.tk-feeS.mk;
   return`<div style="font-size:12px"><b>Limit entry:</b> ${side==='LONG'?'buy at the best bid':'sell at the best ask'} <b>${esc(fmtP(px))}</b> <span class="mute">(maker order; saves ${save.toFixed(3)}% of the position vs a market order at your fee rates)</span></div>`}
+/* ---- pre-slot readings recorded by the cloud recorder (data/slots/readings_YYYY-MM.csv): order book, CVD, open interest, funding,
+   taken ~1 minute before each slot. The replay uses them whenever this browser has no reading of its own, so every device learns from the same record. ---- */
+const repoRead={};let readAt=0;
+async function loadSlotReadings(force){
+  if(!(onWeb||globalThis.__ENGINE)||(!force&&Date.now()-readAt<600000))return;readAt=Date.now();const ms=t=>new Date(t).toISOString().slice(0,7);let n=0;
+  for(const m of[...new Set([ms(Date.now()-8*86400e3),ms(Date.now())])]){try{for(const r of parseCSV(await getText(`data/slots/readings_${m}.csv`))){const S=+r.slot_ms,t=Date.parse(r.taken_utc);if(!S||!t||t>S||S-t>5*60000)continue;   // only readings taken before the slot
+    const o=repoRead[r.coin]||(repoRead[r.coin]={});o[S]={mix:r.book_mix===''?null:+r.book_mix,cvd:r.cvd_ratio===''||+r.cvd_cover<0.3?null:+r.cvd_ratio,oi:+r.open_interest||null,px:+r.mark_price||null,t};n++;
+    if(o[S].oi&&o[S].px){const s2=oiSeries[r.coin]||(oiSeries[r.coin]=[]);s2.push({t,oi:o[S].oi,px:o[S].px})}}}catch(e){}}
+  for(const k in oiSeries){const m=new Map();for(const x of oiSeries[k])m.set(Math.round(x.t/60000),x);oiSeries[k]=[...m.values()].sort((a,b)=>a.t-b.t)}
+  if(n){srcLog['Saved pre-slot readings']={ok:true,at:Date.now()};for(const k in slotCache)delete slotCache[k]}}
 /* ---- user's own LONG/SHORT calls, graded like the dashboard's and charted ---- */
 const MY_KEY='cld_mycalls_v1';let myCalls=[],myH=null,myF='all',myFH='all';try{myCalls=JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){}
 const saveMy=()=>{try{localStorage.setItem(MY_KEY,JSON.stringify(myCalls.slice(-2000)))}catch(e){}};
@@ -2511,7 +2522,7 @@ function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}try{ren
 
 let busy=false;
 async function refresh(full){if(busy)return;busy=true;cd=TICK;
-  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),OI.BTC&&!full?null:loadOI()]);tickN++;
+  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),OI.BTC&&!full?null:loadOI()]);tickN++;
   try{loopTick()}catch(e){console.error(e)}
   try{alertsTick()}catch(e){console.error(e)}
   try{recTick()}catch(e){console.error(e)}

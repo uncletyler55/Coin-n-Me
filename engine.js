@@ -59,15 +59,40 @@ async function backfill() {
   console.log(`1-minute backfill: ${days} coin-days filled with ${req} requests`);
 }
 
+
+// --- pre-slot snapshot (run ~1 minute before each :00 :15 :30 :45): the readings the next slot's call would see, saved for learning ---
+const SNAP_MODE = process.argv.includes('--snapshot');
+async function snapshot(E) {
+  const now = Date.now(), S = Math.ceil(now / 900000) * 900000, SCSV = path.join(DIR, 'slots', `readings_${new Date(S).toISOString().slice(0, 7)}.csv`);
+  const head = 'slot_utc,slot_ms,coin,taken_utc,book_mix,book_imb_0.25,book_imb_0.5,book_imb_1,spread_bps,cvd_buy_usd,cvd_sell_usd,cvd_ratio,cvd_cover,open_interest,mark_price,funding_8h';
+  fs.mkdirSync(path.dirname(SCSV), { recursive: true }); if (!fs.existsSync(SCSV)) fs.writeFileSync(SCSV, head + '\n');
+  try { await E.loadOI(); } catch (e) {}
+  const rows = [];
+  for (const [id, sym, , , pid] of E.COINS) {
+    await E.bookPoll(id, true); const st = E.bookStats(id);
+    // aggressive buys/sells over the last 15 min from Coinbase public trades ('side' is the maker's side, so maker SELL = taker buy)
+    let buy = 0, sell = 0, cover = 0;
+    try { const r = await realFetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${pid}/ticker?limit=1000&start=${Math.floor((now - 900000) / 1000)}&end=${Math.floor(now / 1000)}`); const j = await r.json(); const tr = (j.trades || []).map(x => ({ t: Date.parse(x.time), v: +x.price * +x.size, s: x.side })).filter(x => x.t && x.v > 0);
+      for (const x of tr) { if (x.s === 'SELL') buy += x.v; else if (x.s === 'BUY') sell += x.v; }
+      if (tr.length) cover = Math.min(1, (now - Math.min(...tr.map(x => x.t))) / 900000); } catch (e) {}
+    const o = E.OI[sym], f = E.FUND.pred[sym] && E.FUND.pred[sym].HlPerp, mix = st ? 0.2 * st.bands[0].imb + 0.5 * st.bands[1].imb + 0.3 * st.bands[2].imb : null;
+    rows.push([new Date(S).toISOString().slice(0, 16) + 'Z', S, sym, new Date().toISOString().slice(0, 19) + 'Z', mix == null ? '' : mix.toFixed(4), st ? st.bands[0].imb.toFixed(4) : '', st ? st.bands[1].imb.toFixed(4) : '', st ? st.bands[2].imb.toFixed(4) : '', st ? st.spread.toFixed(3) : '',
+      Math.round(buy), Math.round(sell), buy + sell ? ((buy - sell) / (buy + sell)).toFixed(4) : '', cover.toFixed(2), o ? o.oi : '', o ? o.px : '', f ? f.r8.toFixed(7) : ''].join(','));
+  }
+  fs.appendFileSync(SCSV, rows.join('\n') + '\n');
+  console.log(`pre-slot readings for ${new Date(S).toISOString().slice(11, 16)}Z saved: ${rows.length}`);
+}
+
 // --- load the page's script and expose what the engine needs ---
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
 js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
-(async () => { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
+(async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
   const E = globalThis.__E, t0 = Date.now();
+  if (SNAP_MODE) { await new Promise(r => setTimeout(r, 300)); try { await E.loadFunding(true); } catch (e) {} await snapshot(E); process.exit(0); }
   await new Promise(r => setTimeout(r, 500));
   while (E.busy && Date.now() - t0 < 150000) await new Promise(r => setTimeout(r, 500));   // the page's start-up refresh
   const got = Object.entries(E.cache1m).map(([id, v]) => `${id} ${v && v.c ? v.c.length : 0} one-minute candles`).join(', ');

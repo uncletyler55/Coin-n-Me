@@ -1,14 +1,16 @@
 name: Collect market data and log 15-minute calls
 
-# Runs the collector in the cloud so data keeps building while every computer is off.
-# Each run fetches the last ~25 hours of 5-minute candles, so a late or skipped run leaves no gaps.
+# Records the market 24/7 so the dashboard keeps learning while every computer is off.
+# One run loops every 15 minutes for ~5 h 40 min (see run_loop.sh), then starts the next run itself.
+# The schedule below is only a backup in case the chain ever stops (GitHub's scheduler has been unreliable for this repo).
 on:
   schedule:
-    - cron: "1,16,31,46 * * * *"   # every 15 minutes, just after each slot ends (GitHub may start scheduled runs late; late runs still log every slot)
-  workflow_dispatch:          # "Run workflow" button for a manual run
+    - cron: "1,16,31,46 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: collect
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -25,32 +27,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Collect BTC, ETH and SOL data
-        run: python crypto_collector.py --once --dir data
-
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Log a LONG/SHORT call for every coin and every 15-minute slot
-        run: node engine.js data
+      - name: Record every 15 minutes, then hand over to a fresh run
+        run: bash run_loop.sh
         env:
+          GH_TOKEN: ${{ github.token }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}   # optional: phone alerts via the ntfy app
           NTFY_MODE: ${{ secrets.NTFY_MODE }}     # optional: 'setups' = only setups and alerts
-        continue-on-error: true   # a failed engine run must not stop the data from being saved
-
-      - name: Save new data to the repo
-        run: |
-          git config user.name "crypto-collector[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
-          if git diff --cached --quiet; then
-            echo "No new data this run"
-            exit 0
-          fi
-          git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do
-            git pull --rebase --autostash && git push && exit 0
-            sleep 5
-          done
-          exit 1
