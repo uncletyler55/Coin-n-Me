@@ -9,6 +9,7 @@ Live BTC, ETH and SOL dashboard with 15-minute and swing (days–weeks) long/sho
 | File | What it is |
 |---|---|
 | `index.html` | The dashboard. It runs entirely in your browser and fetches live prices from Coinbase (with Binance.US and CoinGecko as backups). |
+| Chat (in `index.html`) | **Ask the agent** button: *Logic* mode answers long/short questions from the dashboard's own analysis for free. *Claude* mode sends that analysis to Claude with your question, using your own Anthropic API key, which stays in your browser and is never stored in this repo. |
 | `crypto_collector.py` | Saves 5-minute and hourly candles, market stats and news as CSV files. Python 3.8+, no extra packages. |
 | `.github/workflows/collect.yml` | Runs the collector on GitHub's servers every 30 minutes and saves the results into `data/`. |
 | `data/` | The collected data: `candles_5m/`, `candles_1h/`, `markets/`, `news/`. |
