@@ -651,3 +651,8 @@ These planted patterns are far cleaner than real markets.
 - Normalised to % per 8 hours (Hyperliquid pays hourly; Binance/Bybit usually every 8 h; interval taken from the API when given).
 - Meaning: positive = longs pay shorts (long side crowded); negative = shorts crowded. Used as a contrarian signal: v = −(0.6·z-part + 0.4·level-part), z-part counts only beyond 1× the 7-day standard deviation (full at 3×), level-part only above ~20% a year (full at 60%).
 - Weights: "Futures funding" 0.6 in 15-min calls (replayed hourly history, no look-ahead, so the self-grading learns it); "Futures funding (crowding)" 1.0 in swing calls.
+
+## Per-coin tuning [ADDED]
+- User choice: tune BTC, ETH and SOL separately. Each coin has its own signal weights, trade bar and 90% status (accuracy from its every-slot calls over the last 24 h, or its official calls if fewer than 20).
+- A wrong call re-weights only that coin's signals and raises only that coin's bar, and only while that coin is under 90%. Hourly auto-tune runs per coin on that coin's older slots and is kept only if it does better on that coin's newer slots. The walk-forward method competition and the automatic slot calls use each coin's own weights.
+- Starting point: the previous shared settings, copied to each coin.
