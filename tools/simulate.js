@@ -31,16 +31,17 @@ const pval = (h, n) => { if (!n) return 1; const z = Math.abs(h - n / 2) / Math.
   for (const [id, sym] of A.COINS) { const c1 = A.cache1m[id].c, idx = new Map(c1.map((x, i) => [x.t, i]));
     D[sym] = A.slotData(id).map(x => { const i = idx.get(x.S - 60000), back = k => c1[Math.max(0, i - k + 1)]; return { S: x.S, mk: x.m.call, mv: x.m.mv, fv: x.fv, prev: x.prev, lead: x.lead, r5: i == null ? 0 : c1[i].c / back(5).o - 1, r15: i == null ? 0 : c1[i].c / back(15).o - 1, r60: i == null ? 0 : c1[i].c / back(60).o - 1 }; }); }
   const all = Object.entries(D).flatMap(([sym, a]) => a.map(s => ({ sym, ...s }))).sort((a, b) => a.S - b.S), half = Math.floor(all.length / 2);
+  if (!all.length) { console.log('simulation: no recorded slots yet, nothing to replay'); process.exit(0); }
   const res = [], score = (name, rows, extra) => { const P = rows.filter(r => r[0]); const n = P.length, h = P.filter(r => r[0] === r[1]).length; if (n < 30) return; const g = P.reduce((a, r) => a + (r[0] === r[1] ? 1 : -1) * Math.abs(r[2]), 0) / n; res.push({ name, n, right: h, pct: +(h / n * 100).toFixed(1), p: +pval(h, n).toFixed(3), avgMovePct: +g.toFixed(4), ...(extra || {}) }); };
   let calls = {}; try { for (const r of A.parseCSV(fs.readFileSync(path.join(REPO, 'data/calls/auto_calls.csv'), 'utf8'))) calls[r.coin + '|' + r.slot_ms] = r.call; } catch (e) {}
   score('App official calls (as logged)', all.map(s => [calls[s.sym + '|' + s.S], s.mk, s.mv]));
   for (const k of [...new Set(all.flatMap(s => s.fv.map(f => f.k)))].sort()) score('Signal: ' + k, all.map(s => { const f = s.fv.find(f => f.k === k && Math.abs(f.v) >= 0.05); return [f ? sg(f.v) : null, s.mk, s.mv]; }));
-  score('Fade the last 5 min', all.map(s => [sg(-s.r5), s.mk, s.mv]), { firstHalf: null });
+  score('Fade the last 5 min', all.map(s => [sg(-s.r5), s.mk, s.mv]));
   score('Follow the last 5 min', all.map(s => [sg(s.r5), s.mk, s.mv]));
   score('Repeat the previous slot', all.map(s => [s.prev, s.mk, s.mv])); score('Reverse the previous slot', all.map(s => [flipC(s.prev), s.mk, s.mv]));
   score('Follow the last 1 h', all.map(s => [sg(s.r60), s.mk, s.mv])); score('Fade the last 1 h', all.map(s => [sg(-s.r60), s.mk, s.mv]));
   score('Leader coin last 5 min', all.map(s => [s.lead, s.mk, s.mv]));
-  const fadeH = a => { const P = a.filter(s => sg(-s.r5)); return +(P.filter(s => sg(-s.r5) === s.mk).length / P.length * 100).toFixed(1); };
+  const fadeH = a => { const P = a.filter(s => sg(-s.r5)); return P.length ? +(P.filter(s => sg(-s.r5) === s.mk).length / P.length * 100).toFixed(1) : null; };
   const fade = { firstHalf: fadeH(all.slice(0, half)), secondHalf: fadeH(all.slice(half)), byCoin: Object.fromEntries(Object.keys(D).map(c => [c, fadeH(all.filter(s => s.sym === c))])) };
   const avg = all.reduce((a, s) => a + Math.abs(s.mv), 0) / all.length;
   let learned = {}; try { const st = JSON.parse(fs.readFileSync(path.join(REPO, 'data/engine/state.json'), 'utf8')), t = JSON.parse(st.cld_tune); for (const [c, v] of Object.entries(t.c || {})) learned[c] = Object.entries(v.m || {}).filter(([, w]) => w < 0).map(([k, w]) => `${k} ×${w}`); } catch (e) {}
@@ -49,6 +50,6 @@ const pval = (h, n) => { if (!n) return 1; const z = Math.abs(h - n / 2) / Math.
     note: 'Each slot uses only data from before it. p < 0.05 means unlikely to be chance for that one test; with ~30 tests, expect 1–2 false positives.' };
   fs.mkdirSync(path.join(REPO, 'data/sim'), { recursive: true });
   fs.writeFileSync(path.join(REPO, 'data/sim', `sim_${out.at.slice(0, 10)}.json`), JSON.stringify(out, null, 1)); fs.writeFileSync(path.join(REPO, 'data/sim/latest.json'), JSON.stringify(out, null, 1));
-  console.log(`simulation: ${out.slots} slots, top theory ${res[0].name} ${res[0].pct}% (p=${res[0].p}), fade-5 ${fade.firstHalf}% / ${fade.secondHalf}%`);
+  console.log(`simulation: ${out.slots} slots, top theory ${res.length ? `${res[0].name} ${res[0].pct}% (p=${res[0].p})` : 'none (too few slots)'}, fade-5 ${fade.firstHalf}% / ${fade.secondHalf}%`);
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -5,7 +5,7 @@ name: Collect market data and log 15-minute calls
 # The schedule below is only a backup in case the chain ever stops (GitHub's scheduler has been unreliable for this repo).
 on:
   schedule:
-    - cron: "1,16,31,46 * * * *"
+    - cron: "1 * * * *"   # hourly is enough for a backup; every 15 min queued runs that ended up cancelled
   workflow_dispatch:
 
 permissions:
