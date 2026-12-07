@@ -2582,7 +2582,8 @@ async function shareToCloud(manual){
   srcLog['Page → cloud']={ok:true,at:Date.now()};shNote(`Sent ${sent} readings to the cloud at ${hm(Date.now())}.`)}
 const repoPage={};
 async function loadPageShared(){   // readings shared by any device (also read by the cloud engine)
-  for(let k=8;k>=0;k--){const d=new Date(Date.now()-k*86400e3).toISOString().slice(0,10);try{const j=JSON.parse(await getText(`data/page/readings_${d}.json`));for(const r of j.rows||[]){if(!r||!r.S||!r.sym)continue;(repoPage[r.sym]||(repoPage[r.sym]={}))[r.S]=r}}catch(e){}}}
+  // cloud live listener (data/stream) first, then any browser's readings (data/page) fill in or override field by field
+  for(const dir of['stream','page'])for(let k=8;k>=0;k--){const d=new Date(Date.now()-k*86400e3).toISOString().slice(0,10);try{const j=JSON.parse(await getText(`data/${dir}/readings_${d}.json`));for(const r of j.rows||[]){if(!r||!r.S||!r.sym)continue;const o=(repoPage[r.sym]||(repoPage[r.sym]={})),p=o[r.S]||{};o[r.S]=Object.fromEntries(Object.entries({...p,...r}).map(([a,v])=>[a,v==null?p[a]??null:v]))}}catch(e){}}}
 async function shWhy(r,step){   // explain a GitHub refusal: its own message, and which account the token belongs to
   let msg='',who='';try{msg=(await r.json()).message||''}catch(e){}
   try{const u=await fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+ghTok,Accept:'application/vnd.github+json'}});if(u.ok)who=(await u.json()).login||'';else if(u.status===401)who='(GitHub does not accept this token at all)'}catch(e){}

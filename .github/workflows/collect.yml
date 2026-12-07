@@ -29,7 +29,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Record every 15 minutes, then hand over to a fresh run
         # run a copy: the loop pulls new commits, and bash would otherwise read an updated run_loop.sh mid-run

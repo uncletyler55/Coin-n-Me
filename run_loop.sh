@@ -12,6 +12,9 @@ commit() {
   git commit -q -m "data: $(TZ=America/New_York date +'%Y-%m-%d %H:%M %Z')"
   for i in 1 2 3; do git pull -q --rebase --autostash && git push -q && return; sleep 5; done
 }
+# live listener: the page's own live streams (order book, taker flow, liquidations), running for the whole run
+mkdir -p data/stream
+timeout $(( END - $(date +%s) )) node tools/live_listener.js data $(( END - $(date +%s) - 30 )) > "${RUNNER_TEMP:-/tmp}/listener.log" 2>&1 &
 while [ "$(date +%s)" -lt "$END" ]; do
   now=$(date +%s); next=$(( (now/900 + 1) * 900 )); pre=$(( next - 75 ))
   if [ "$now" -lt "$pre" ]; then sleep $(( pre - now )); fi

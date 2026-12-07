@@ -731,3 +731,8 @@ These planted patterns are far cleaner than real markets.
 - Buy share = dollar volume on up-closing minutes / (up + down) over the last 15 minutes. >= 60% -> SHORT, <= 40% -> LONG: right 52.1% (Apr–Sep) / 52.0% (Oct–Dec), calls in ~62% of slots, ~0 bps per call before fees.
 - Other variants: buy share over 5 min 51.1/51.8; fade net volume every slot 51.4/51.2; only busy volume 51.5/51.5; only quiet volume 51.0/51.6; volume and price agree 52.2/52.6 (best, but about equal to the price fade's 51.9/52.7).
 - Conclusion: volume gives the same ~52% reversal lean as price, not a stronger one. Shown as a "Volume call" line on each card; the official call is unchanged.
+
+## Cloud live listener (2026-12-07)
+- tools/live_listener.js runs the page's own live-stream code (Coinbase taker trades → CVD, Coinbase level2 order book, OKX liquidations) in Node 22 for the whole recorder run.
+- Every minute it saves each coin's last reading before every 15-minute slot to data/stream/readings_YYYY-MM-DD.json (fields mix, d5, r15, r60, liq), and connection health to data/stream/status.json.
+- The page and the engine load data/stream first, then data/page (browser readings) fills in or overrides field by field. The page no longer needs to be open for these readings.

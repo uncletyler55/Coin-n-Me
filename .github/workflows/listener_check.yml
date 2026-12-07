@@ -1,0 +1,34 @@
+name: Live listener check (one-off)
+
+# Runs the cloud live listener for a set number of minutes and saves what it captured, to confirm the
+# live streams (order book, taker flow, OKX liquidations) work from GitHub's servers.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes: { description: "How long to listen", required: true, default: "20" }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: listener-check
+  cancel-in-progress: false
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node tools/live_listener.js data $(( ${{ inputs.minutes }} * 60 ))
+      - name: Save to the repo
+        run: |
+          git config user.name "crypto-collector[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/stream
+          git diff --cached --quiet && exit 0
+          git commit -q -m "stream: live listener check"
+          for i in 1 2 3 4 5; do git pull -q --rebase --autostash && git push -q && exit 0; sleep 10; done
+          exit 1
