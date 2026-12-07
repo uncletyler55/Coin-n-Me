@@ -1312,6 +1312,13 @@ function moveLine(id){const m=expMove(id);if(m==null)return'';const big=m>=2*FEE
 function volCallLine(id){const C=cache1m[id];if(!C||!C.c||Date.now()-C.at>180000)return'';const l=C.c.filter(x=>x.t+60000<=Date.now()).slice(-15);if(l.length<13)return'';
   let up=0,dn=0;for(const x of l){const u=x.v*x.c;if(x.c>x.o)up+=u;else if(x.c<x.o)dn+=u}if(up+dn<=0)return'';const sh=100*up/(up+dn),call=sh>=60?'SHORT':sh<=40?'LONG':null;
   return`<div style="font-size:13px;margin-top:2px">Volume call: ${call?`<b class="${call==='LONG'?'up':'dn'}">${call==='LONG'?'▲ LONG':'▼ SHORT'}</b>`:'<span class="mute">none (balanced)</span>'} <span class="mute">· ${sh.toFixed(0)}% of the last 15 min's volume came on rising minutes; one-sided volume has leaned the other way next ~52% of the time (Apr–Sep and Oct–Dec)</span></div>`}
+function swingLine(id){const C1=cache1m[id];if(!C1||!C1.c)return'';C1.c._id=id;const q=swingSignal(C1.c,Math.floor(Date.now()/900000)*900000);if(!q||!q.key)return'';
+  return`<div style="font-size:13px;margin-top:4px"><span class="tag" style="border-color:rgba(184,245,208,.6);color:var(--mint)">Key swing moment</span> <span class="mute">the 30 min before this slot moved ${Math.abs(q.z).toFixed(1)}× normal; fading big moves at slot starts was right 53.7% (Apr–Sep) / 52.5% (Oct–Dec)</span></div>`}
+function dayLine(id){const C1=cache1m[id];if(!C1||!C1.c||!C1.c.length)return'';const c=C1.c,now=Date.now(),last=c[c.length-1];
+  const et=new Date(new Date(now).toLocaleString('en-US',{timeZone:'America/New_York'})),mid=now-((et.getHours()*60+et.getMinutes())*60000+et.getSeconds()*1000);
+  const i0=firstAt(c,mid),i24=firstAt(c,now-86400000),d=c[i0]&&c[i0].t-mid<600000?last.c/c[i0].o-1:null,h=c[i24]&&c[i24].t-(now-86400000)<600000?last.c/c[i24].o-1:null;if(d==null&&h==null)return'';
+  const f=v=>v==null?'—':`<b class="${v>0?'up':v<0?'dn':''}">${v>0?'+':''}${(v*100).toFixed(2)}%</b>`;
+  return`<div class="mute" style="font-size:12px;margin-top:2px">Day context: today ${f(d)} · last 24 h ${f(h)} <span>(context only: with or against the day's trend flipped between Apr–Sep and Oct–Dec, so it doesn't change the call)</span></div>`}
 function oneBetLine(){const s=COINS.map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
   return`<div class="mute" style="font-size:12px;margin-top:2px">All three calls are ${s[0]}: the coins move together ~72% of the time, so this is close to one bet, not three.</div>`}
 /* ---- focus view: hide everything that doesn't help call the next 15 minutes (tagged data-extra); one button shows it all again ---- */
@@ -1636,7 +1643,7 @@ function renderDaily(){
   $('dlDays').innerHTML=`<thead><tr><th>Day</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th><th>Longest losing streak</th></tr></thead><tbody>${days.map(({a,Y})=>`<tr><td>${new Date(a).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</td>${Y.per.map(p=>`<td>${f(p.w,p.n)}</td>`).join('')}<td><b>${f(Y.w,Y.n)}</b></td><td>${Y.per.filter(p=>p.n).map(p=>`${p.sym} ${p.lstreak}`).join(' · ')}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Builds up one day at a time.</td></tr>'}</tbody>`}
 function renderPlan(){
   const el=$('plan90');if(!el)return;const f=(w,n)=>n?`${w}/${n} (${Math.round(w/n*100)}%)`:'—';
-  const A=autoAcc(null,288),per=COINS.map(([id,sym])=>{const a=autoAcc(sym,96);return{sym,a,m:methSel[id]||'Weighted signals',st:methStats[id]}});
+  const A=autoAcc(null,288),per=COINS.map(([id,sym])=>{const a=autoAcc(sym,96);return{sym,a,m:methSel[id]||OFFICIAL_METHOD,st:methStats[id]}});
   const gap=A.n?SC_TARGET-A.pct:null,met=A.n>=40&&A.pct>=SC_TARGET;
   // which signals are earning their place: hit rate when a signal leans clearly (|v| ≥ 0.3), all coins, last ~24h of slots
   const sig={};for(const[id]of COINS)for(const sd of slotData(id))for(const x of sd.fv){if(Math.abs(x.v)<0.3)continue;const o=sig[x.k]||(sig[x.k]={n:0,h:0});o.n++;if((x.v>0?'LONG':'SHORT')===sd.m.call)o.h++}
@@ -1704,10 +1711,24 @@ function benchAcc(sym,n=20,all=false){const d=bench.filter(b=>(!sym||b.sym===sym
 const slotCache={};
 const slotMemo={};
 // candles are sorted by time: binary search for the first index whose start time is >= t (instead of filtering the whole week)
+/* ---- Swing fade (official 15-min method since 2026-12-07): if the 30 minutes before the slot moved >= 2x the normal 30-min move
+   (sd of 30-min moves at slot starts over the previous 7 days) it's a key swing: fade it. Otherwise fade the last 15 minutes.
+   Tested: right 51.9% (Apr–Sep) / 52.7% (Oct–Dec) on every slot; key-swing slots alone 53.7% / 52.5%. ---- */
+const swSd={};
+function swingSignal(c1,S){if(!c1||c1.length<60)return null;
+  const at=t=>{const i=firstAt(c1,t);return c1[i]&&c1[i].t===t?c1[i]:null},mv=(a,b)=>{const x=at(a),y=at(b);return x&&y&&x.o?y.c/x.o-1:null};
+  const r30=mv(S-1800000,S-60000),r15=mv(S-900000,S-60000);if(r15==null)return null;
+  const ck=(c1._id||'')+'|'+S;let sd=swSd[ck];
+  if(sd===undefined){const xs=[];for(let k=1;k<=672;k++){const B=S-k*900000;if(B-1800000<c1[0].t)break;const v=mv(B-1800000,B-60000);if(v!=null)xs.push(v)}
+    if(xs.length>=96){const m=xs.reduce((a,b)=>a+b,0)/xs.length;sd=Math.sqrt(xs.reduce((a,b)=>a+(b-m)**2,0)/(xs.length-1))}else sd=null;swSd[ck]=sd;
+    const ks=Object.keys(swSd);if(ks.length>6000)for(const k of ks.slice(0,3000))delete swSd[k]}
+  const z=r30!=null&&sd?r30/sd:null,key=z!=null&&Math.abs(z)>=2;
+  const dir=key?(z>0?-1:1):(r15>0?-1:r15<0?1:0);if(!dir)return null;
+  return{dir,key,z,r15,r30}}
 function firstAt(a,t){let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m].t<t)lo=m+1;else hi=m}return lo}
 function agg5(c1){const o=[];for(const x of c1){const t=Math.floor(x.t/300000)*300000,l=o[o.length-1];if(l&&l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v}else o.push({t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v})}return o}
 function slotData(id){
-  const r=cache[id],m1=cache1m[id];if(!r||r.c5.length<12)return[];const c1=m1?m1.c:[],live5=r.c5;
+  const r=cache[id],m1=cache1m[id];if(!r||r.c5.length<12)return[];const c1=m1?m1.c:[],live5=r.c5;c1._id=id;
   const nRead=Object.values(repoRead).reduce((a,o)=>a+Object.keys(o).length,0)+Object.values(repoPage).reduce((a,o)=>a+Object.keys(o).length,0),key=live5[live5.length-1].t+'|'+(c1.length?c1[0].t+'-'+c1[c1.length-1].t:0)+'|'+Object.keys(FUND.hist).length+'|'+nRead;
   if(slotCache[id]&&slotCache[id].key===key)return slotCache[id].d;
   // 5-minute candles for the whole 1-minute history (live 5-min candles win where they exist)
@@ -1728,14 +1749,14 @@ function slotData(id){
     {const sy=META[id].sym,ch=cvdHist[sy]&&cvdHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];const pg=repoPage[sy]&&repoPage[sy][S];if(ch&&ch.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(ch.r15,ch.r60)});else if(pg&&pg.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(pg.r15,pg.r60)});else if(rr&&rr.cvd!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(rr.cvd,null)});if(ch&&ch.liq!=null)fv.push({k:'Liquidations',w:0.6,v:ch.liq});else if(pg&&pg.liq!=null)fv.push({k:'Liquidations',w:0.6,v:pg.liq});const of_=oiFactor(sy,S-60000);if(of_)fv.push({k:of_.k,w:of_.w,v:of_.v})}
     {const SS=sweepSetup(b5),bf=bbFactor(bbFade(b5),SS);if(bf)fv.push({k:bf.k,w:bf.w,v:bf.v});if(SS)fv.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0})}
     const L1=cache1m[LEADER[id]],lw=L1?L1.c.slice(firstAt(L1.c,S-300000),firstAt(L1.c,S-60000+1)):[];
-    const l5=b5[b5.length-1],sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',f5:l5.c>l5.o?'SHORT':l5.c<l5.o?'LONG':null,lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
+    const l5=b5[b5.length-1],sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',f5:l5.c>l5.o?'SHORT':l5.c<l5.o?'LONG':null,sw:(()=>{const q=swingSignal(c1,S);return q?(q.dir>0?'LONG':'SHORT'):null})(),lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
     memo.set(S,{ver,sd});d.push(sd)}
   for(const k of memo.keys())if(k<t0-SLOT)memo.delete(k);
   slotCache[id]={key,d};return d;
 }
 /* ---- per-coin method competition (walk-forward: every slot is predicted only from earlier slots) ---- */
 const LEADER={ethereum:'bitcoin',bitcoin:'ethereum',solana:'ethereum'};
-const METHODS=['Weighted signals','Learned model','Leader coin','Fade last 5 min'];   // 'Fade last 5 min' added after the Dec 6 simulation (53% on 2,253 slots)   // user removed the 'last 15 min' momentum and mean-reversion methods
+const METHODS=['Swing fade','Weighted signals','Learned model','Leader coin','Fade last 5 min'];   // 'Fade last 5 min' added after the Dec 6 simulation (53% on 2,253 slots)   // user removed the 'last 15 min' momentum and mean-reversion methods
 const sig_=z=>1/(1+Math.exp(-z));
 function trainLR(X,y,iters=250,lr=0.5,l2=0.02){const d=X[0]?X[0].length:0,w=new Array(d).fill(0);let b=0;
   for(let it=0;it<iters;it++){const gw=new Array(d).fill(0);let gb=0;for(let i=0;i<X.length;i++){const p=sig_(b+X[i].reduce((a,v,j)=>a+v*w[j],0)),e=p-y[i];gb+=e;for(let j=0;j<d;j++)gw[j]+=e*X[i][j]}
@@ -1745,19 +1766,20 @@ const featVec=(fv,keys)=>{const m=Object.fromEntries(fv.map(x=>[x.k,x.v]));retur
 const lrProb=(M,fv)=>M?sig_(M.b+featVec(fv,M.keys).reduce((a,v,j)=>a+v*M.w[j],0)):0.5;
 function fitLR(slots){if(slots.length<12)return null;const keys=featKeys(slots),X=slots.map(s=>featVec(s.fv,keys)),y=slots.map(s=>s.m.call==='LONG'?1:0);const M=trainLR(X,y);return{...M,keys,n:slots.length}}
 let methSel={};try{methSel=JSON.parse(localStorage.getItem('cld_meth'))||{}}catch(e){}
-for(const k in methSel)if(!['Weighted signals','Learned model','Leader coin','Fade last 5 min'].includes(methSel[k]))methSel[k]='Weighted signals';
+const OFFICIAL_METHOD='Swing fade';   // fixed for every coin (user: look for key swings and the best moments); the others are still scored for comparison
+for(const k in methSel)methSel[k]=OFFICIAL_METHOD;
 const methStats={},methModel={},methCache={},wfCalls={};
 function methodsUpdate(id){
   const sym_=META[id].sym,sl=slotData(id),key=sl.length?sl[sl.length-1].S+'|'+sl.length+'|'+TT(sym_)+'|'+JSON.stringify(TM(sym_)):'0';if(methCache[id]===key)return;methCache[id]=key;
   const st=Object.fromEntries(METHODS.map(m=>[m,{n:0,hits:0}])),warm=12;let M=null;
-  const hist=[],wf=[];let selC=methSel[id]||'Weighted signals';
+  const hist=[],wf=[];let selC=OFFICIAL_METHOD;
   for(let i=warm;i<sl.length;i++){
     if(!M||i%12===0)M=fitLR(sl.slice(Math.max(0,i-400),i));
     const sd=sl[i],truth=sd.m.call,p=lrProb(M,sd.fv);
-    const ws_=replayCall(sd,TM(sym_),TT(sym_)),preds={'Weighted signals':ws_,'Learned model':p>=0.5?'LONG':'SHORT','Leader coin':sd.lead||ws_,'Fade last 5 min':sd.f5||ws_};
+    const ws_=replayCall(sd,TM(sym_),TT(sym_)),preds={'Weighted signals':ws_,'Learned model':p>=0.5?'LONG':'SHORT','Leader coin':sd.lead||ws_,'Fade last 5 min':sd.f5||ws_,'Swing fade':sd.sw||sd.f5||ws_};
     // the call the page would have made for this slot: method picked from the 48 slots BEFORE it (same rule as live), signals from before the slot
     {const rec=hist.slice(-48),acc=m=>{const n=rec.length,h=rec.filter(r=>r.p[m]===r.t).length;return{n,pct:n?h/n*100:0}},el=METHODS.filter(m=>acc(m).n>=20).sort((a,b)=>acc(b).pct-acc(a).pct);
-     if(el.length&&(acc(selC).n<20||acc(el[0]).pct>=acc(selC).pct+3))selC=el[0];
+     /* method is fixed: no switching */
      const sc=replayScore(sd,TM(sym_)),conf=selC==='Weighted signals'?Math.abs(sc):selC==='Learned model'?Math.abs(p-0.5)*200:null;
      wf.push({S:sd.S,call:preds[selC],m:selC,mk:sd.m.call,mv:+sd.m.mv.toFixed(4),conf:conf==null?null:Math.round(conf)})}
     hist.push({p:preds,t:truth});
@@ -1766,15 +1788,17 @@ function methodsUpdate(id){
   for(const m of METHODS)st[m].pct=st[m].n?st[m].hits/st[m].n*100:0;
   methStats[id]=st;methModel[id]=fitLR(sl.slice(-400));
   // choose: best recent walk-forward accuracy with at least 20 slots; switch only when 3+ points better (avoids flip-flopping)
-  const elig=METHODS.filter(m=>st[m].n>=20).sort((a,b)=>st[b].pct-st[a].pct),cur=methSel[id]||'Weighted signals';
-  if(elig.length&&(!st[cur]||st[cur].n<20||st[elig[0]].pct>=st[cur].pct+3))methSel[id]=elig[0];else methSel[id]=cur;
+  const elig=METHODS.filter(m=>st[m].n>=20).sort((a,b)=>st[b].pct-st[a].pct),cur=methSel[id]||OFFICIAL_METHOD;
+  methSel[id]=OFFICIAL_METHOD;   // fixed; elig/cur kept only for the comparison table
   try{localStorage.setItem('cld_meth',JSON.stringify(methSel))}catch(e){}
 }
 function methodDir(id,F,score,drive,c){
-  const m=methSel[id]||'Weighted signals',stt_=methStats[id]&&methStats[id][m];
+  const m=methSel[id]||OFFICIAL_METHOD,stt_=methStats[id]&&methStats[id][m];
   let dir=score>0?1:score<0?-1:(drive.dir==='Down'?-1:1),conf=Math.abs(score)/100,why=`score ${score>=0?'+':''}${score.toFixed(0)}`;
   if(m==='Learned model'&&methModel[id]){const p=lrProb(methModel[id],F.map(x=>({k:x.k,v:x.v})));dir=p>=0.5?1:-1;conf=Math.abs(p-0.5)*2;why=`model gives ${Math.round(Math.max(p,1-p)*100)}% ${dir>0?'up':'down'} (trained on ${methModel[id].n} slots of this coin)`}
   else if(m==='Fade last 5 min'){const lc=c[c.length-1]&&c[c.length-1].t+300000>Date.now()?c[c.length-2]:c[c.length-1];if(lc&&lc.c!==lc.o){dir=lc.c>lc.o?-1:1;why=`fading the last 5 minutes (${lc.c>lc.o?'up':'down'} ${pct((lc.c/lc.o-1)*100)})`}}
+  else if(m==='Swing fade'){const C1=cache1m[id];if(C1&&C1.c){C1.c._id=id;const S0=Math.floor(Date.now()/900000)*900000,q=swingSignal(C1.c,S0);
+    if(q){dir=q.dir;conf=q.key?0.6:0.3;why=q.key?`key swing: the last 30 min moved ${pct(q.r30*100)} (${Math.abs(q.z).toFixed(1)}× a normal 30-min move), fading it`:`fading the last 15 minutes (${q.r15>0?'up':'down'} ${pct(q.r15*100)})`}}}
   else if(m==='Leader coin'){const L=cache1m[LEADER[id]],lw=L?L.c.slice(-6,-1):[];if(lw.length>=3){dir=lw[lw.length-1].c>=lw[0].o?1:-1;why=`${META[LEADER[id]].sym} went ${dir>0?'up':'down'} over the last 5 minutes`}}
   return{m,dir,conf,why,acc:stt_?stt_.pct:null,n:stt_?stt_.n:0};
 }
@@ -1920,7 +1944,7 @@ function renderRecs(){
       <div><div class="call2 ${c}">${k.side==='LONG'?'▲ LONG':'▼ SHORT'}</div>
         <div class="mute" style="font-size:12px;margin-top:4px">Official call for ${hm(k.S)}–${hm(k.S+900000)} · same in 15-minute and swing mode · next in ${mmss(k.S+900000-Date.now())}${R.side!==k.side?` · <span class="${R.side==='LONG'?'up':'dn'}">signals now lean ${R.side} (counts from the next slot)</span>`:''}</div>
         <div class="mute" style="font-size:13px;margin-top:6px">Method: <b style="color:var(--ink)">${esc(R.MD.m)}</b>${R.MD.acc!=null&&R.MD.n?` (${R.MD.acc.toFixed(0)}% on last ${R.MD.n} slots)`:''} · ${esc(R.MD.why)}</div>
-        <div class="mute" style="font-size:13px;margin-top:2px">Score ${R.score>=0?'+':''}${R.score.toFixed(0)} of ±100 · ${Math.abs(R.score)>=50?'strong':Math.abs(R.score)>=20?'moderate':'signals disagree'}</div>${moveLine(id)}${volCallLine(id)}${oneBetLine()}</div>
+        <div class="mute" style="font-size:13px;margin-top:2px">Score ${R.score>=0?'+':''}${R.score.toFixed(0)} of ±100 · ${Math.abs(R.score)>=50?'strong':Math.abs(R.score)>=20?'moderate':'signals disagree'}</div>${swingLine(id)}${dayLine(id)}${moveLine(id)}${volCallLine(id)}${oneBetLine()}</div>
       <div><div class="gauge"><i style="left:${pos}%"></i></div><div class="glab"><span>Short</span><span>No trade</span><span>Long</span></div></div>
       ${R.lowConf?`<div style="font-size:13px"><span class="tag" style="border-color:rgba(240,180,41,.6);color:#f0d68a">Low confidence</span> <span class="mute">failed: ${esc(R.filters.filter(x=>!x.ok).map(x=>x.k).join(', '))}. Position cut to 25% of normal.</span></div>`:''}
       ${R.SS?`<div style="font-size:13px"><b>Sweep setup (15-min):</b> <span class="${R.SS.state==='ready'?(R.SS.dir>0?'up':'dn'):'mute'}">${R.SS.state==='ready'?(R.SS.dir>0?'▲ long setup ready':'▼ short setup ready'):R.SS.state==='sweep'?'sweep done, waiting for the gap':R.SS.state==='failed'?'sweep failed':R.SS.bias?'waiting for a sweep':'no trend: skip'}</span> <span class="mute">· ${esc(R.SS.why)}${R.SS.state==='ready'?` · stop ${esc(fmtP(R.SS.stop))}, target ${esc(fmtP(R.SS.target))} (${R.SS.rr.toFixed(1)}R)`:''}</span></div>`:''}
@@ -2053,7 +2077,7 @@ function logicAgent(q){
   if(/accura|track record|record|grade|how good|win rate|hit rate|how often/i.test(q)){
     const d0=dayStartOf(Date.now()),f=sym=>{const d=autoLog.filter(x=>x.S>=d0&&(!sym||x.sym===sym)),w=d.filter(x=>x.ok).length;return d.length?`${w}/${d.length} (${Math.round(w/d.length*100)}%)`:'none yet'};
     return`Right today: ${COINS.map(([,sym])=>`${sym} ${f(sym)}`).join(' · ')}\nAll coins: ${f()}. A coin flip is about 50%.`+(why?`\nPer-coin methods (last ~24h): ${COINS.map(([id,sym])=>{const m=methSel[id],st=methStats[id]&&methStats[id][m];return`${sym} uses ${m||'Weighted signals'}${st&&st.n?` (${st.pct.toFixed(0)}% on ${st.n} slots)`:''}`}).join('; ')}.`:'')}
-  if(/method/i.test(q))return COINS.map(([id,sym])=>`${sym}: ${methSel[id]||'Weighted signals'}. ${METHODS.map(m=>{const s=methStats[id]&&methStats[id][m];return s&&s.n?`${m} ${s.pct.toFixed(0)}%`:''}).filter(Boolean).join(', ')}`).join('\n');
+  if(/method/i.test(q))return COINS.map(([id,sym])=>`${sym}: ${methSel[id]||OFFICIAL_METHOD}. ${METHODS.map(m=>{const s=methStats[id]&&methStats[id][m];return s&&s.n?`${m} ${s.pct.toFixed(0)}%`:''}).filter(Boolean).join(', ')}`).join('\n');
   if(/news|headline/i.test(q))return ids.map(id=>{const R=recNow[id];return`${META[id].sym}: ${R&&R.news.items.length?R.news.items.map(n=>`${n.title} (${n.src}, ${n.sc>0?'positive':n.sc<0?'negative':'neutral'})`).join(' | '):'no recent headlines loaded'}`}).join('\n')+'\nNews is shown for context; it is not counted in the 15-minute call.';
   if(/best|strongest|which coin|top pick/i.test(q)){
     const c15=COINS.map(([id])=>recNow[id]).filter(Boolean).sort((a,b)=>(a.lowConf-b.lowConf)||(Math.abs(b.score)-Math.abs(a.score)))[0];

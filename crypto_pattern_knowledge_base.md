@@ -809,3 +809,15 @@ What our data says (4-hour candles built from 1-minute data; Apr–Sep found / O
 - "Undervalued shares": a 5¢ or 30¢ price is the market's probability; it only pays if the real chance is higher than the price plus fees. Showing only winning flips makes any strategy look good.
 - Caution: prop-firm and private-group promotion (affiliate). "Arbitrage bots" sold in a paid group are not evidence of an edge.
 - In the app: nothing switched on. Fibonacci levels aren't part of the 15-minute calls; swing mode keeps its existing method.
+
+## Official 15-minute call changed to "Swing fade" (2026-12-07, user request: day context + key swings + best moments)
+- Tested at slot starts (enter at the 2nd minute, 15-minute hold), Apr–Sep / Oct–Dec:
+  - fade the last 15 min, every slot: 51.9% / 52.7%;
+  - key-swing slots only (30-min move ≥ 2 sd): 53.7% / 52.5%, about 6% of slots;
+  - with the 24-h trend 49.5% / 54.7%, against it 55.5% / 51.4%; with today's move 49.6% / 54.0%, against 55.1% / 52.6%. The day's trend flips, so it's shown as context only;
+  - stronger swings (≥ 3 sd) 52.4% / 50.4%, no better;
+  - combined (key-swing fade when stretched, else fade last 15 min): 51.9% / 52.7%.
+- Previous official call (per-coin method competition): ~50.7% over 2,400+ logged calls.
+- Now: method "Swing fade" is fixed for BTC, ETH and SOL (no switching); the other methods are still scored for comparison. Cards show a "Key swing moment" badge and a day-context line (today since midnight ET, last 24 h).
+- Check on recorded Dec 1–7 candles: 51.7% over 1,921 slots; key-swing slots 11% of slots, 58.8% right.
+- The forward test notes the change time (data/forward/notes.json).
