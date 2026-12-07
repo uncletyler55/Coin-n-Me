@@ -2573,16 +2573,25 @@ async function shareToCloud(manual){
   if(!ghTok||!onWeb)return;const rows=pageReadings().filter(r=>manual||!shUp[r.sym+'|'+r.S]);if(!rows.length){if(manual)shNote('Nothing new to send yet.');return}
   const byDay={};for(const r of rows)(byDay[new Date(r.S).toISOString().slice(0,10)]||=[]).push(r);let sent=0;
   for(const[d,rs]of Object.entries(byDay)){const path=`data/page/readings_${d}.json`;
-    for(let k=0;k<3;k++){try{const g=await ghFile(path,'GET');let cur={rows:[]},sha;if(g.status===401||g.status===403){shNote('GitHub refused the token (check it has Contents: Read and write on Coin-n-Me).',true);return}
+    for(let k=0;k<3;k++){try{const g=await ghFile(path,'GET');let cur={rows:[]},sha;if(g.status===401||g.status===403){await shWhy(g,'reading');return}
         if(g.ok){const j=await g.json();sha=j.sha;try{cur=JSON.parse(b64d(j.content))}catch(e){}}
         const m=new Map((cur.rows||[]).map(x=>[x.sym+'|'+x.S,x]));for(const r of rs){const o=m.get(r.sym+'|'+r.S)||{};m.set(r.sym+'|'+r.S,Object.fromEntries(Object.entries({...o,...r}).map(([a,v])=>[a,v==null?o[a]??null:v])))}
         const body={message:`page data: ${rs.length} readings for ${d}`,content:b64e(JSON.stringify({rows:[...m.values()].sort((a,b)=>a.S-b.S||a.sym.localeCompare(b.sym))})),branch:'main'};if(sha)body.sha=sha;
-        const p=await ghFile(path,'PUT',body);if(p.ok){for(const r of rs)shUp[r.sym+'|'+r.S]=1;sent+=rs.length;break}if(p.status!==409&&p.status!==422){shNote(`GitHub said ${p.status} while saving.`,true);return}}catch(e){shNote('Could not reach GitHub.',true);return}}}
+        const p=await ghFile(path,'PUT',body);if(p.ok){for(const r of rs)shUp[r.sym+'|'+r.S]=1;sent+=rs.length;break}if(p.status!==409&&p.status!==422){await shWhy(p,'saving');return}}catch(e){shNote('Could not reach GitHub.',true);return}}}
   for(const k in shUp)if(Date.now()-k.split('|')[1]>8*86400e3)delete shUp[k];try{localStorage.setItem('cld_share_up',JSON.stringify(shUp))}catch(e){}
   srcLog['Page → cloud']={ok:true,at:Date.now()};shNote(`Sent ${sent} readings to the cloud at ${hm(Date.now())}.`)}
 const repoPage={};
 async function loadPageShared(){   // readings shared by any device (also read by the cloud engine)
   for(let k=8;k>=0;k--){const d=new Date(Date.now()-k*86400e3).toISOString().slice(0,10);try{const j=JSON.parse(await getText(`data/page/readings_${d}.json`));for(const r of j.rows||[]){if(!r||!r.S||!r.sym)continue;(repoPage[r.sym]||(repoPage[r.sym]={}))[r.S]=r}}catch(e){}}}
+async function shWhy(r,step){   // explain a GitHub refusal: its own message, and which account the token belongs to
+  let msg='',who='';try{msg=(await r.json()).message||''}catch(e){}
+  try{const u=await fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+ghTok,Accept:'application/vnd.github+json'}});if(u.ok)who=(await u.json()).login||'';else if(u.status===401)who='(GitHub does not accept this token at all)'}catch(e){}
+  let fix='';
+  if(r.status===401||/Bad credentials/i.test(msg))fix='The token is wrong, expired or was deleted: make a new one and paste it again.';
+  else if(who&&who.toLowerCase()!==GH.owner.toLowerCase()&&!who.startsWith('('))fix=`This token belongs to "${who}", not ${GH.owner}: sign in to GitHub as ${GH.owner} and make the token there.`;
+  else if(/not accessible by personal access token|Resource not accessible/i.test(msg))fix=`The token can read but not write ${GH.repo}. On GitHub: Settings → Developer settings → Fine-grained tokens → your token → Edit → Repository access: "Only select repositories" → ${GH.repo}; Permissions → Repository permissions → Contents: "Read and write" → Update. Then click Save & send now again.`;
+  else if(/rate limit/i.test(msg))fix='GitHub rate limit: wait a few minutes and try again.';
+  shNote(`GitHub said ${r.status} while ${step}${msg?`: "${msg}"`:''}.${who&&!who.startsWith('(')?` Token account: ${who}.`:who?' '+who+'.':''} ${fix}`,true)}
 function shNote(t,bad){const el=$('shLog');if(el)el.innerHTML=`<span class="${bad?'dn':''}">${esc(t)}</span>`}
 function renderShare(){const el=$('shStat');if(!el)return;const n=Object.values(repoPage).reduce((a,o)=>a+Object.keys(o).length,0),c=srcLog['Cloud learning'];
   el.textContent=`Cloud → page: ${c&&c.ok?'learned settings synced '+hm(c.at):'waiting'} · shared device readings loaded: ${n} · Page → cloud: ${ghTok?'on':'off (add a token)'}`}
