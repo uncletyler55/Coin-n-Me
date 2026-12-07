@@ -1,50 +1,57 @@
 {
- "at": "2026-12-07T00:30:27.207Z",
- "from": "2026-11-29T01:45:00.000Z",
- "to": "2026-12-07T00:00:00.000Z",
+ "at": "2026-12-07T00:41:52.203Z",
+ "from": "2026-11-29T02:00:00.000Z",
+ "to": "2026-12-07T00:15:00.000Z",
  "slots": 2270,
- "marketUpPct": 47.4,
+ "marketUpPct": 47.3,
  "avgMovePct": 0.392,
  "breakEvenPctAtFutureFees": 66,
  "fadeLast5": {
-  "firstHalf": 53,
-  "secondHalf": 53.4,
+  "firstHalf": 53.2,
+  "secondHalf": 53.3,
   "byCoin": {
    "BTC": 52.1,
    "ETH": 53.1,
-   "SOL": 54.5
+   "SOL": 54.6
   }
  },
  "flippedSignalsNow": {
   "BTC": [],
-  "ETH": [],
+  "ETH": [
+   "15-min direction ×-1",
+   "Steadiness ×-1",
+   "Price vs 15-min VWAP ×-0.5",
+   "Key level ×-0.5",
+   "Futures funding ×-1",
+   "Sweep + fair value gap (15-min) ×-1"
+  ],
   "SOL": []
  },
  "theories": [
   {
    "name": "Fade the last 5 min",
    "n": 2250,
-   "right": 1197,
+   "right": 1198,
    "pct": 53.2,
    "p": 0.002,
-   "avgMovePct": 0.0214,
+   "avgMovePct": 0.0215,
    "firstHalf": null
   },
   {
    "name": "Signal: SOL link",
-   "n": 651,
+   "n": 650,
    "right": 343,
-   "pct": 52.7,
-   "p": 0.17,
-   "avgMovePct": 0.0385
+   "pct": 52.8,
+   "p": 0.158,
+   "avgMovePct": 0.0387
   },
   {
    "name": "Follow the last 1 h",
    "n": 2265,
-   "right": 1172,
+   "right": 1171,
    "pct": 51.7,
-   "p": 0.097,
-   "avgMovePct": 0.0196
+   "p": 0.106,
+   "avgMovePct": 0.0194
   },
   {
    "name": "App official calls (as logged)",
@@ -57,50 +64,42 @@
   {
    "name": "Signal: Volume behind the move",
    "n": 1975,
-   "right": 1007,
-   "pct": 51,
-   "p": 0.38,
-   "avgMovePct": 0.0288
+   "right": 1006,
+   "pct": 50.9,
+   "p": 0.405,
+   "avgMovePct": 0.0285
   },
   {
    "name": "Reverse the previous slot",
    "n": 2270,
-   "right": 1149,
-   "pct": 50.6,
-   "p": 0.557,
-   "avgMovePct": -0.0106
+   "right": 1151,
+   "pct": 50.7,
+   "p": 0.502,
+   "avgMovePct": -0.0103
   },
   {
    "name": "Signal: Sweep + fair value gap (15-min)",
-   "n": 565,
+   "n": 569,
    "right": 285,
-   "pct": 50.4,
-   "p": 0.833,
-   "avgMovePct": 0.0235
+   "pct": 50.1,
+   "p": 0.967,
+   "avgMovePct": 0.0214
   },
   {
    "name": "Signal: Efficiency",
-   "n": 2033,
-   "right": 1014,
-   "pct": 49.9,
-   "p": 0.912,
-   "avgMovePct": 0.0137
+   "n": 2034,
+   "right": 1012,
+   "pct": 49.8,
+   "p": 0.825,
+   "avgMovePct": 0.0132
   },
   {
    "name": "Signal: Market structure",
-   "n": 1920,
+   "n": 1921,
    "right": 949,
    "pct": 49.4,
-   "p": 0.616,
-   "avgMovePct": 0.0195
-  },
-  {
-   "name": "Repeat the previous slot",
-   "n": 2270,
-   "right": 1121,
-   "pct": 49.4,
-   "p": 0.557,
-   "avgMovePct": 0.0106
+   "p": 0.6,
+   "avgMovePct": 0.0192
   },
   {
    "name": "Signal: ETH link",
@@ -108,55 +107,63 @@
    "right": 322,
    "pct": 49.3,
    "p": 0.725,
-   "avgMovePct": -0.0101
+   "avgMovePct": -0.0098
+  },
+  {
+   "name": "Repeat the previous slot",
+   "n": 2270,
+   "right": 1119,
+   "pct": 49.3,
+   "p": 0.502,
+   "avgMovePct": 0.0103
   },
   {
    "name": "Signal: Key level",
-   "n": 1521,
-   "right": 743,
+   "n": 1524,
+   "right": 744,
    "pct": 48.8,
-   "p": 0.369,
-   "avgMovePct": 0.0111
+   "p": 0.356,
+   "avgMovePct": 0.0107
   },
   {
    "name": "Fade the last 1 h",
    "n": 2265,
-   "right": 1093,
+   "right": 1094,
    "pct": 48.3,
-   "p": 0.097,
-   "avgMovePct": -0.0196
+   "p": 0.106,
+   "avgMovePct": -0.0194
   },
   {
    "name": "Signal: Steadiness",
-   "n": 1925,
+   "n": 1926,
    "right": 917,
    "pct": 47.6,
-   "p": 0.038,
-   "avgMovePct": -0.0125
+   "p": 0.036,
+   "avgMovePct": -0.0128
   },
   {
    "name": "Signal: 15-min direction",
    "n": 2195,
-   "right": 1041,
+   "right": 1040,
    "pct": 47.4,
-   "p": 0.016,
-   "avgMovePct": -0.0148
-  },
-  {
-   "name": "Signal: Price vs 15-min VWAP",
-   "n": 2210,
-   "right": 1035,
-   "pct": 46.8,
-   "p": 0.003,
-   "avgMovePct": -0.0289
+   "p": 0.014,
+   "avgMovePct": -0.0151
   },
   {
    "name": "Follow the last 5 min",
    "n": 2250,
-   "right": 1053,
+   "right": 1052,
    "pct": 46.8,
    "p": 0.002,
-   "avgMovePct": -0.0214
+   "avgMovePct": -0.0215
+  },
+  {
+   "name": "Signal: Price vs 15-min VWAP",
+   "n": 2210,
+   "right": 1032,
+   "pct": 46.7,
+   "p": 0.002,
+   "avgMovePct": -0.0294
   },
   {
    "name": "Leader coin last 5 min",
@@ -164,15 +171,15 @@
    "right": 1060,
    "pct": 46.7,
    "p": 0.002,
-   "avgMovePct": -0.0149
+   "avgMovePct": -0.0146
   },
   {
    "name": "Signal: Last 5 min",
-   "n": 2193,
-   "right": 1016,
+   "n": 2192,
+   "right": 1014,
    "pct": 46.3,
-   "p": 0.001,
-   "avgMovePct": -0.0234
+   "p": 0,
+   "avgMovePct": -0.0235
   },
   {
    "name": "Signal: Bollinger extreme fade (15-min)",
