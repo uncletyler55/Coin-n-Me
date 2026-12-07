@@ -48,16 +48,16 @@ function loadLocal() {   // all recorded 1-minute candles: minute -> [open, clos
   for (const sub of ['archive_1m', 'candles_1m']) {
     const d = path.join(ROOT, 'data', sub); if (!fs.existsSync(d)) continue;
     for (const f of fs.readdirSync(d).sort()) { const c = f.split('_')[0]; if (!out[c] || !f.endsWith('.csv')) continue;
-      const lines = fs.readFileSync(path.join(d, f), 'utf8').split('\n'), h = lines[0].split(','), io = h.indexOf('open'), ic = h.indexOf('close');
+      const lines = fs.readFileSync(path.join(d, f), 'utf8').split('\n'), h = lines[0].split(','), io = h.indexOf('open'), ic = h.indexOf('close'), iv = h.indexOf('volume');
       for (const line of lines.slice(1)) { const x = line.split(','); if (x.length <= ic) continue;
-        const t = Date.parse(x[0].slice(0, 19) + 'Z') / MIN; if (t) out[c].set(t, [+x[io], +x[ic]]); } } }
+        const t = Date.parse(x[0].slice(0, 19) + 'Z') / MIN; if (t) out[c].set(t, [+x[io], +x[ic], iv >= 0 ? +x[iv] : 0]); } } }
   return out;
 }
 async function fetchRecent(c, map, from) {   // newest candles from Coinbase (only closed minutes are kept)
   const now = Math.floor(Date.now() / MIN);
   for (let a = from; a < now; a += 300) { const b = Math.min(a + 300, now);
     for (let k = 0; k < 3; k++) { try { const r = await fetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${PIDS[c]}/candles?start=${a * 60}&end=${b * 60}&granularity=ONE_MINUTE`);
-      if (r.ok) { for (const x of (await r.json()).candles || []) { const t = +x.start / 60; if (t < now) map.set(t, [+x.open, +x.close]); } break; } } catch (e) {} await sleep(800); }
+      if (r.ok) { for (const x of (await r.json()).candles || []) { const t = +x.start / 60; if (t < now) map.set(t, [+x.open, +x.close, +x.volume]); } break; } } catch (e) {} await sleep(800); }
     await sleep(150); }
 }
 
@@ -110,6 +110,20 @@ function addendum1() {
   fs.writeFileSync(ADD1, JSON.stringify(a, null, 1)); return a;
 }
 
+/* ---------- addendum 2: volume-led calls (registered separately; 15-minute trades scored like the main rules) ---------- */
+const ADD2 = path.join(DIR, 'addendum_2_volume.json'), ADD2_RULES = ['Volume: fade one-sided 15-min volume', 'Volume + price agree: fade'];
+function addendum2() {
+  if (fs.existsSync(ADD2)) return JSON.parse(fs.readFileSync(ADD2, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-01-06T01:45:00.000Z',
+    rules: { [ADD2_RULES[0]]: 'dollar volume on up-closing minutes / (up + down) over minutes S-15..S-1: >= 60% -> SHORT, <= 40% -> LONG, else no call',
+             [ADD2_RULES[1]]: 'fade the sign of (up-minute $ volume - down-minute $ volume) over S-15..S-1, only when the 15-min price move points the same way; else no call' },
+    backtest: 'right 52.1% / 52.0% (first) and 52.2% / 52.6% (second) on Apr-Sep / Oct-Dec; about equal to the price fade',
+    trade: 'same as the main forward test: enter open of S+1, exit close of S+15; 1/3 per coin; scored in the main table at 12.5/15/17.5 bps',
+    success_rule: 'same as the main protocol, judged at end_utc' };
+  fs.writeFileSync(ADD2, JSON.stringify(a, null, 1)); return a;
+}
+function volSides(m, S) { let up = 0, dn = 0, n = 0; for (let t = S - 15; t <= S - 1; t++) { const x = m.get(t); if (!x) continue; n++; const usd = (x[2] || 0) * x[1]; if (x[1] > x[0]) up += usd; else if (x[1] < x[0]) dn += usd; } return n >= 13 ? { up, dn } : null; }
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -133,6 +147,9 @@ function addendum1() {
         'Trend 10/30 tau 0.40%': trendPos(m, S, { L: 10, T: 30, tau: 0.004 }),
         'Fade last 5 min': fade == null ? null : -Math.sign(fade),
         'App official call': app[c] ?? null };
+      { const A2 = addendum2(); if (Sms >= Date.parse(A2.start_utc) - SLOT && Sms < Date.parse(A2.end_utc)) { const v = volSides(m, S), p15 = ret(m, S - 15, S - 1);
+        if (v && v.up + v.dn > 0) { const sh = v.up / (v.up + v.dn); out[ADD2_RULES[0]] = sh >= 0.6 ? -1 : sh <= 0.4 ? 1 : 0;
+          const nv = Math.sign(v.up - v.dn); out[ADD2_RULES[1]] = p15 != null && nv && Math.sign(p15) === nv ? -nv : 0; } } }
       for (const [rule, pos] of Object.entries(out)) { if (pos == null || have.has(Sms + '|' + c + '|' + rule)) continue;
         rows.push([su, Sms, c, rule, pos, made, rule === 'Walk-forward pick' ? (pick === 'cash' ? 'cash' : `L${pick.L}/T${pick.T}/tau${pick.tau * 100}%`) : ''].join(',')); }
     }
@@ -144,7 +161,7 @@ function addendum1() {
   }
 
   // 2) score every prediction whose exit is known
-  const rules = Object.keys(P.rules), costs = P.costs_bps_round_trip, nowMin = Math.floor(now / MIN);
+  const rules = [...Object.keys(P.rules), ...(fs.existsSync(ADD2) ? ADD2_RULES : [])], costs = P.costs_bps_round_trip, nowMin = Math.floor(now / MIN);
   const bySlot = new Map();   // slot -> {rule -> {coin -> pos}}
   for (const p of preds) { if (p.S / MIN + 16 > nowMin) continue; const s = bySlot.get(p.S) || {}; (s[p.rule] ||= {})[p.coin] = p.pos; bySlot.set(p.S, s); }
   const slots = [...bySlot.keys()].sort((a, b) => a - b), summary = {};

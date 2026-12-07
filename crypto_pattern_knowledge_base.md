@@ -726,3 +726,8 @@ These planted patterns are far cleaner than real markets.
 - Weekdays only: LONG BTC, ETH and SOL, with the prediction written at the 3:00 PM ET slot; enter at the 3:01 PM open, exit at the 4:00 PM close. 1/3 of capital per coin.
 - Scored at 0, 4 and 12.5 bps fees as the mean daily net (average of the 3 coins); runs to 2027-03-06 (~60 weekdays). Passes only if the lower 95% CI bound is above 0 at a given fee.
 - File: data/forward/addendum_1_last_hour_long.json. The original forward-test protocol is unchanged.
+
+## Volume-led calls (2026-12-07); forward-test addendum 2 registered 15:19 UTC
+- Buy share = dollar volume on up-closing minutes / (up + down) over the last 15 minutes. >= 60% -> SHORT, <= 40% -> LONG: right 52.1% (Apr–Sep) / 52.0% (Oct–Dec), calls in ~62% of slots, ~0 bps per call before fees.
+- Other variants: buy share over 5 min 51.1/51.8; fade net volume every slot 51.4/51.2; only busy volume 51.5/51.5; only quiet volume 51.0/51.6; volume and price agree 52.2/52.6 (best, but about equal to the price fade's 51.9/52.7).
+- Conclusion: volume gives the same ~52% reversal lean as price, not a stronger one. Shown as a "Volume call" line on each card; the official call is unchanged.
