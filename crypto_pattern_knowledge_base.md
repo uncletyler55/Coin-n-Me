@@ -693,3 +693,10 @@ These planted patterns are far cleaner than real markets.
 ## Simulation findings and changes (Dec 6, 2026) [ADDED]
 - Simulation of 2,273 recorded slots (Nov 29–Dec 6) through the app's own logic: fading the last 5-min move was right 53.0% (p=0.004), stable across halves (52.6/53.5%) and coins (BTC 51.9, ETH 52.9, SOL 54.4); the app's momentum signals (Last 5 min 46.5%, Price vs VWAP 46.9%, 15-min direction 47.4%, leader coin 46.8%) pointed the wrong way; official calls 51.0% (not significant). Avg 15-min move 0.391% → ~66% needed to beat Coinbase futures fees trading every slot.
 - Changes: (1) signal weights may go negative (flipped): per-slot learning is now additive (±0.06·|v|, range −2…3) and auto-tune also tries −1 and −0.5, kept only if better on newer slots; scores normalise by total |weight|. On the real week auto-tune flipped BTC's Market structure and Price vs VWAP. (2) New per-coin method "Fade last 5 min" (opposite of the last closed 5-min candle); on the last 48 slots ETH and SOL picked it. (3) tools/simulate.js re-runs the simulation weekly from the cloud engine → data/sim/latest.json, shown in the "Weekly simulation" card.
+
+## Forward test (registered 2026-12-07 01:42 UTC)
+- Protocol frozen in data/forward/protocol.json (start 2026-12-07 01:45 UTC, end 2027-01-06 01:45 UTC, 30 days).
+- Rules: walk-forward pick (27 pullback-in-trend settings or cash, re-chosen daily from known exits), trend 5/55 tau 0.25%, trend 10/30 tau 0.40%, fade last 5 min, the app's official call, cash.
+- Each slot: prediction written ~S+20 s from data up to minute S-1; trade = open of minute S+1 to close of minute S+15; costs 12.5/15/17.5 bps; equal 1/3 per coin.
+- Pass rule: at the end date, lower 95% block-bootstrap bound of net bps per portfolio slot at 12.5 bps > 0. No early stopping or changes.
+- Context: on held-out Oct-Nov data every setting lost after costs and the walk-forward chose cash every day.

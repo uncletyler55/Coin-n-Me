@@ -232,6 +232,13 @@ body:not(.swing) [data-swing]{display:none!important}
     <div id="simTop" style="font-size:13px;display:grid;gap:6px"></div>
     <div class="scroll"><table class="ia" id="simTable"></table></div>
   </div>
+  <div class="card" style="margin-bottom:16px;display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Forward test: does any rule predict the next 15 minutes?</h2><span class="mute" style="font-size:13px" id="fwWhen"></span></div>
+    <p class="mute" style="font-size:13px;margin:0">Rules were frozen before the test began. The cloud writes each rule's LONG/SHORT/cash for every slot before that slot's result exists (entry at the open of the slot's 2nd minute, exit 15 minutes later), then scores it once the slot closes. Only slots after the start count. A rule passes only if, on the end date, the bottom of its 95% range is above 0 after fees.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:13px">Fees per round trip: <button class="fwC" data-c="12.5 bps">0.125%</button><button class="fwC" data-c="15 bps">0.15%</button><button class="fwC" data-c="17.5 bps">0.175%</button></div>
+    <div id="fwTop" style="font-size:13px"></div>
+    <div class="scroll"><table class="ia" id="fwTable"></table></div>
+  </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Benchmark: our calls vs the live market</h2><button id="bTune">Auto-tune now</button></div>
     <p class="mute" style="font-size:13px;margin:0">Each 15-minute clock slot, the market's own call is <b class="up">LONG</b> if price closed above where the slot opened and <b class="dn">SHORT</b> if below. Grades are the share of calls that matched (A 90%+, B 80%+, C 70%+, D 60%+, F below). Every slot gets a LONG or SHORT call.</p>
@@ -2543,6 +2550,17 @@ function renderSim(){if(!$('simTable'))return;if(!SIM){$('simWhen').textContent=
     <div><b>Fees:</b> the average 15-min move was ${SIM.avgMovePct}%, so trading every slot on Coinbase futures needs about <b>${SIM.breakEvenPctAtFutureFees}% right</b> to break even.</div>
     <div><b>Signals the learning has flipped</b> (it now reads them backwards): ${fl.length?fl.map(([c,v])=>`${c}: ${v.map(esc).join(', ')}`).join(' · '):'none yet'}</div>`;
   $('simTable').innerHTML=`<thead><tr><th>Theory</th><th>Right</th><th>Calls</th><th>Real?</th><th>Avg move per call</th></tr></thead><tbody>${SIM.theories.map(t=>`<tr><td style="white-space:normal">${esc(t.name)}</td><td><b class="${t.p<0.05?(t.pct>50?'up':'dn'):''}">${t.pct}%</b></td><td>${t.n.toLocaleString()}</td><td>${t.p<0.05?(t.pct>50?'yes':'yes, backwards'):'<span class="mute">no</span>'} <span class="mute">(p ${t.p})</span></td><td>${t.avgMovePct>=0?'+':''}${t.avgMovePct}%</td></tr>`).join('')}</tbody>`}
+/* ---- forward test (data/forward/summary.json, written by tools/forward_test.js in the cloud every slot) ---- */
+let FW=null,fwAt=0,fwCost='12.5 bps';
+async function loadForward(){if(!onWeb||Date.now()-fwAt<600000)return;fwAt=Date.now();try{FW=JSON.parse(await getText('data/forward/summary.json'));renderForward()}catch(e){}}
+function renderForward(){if(!$('fwTable'))return;document.querySelectorAll('.fwC').forEach(b=>b.classList.toggle('on',b.dataset.c===fwCost));
+  if(!FW){$('fwWhen').textContent='starting';return}const d=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const left=Math.max(0,Math.ceil((Date.parse(FW.end_utc)-Date.now())/86400e3)),pk=FW.today_pick;
+  $('fwWhen').textContent=`${d(FW.start_utc)} – ${d(FW.end_utc)} · ${FW.scored_slots.toLocaleString()} slots scored · ${FW.finished?'finished':left+' days left'}`;
+  $('fwTop').innerHTML=`<b>Today's walk-forward pick:</b> ${!pk?'—':pk.chosen==='cash'?'cash (no setting has made money after fees on past data)':`pullback ${pk.chosen.L} min, trend ${pk.chosen.T} min, threshold ${(pk.chosen.tau*100).toFixed(2)}%`}${FW.scored_slots<96?' · <span class="mute">too few slots yet for the ranges to mean much</span>':''}`;
+  const R=(FW.results||{})[fwCost]||{},f=v=>v==null?'—':(v>=0?'+':'')+v;
+  $('fwTable').innerHTML=`<thead><tr><th>Rule</th><th>Net per slot (bps)</th><th>95% range</th><th>Net per trade (bps)</th><th>Direction right</th><th>Trades</th><th>In a trade</th><th>Verdict</th></tr></thead><tbody>${Object.entries(R).map(([k,r])=>`<tr><td style="white-space:normal">${esc(k)}</td><td><b class="${r.net_bps_per_slot>0?'up':r.net_bps_per_slot<0?'dn':''}">${f(r.net_bps_per_slot)}</b></td><td>${r.ci95[0]==null?'—':`${f(r.ci95[0])} to ${f(r.ci95[1])}`}</td><td>${f(r.net_bps_per_trade)}</td><td>${r.direction_right_pct==null?'—':r.direction_right_pct+'%'}</td><td>${r.trades.toLocaleString()}</td><td>${r.coverage_pct}%</td><td>${k==='Cash'?'<span class="mute">benchmark</span>':r.working_so_far?'<b class="up">ahead so far</b>':r.ci95[1]!=null&&r.ci95[1]<0?'<b class="dn">losing</b>':'<span class="mute">not shown yet</span>'}</td></tr>`).join('')}</tbody>`}
+document.addEventListener('click',e=>{const b=e.target.closest('.fwC');if(b){fwCost=b.dataset.c;renderForward()}});
 /* ---- user's own LONG/SHORT calls, graded like the dashboard's and charted ---- */
 const MY_KEY='cld_mycalls_v1';let myCalls=[],myH=null,myF='all',myFH='all';try{myCalls=JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){}
 const saveMy=()=>{try{localStorage.setItem(MY_KEY,JSON.stringify(myCalls.slice(-2000)))}catch(e){}};
@@ -2609,7 +2627,7 @@ function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}try{ren
 
 let busy=false;
 async function refresh(full){if(busy)return;busy=true;cd=TICK;
-  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),syncCloudLearning(),loadSim(),OI.BTC&&!full?null:loadOI()]);tickN++;
+  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),syncCloudLearning(),loadSim(),loadForward(),OI.BTC&&!full?null:loadOI()]);tickN++;
   try{loopTick()}catch(e){console.error(e)}
   try{alertsTick()}catch(e){console.error(e)}
   try{recTick()}catch(e){console.error(e)}

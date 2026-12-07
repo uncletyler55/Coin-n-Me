@@ -1,0 +1,22 @@
+{
+ "registered_utc": "2026-12-07T01:42:18.133Z",
+ "start_utc": "2026-12-07T01:45:00.000Z",
+ "end_utc": "2027-01-06T01:45:00.000Z",
+ "trade": "enter open of minute S+1, exit close of minute S+15; signals use minutes up to S-1 only; prediction written at about S+20 s",
+ "portfolio": "1/3 capital per coin (BTC, ETH, SOL); a coin with no position earns 0",
+ "costs_bps_round_trip": [
+  12.5,
+  15,
+  17.5
+ ],
+ "rules": {
+  "Walk-forward pick": "each UTC day, choose among the 27 pullback-in-trend settings (L in 3,5,10 min; T in 30,55,90 min; tau 0.10/0.25/0.40%) or cash, maximizing J at 12.5 bps on every earlier slot whose exit is known (all recorded 1-minute history); fixed for that day",
+  "Trend 5/55 tau 0.25%": "position = sign(g) if |g| >= 0.25% and the 5-min pullback points the other way, else cash; g = C(S-6)/O(S-60) - 1",
+  "Trend 10/30 tau 0.40%": "same rule with L=10, T=30, tau=0.40% (best on the Oct-Nov data in hindsight)",
+  "Fade last 5 min": "position = -sign(C(S-1)/O(S-5) - 1) every slot",
+  "App official call": "the dashboard's locked official LONG/SHORT for the slot (engine state), every slot",
+  "Cash": "no position"
+ },
+ "primary": "Walk-forward pick at 12.5 bps",
+ "success_rule": "at end_utc, a rule counts as working only if the lower end of its 95% CI for net bps per portfolio slot at 12.5 bps is above 0. Interim numbers are informational; nothing is stopped or changed early."
+}

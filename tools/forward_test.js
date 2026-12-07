@@ -1,0 +1,150 @@
+// Forward test: pre-registered rules, a prediction written for every new 15-minute slot before its outcome exists,
+// scored only after the slot closes. Run by run_loop.sh about 20 s after each boundary (after engine.js).
+//
+// Trade (executable): the prediction for slot S is written ~S+20 s from data up to the close of minute S-1,
+// entered at the open of minute S+1 and exited at the close of minute S+15 (return R). Net = pos*R - c.
+// Portfolio: 1/3 of capital per coin; a coin with no position earns 0.
+// J = mean portfolio net per slot (bps). 95% CI: circular block bootstrap, 32-slot (8 h) blocks.
+// The protocol (rules, dates, costs, success rule) is in data/forward/protocol.json and is never rewritten.
+// Files: data/forward/predictions.csv (append-only, committed each slot), data/forward/summary.json.
+'use strict';
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'data', 'forward');
+const PROTO = path.join(DIR, 'protocol.json'), PRED = path.join(DIR, 'predictions.csv'), SUM = path.join(DIR, 'summary.json');
+const PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD' }, COINS = Object.keys(PIDS);
+const LS = [3, 5, 10], TS = [30, 55, 90], TAUS = [0.001, 0.0025, 0.004];
+const GRID = LS.flatMap(L => TS.flatMap(T => TAUS.map(tau => ({ L, T, tau }))));
+const MIN = 60000, SLOT = 15 * MIN, DAY = 86400e3;
+fs.mkdirSync(DIR, { recursive: true });
+
+/* ---------- protocol: written once, then frozen ---------- */
+function protocol() {
+  if (fs.existsSync(PROTO)) return JSON.parse(fs.readFileSync(PROTO, 'utf8'));
+  const start = Math.ceil((Date.now() + 2 * MIN) / SLOT) * SLOT;
+  const p = {
+    registered_utc: new Date().toISOString(), start_utc: new Date(start).toISOString(), end_utc: new Date(start + 30 * DAY).toISOString(),
+    trade: 'enter open of minute S+1, exit close of minute S+15; signals use minutes up to S-1 only; prediction written at about S+20 s',
+    portfolio: '1/3 capital per coin (BTC, ETH, SOL); a coin with no position earns 0',
+    costs_bps_round_trip: [12.5, 15, 17.5],
+    rules: {
+      'Walk-forward pick': 'each UTC day, choose among the 27 pullback-in-trend settings (L in 3,5,10 min; T in 30,55,90 min; tau 0.10/0.25/0.40%) or cash, maximizing J at 12.5 bps on every earlier slot whose exit is known (all recorded 1-minute history); fixed for that day',
+      'Trend 5/55 tau 0.25%': 'position = sign(g) if |g| >= 0.25% and the 5-min pullback points the other way, else cash; g = C(S-6)/O(S-60) - 1',
+      'Trend 10/30 tau 0.40%': 'same rule with L=10, T=30, tau=0.40% (best on the Oct-Nov data in hindsight)',
+      'Fade last 5 min': 'position = -sign(C(S-1)/O(S-5) - 1) every slot',
+      'App official call': "the dashboard's locked official LONG/SHORT for the slot (engine state), every slot",
+      'Cash': 'no position'
+    },
+    primary: 'Walk-forward pick at 12.5 bps',
+    success_rule: 'at end_utc, a rule counts as working only if the lower end of its 95% CI for net bps per portfolio slot at 12.5 bps is above 0. Interim numbers are informational; nothing is stopped or changed early.'
+  };
+  fs.writeFileSync(PROTO, JSON.stringify(p, null, 1));
+  return p;
+}
+
+/* ---------- candles ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function loadLocal() {   // all recorded 1-minute candles: minute -> [open, close]
+  const out = {}; for (const c of COINS) out[c] = new Map();
+  for (const sub of ['archive_1m', 'candles_1m']) {
+    const d = path.join(ROOT, 'data', sub); if (!fs.existsSync(d)) continue;
+    for (const f of fs.readdirSync(d).sort()) { const c = f.split('_')[0]; if (!out[c] || !f.endsWith('.csv')) continue;
+      const lines = fs.readFileSync(path.join(d, f), 'utf8').split('\n'), h = lines[0].split(','), io = h.indexOf('open'), ic = h.indexOf('close');
+      for (const line of lines.slice(1)) { const x = line.split(','); if (x.length <= ic) continue;
+        const t = Date.parse(x[0].slice(0, 19) + 'Z') / MIN; if (t) out[c].set(t, [+x[io], +x[ic]]); } } }
+  return out;
+}
+async function fetchRecent(c, map, from) {   // newest candles from Coinbase (only closed minutes are kept)
+  const now = Math.floor(Date.now() / MIN);
+  for (let a = from; a < now; a += 300) { const b = Math.min(a + 300, now);
+    for (let k = 0; k < 3; k++) { try { const r = await fetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${PIDS[c]}/candles?start=${a * 60}&end=${b * 60}&granularity=ONE_MINUTE`);
+      if (r.ok) { for (const x of (await r.json()).candles || []) { const t = +x.start / 60; if (t < now) map.set(t, [+x.open, +x.close]); } break; } } catch (e) {} await sleep(800); }
+    await sleep(150); }
+}
+
+/* ---------- rules ---------- */
+const ret = (m, a, b) => { const o = m.get(a), c = m.get(b); return o && c ? c[1] / o[0] - 1 : null; };
+function trendPos(m, S, { L, T, tau }) {   // S in minutes
+  const p = ret(m, S - L, S - 1), g = ret(m, S - L - T, S - L - 1);
+  if (p == null || g == null || !g) return null;
+  return Math.abs(g) >= tau && Math.sign(p) === -Math.sign(g) ? Math.sign(g) : 0;
+}
+const outcome = (m, S) => ret(m, S + 1, S + 15);
+function choosePick(cd, dayStartMin, cost = 12.5) {   // walk-forward: validation = slots whose exit (S+16) is known by the day's start
+  let best = { cfg: 'cash', J: 0 };
+  const slots = new Set(); for (const c of COINS) for (const t of cd[c].keys()) if (t % 15 === 0 && t + 16 <= dayStartMin) slots.add(t);
+  const S = [...slots]; if (!S.length) return best;
+  for (const cfg of GRID) { let tot = 0, n = 0;
+    for (const s of S) { let port = 0, any = false;
+      for (const c of COINS) { const R = outcome(cd[c], s); if (R == null) continue; any = true; const p = trendPos(cd[c], s, cfg); if (p) port += p * R - cost / 1e4; }
+      if (any) { tot += port / 3; n++; } }
+    const J = n ? tot / n * 1e4 : -Infinity; if (J > best.J) best = { cfg, J };
+  }
+  return best;
+}
+
+/* ---------- predictions log ---------- */
+const HEAD = 'slot_utc,slot_ms,coin,rule,position,made_utc,detail\n';
+function readPred() { if (!fs.existsSync(PRED)) return []; return fs.readFileSync(PRED, 'utf8').trim().split('\n').slice(1).filter(Boolean).map(l => { const x = l.split(','); return { slot_utc: x[0], S: +x[1], coin: x[2], rule: x[3], pos: +x[4], made: x[5], detail: x.slice(6).join(',') }; }); }
+function lockedCalls(S) { try { const s = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'engine', 'state.json'), 'utf8')); const l = JSON.parse(s.cld_locks_v1 || '{}'); const o = {}; for (const c of COINS) { const x = (l[c] || {})[S]; if (x && x.side) o[c] = x.side === 'LONG' ? 1 : x.side === 'SHORT' ? -1 : 0; } return o; } catch (e) { return {}; } }
+
+/* ---------- scoring ---------- */
+function bootCI(x, block = 32, reps = 2000) {
+  const n = x.length; if (n < 8) return [null, null]; const b = Math.min(block, Math.max(1, n >> 2)), nb = Math.ceil(n / b); let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; const ms = [];
+  for (let r = 0; r < reps; r++) { let s = 0, k = 0; for (let j = 0; j < nb && k < n; j++) { const st = Math.floor(rnd() * n); for (let i = 0; i < b && k < n; i++, k++) s += x[(st + i) % n]; } ms.push(s / n); }
+  ms.sort((a, b) => a - b); return [ms[Math.floor(0.025 * reps)], ms[Math.floor(0.975 * reps)]];
+}
+
+(async () => {
+  const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
+  const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
+  for (const c of COINS) await fetchRecent(c, cd[c], fromMin);
+  let preds = readPred(); const have = new Set(preds.map(p => p.S + '|' + p.coin + '|' + p.rule));
+  if (!fs.existsSync(PRED)) fs.writeFileSync(PRED, HEAD);
+
+  // 1) predict the current slot (only if its outcome cannot be known yet and it is inside the test window)
+  const Sms = Math.floor(now / SLOT) * SLOT, S = Sms / MIN, rows = [];
+  if (Sms >= start && Sms < end && now < Sms + 55 * 1000) {   // must be written before minute S+1 opens (S+60 s)
+    const day = Math.floor(Sms / DAY) * DAY; const pickPath = path.join(DIR, 'picks.json');
+    const picks = fs.existsSync(pickPath) ? JSON.parse(fs.readFileSync(pickPath, 'utf8')) : {};
+    const dk = new Date(day).toISOString().slice(0, 10);
+    if (!picks[dk]) { const b = choosePick(cd, day / MIN); picks[dk] = { chosen: b.cfg, validation_J_bps: +b.J.toFixed(3), made_utc: new Date().toISOString() }; fs.writeFileSync(pickPath, JSON.stringify(picks, null, 1)); }
+    const pick = picks[dk].chosen, app = lockedCalls(Sms), made = new Date().toISOString(), su = new Date(Sms).toISOString().slice(0, 16) + 'Z';
+    for (const c of COINS) { const m = cd[c]; if (!m.has(S - 1)) continue;
+      const fade = ret(m, S - 5, S - 1);
+      const out = {
+        'Walk-forward pick': pick === 'cash' ? 0 : trendPos(m, S, pick),
+        'Trend 5/55 tau 0.25%': trendPos(m, S, { L: 5, T: 55, tau: 0.0025 }),
+        'Trend 10/30 tau 0.40%': trendPos(m, S, { L: 10, T: 30, tau: 0.004 }),
+        'Fade last 5 min': fade == null ? null : -Math.sign(fade),
+        'App official call': app[c] ?? null };
+      for (const [rule, pos] of Object.entries(out)) { if (pos == null || have.has(Sms + '|' + c + '|' + rule)) continue;
+        rows.push([su, Sms, c, rule, pos, made, rule === 'Walk-forward pick' ? (pick === 'cash' ? 'cash' : `L${pick.L}/T${pick.T}/tau${pick.tau * 100}%`) : ''].join(',')); }
+    }
+    if (rows.length) fs.appendFileSync(PRED, rows.join('\n') + '\n');
+    preds = readPred();
+  }
+
+  // 2) score every prediction whose exit is known
+  const rules = Object.keys(P.rules), costs = P.costs_bps_round_trip, nowMin = Math.floor(now / MIN);
+  const bySlot = new Map();   // slot -> {rule -> {coin -> pos}}
+  for (const p of preds) { if (p.S / MIN + 16 > nowMin) continue; const s = bySlot.get(p.S) || {}; (s[p.rule] ||= {})[p.coin] = p.pos; bySlot.set(p.S, s); }
+  const slots = [...bySlot.keys()].sort((a, b) => a - b), summary = {};
+  for (const cost of costs) { const res = {};
+    for (const rule of rules) { const port = []; let trades = 0, tsum = 0, wins = 0, avail = 0;
+      for (const s of slots) { let v = 0; const pos = (bySlot.get(s)[rule]) || {};
+        for (const c of COINS) { const R = outcome(cd[c], s / MIN); if (R == null) continue; avail++; const q = rule === 'Cash' ? 0 : (pos[c] || 0);
+          if (q) { const net = q * R - cost / 1e4; v += net; trades++; tsum += net; if (q * R > 0) wins++; } }
+        port.push(v / 3 * 1e4); }
+      const mean = port.length ? port.reduce((a, b) => a + b, 0) / port.length : null, ci = bootCI(port);
+      res[rule] = { slots: port.length, net_bps_per_slot: mean == null ? null : +mean.toFixed(3), ci95: ci.map(x => x == null ? null : +x.toFixed(3)),
+        trades, net_bps_per_trade: trades ? +(tsum / trades * 1e4).toFixed(2) : null, direction_right_pct: trades ? +(100 * wins / trades).toFixed(1) : null,
+        coverage_pct: avail ? +(100 * trades / avail).toFixed(1) : 0, working_so_far: ci[0] != null && ci[0] > 0 };
+    }
+    summary[cost + ' bps'] = res; }
+  const pk = fs.existsSync(path.join(DIR, 'picks.json')) ? JSON.parse(fs.readFileSync(path.join(DIR, 'picks.json'), 'utf8')) : {};
+  const out = { updated_utc: new Date().toISOString(), start_utc: P.start_utc, end_utc: P.end_utc, finished: now >= end + 16 * MIN,
+    scored_slots: slots.length, protocol_sha256: crypto.createHash('sha256').update(fs.readFileSync(PROTO)).digest('hex'), today_pick: pk[new Date().toISOString().slice(0, 10)] || null, results: summary };
+  fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
+  console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
+})();

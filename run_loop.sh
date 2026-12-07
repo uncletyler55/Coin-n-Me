@@ -18,8 +18,10 @@ while [ "$(date +%s)" -lt "$END" ]; do
   node engine.js data --snapshot || echo "snapshot failed"
   now=$(date +%s); post=$(( next + 20 ))
   if [ "$now" -lt "$post" ]; then sleep $(( post - now )); fi
+  node tools/forward_test.js || echo "forward test failed"     # pre-registered forward test: rule predictions, written before minute S+1
   python crypto_collector.py --once --dir data || echo "collector failed"
   node engine.js data || echo "engine failed"
+  node tools/forward_test.js || echo "forward test failed"     # adds the app's locked call if still in time, and scores closed slots
   commit
 done
 # hand over to a fresh run so recording never stops (workflow_dispatch is allowed with the built-in token)
