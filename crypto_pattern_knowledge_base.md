@@ -706,3 +706,10 @@ These planted patterns are far cleaner than real markets.
 - ETH: USDC/WETH 0.05% pool 0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640 (token0 USDC). BTC: WBTC/USDC 0.3% pool 0x99ac8cA7087fA4A2A1FB6357269965A2014ABc35 (token0 WBTC). SOL is not checked: there is no deep pool on Ethereum.
 - Price = (sqrtPriceX96/2^96)^2 * 10^(dec0-dec1) gives token1 per token0. Swap flow over the last 75 blocks (~15 min): USDC into the pool = coin bought.
 - Dashboard panel: the gap to Coinbase counts as agreeing within 25 bps (ETH) or 60 bps (BTC). The cloud saves each pre-slot reading to data/onchain/uniswap_YYYY-MM.csv for later learning.
+
+## Working patterns added to the call cards (2026-12-07), advisory only
+- Expected 15-min move = 0.365 × sqrt(sum of squared 1-min returns over the last 60 min). Calibrated on Apr–Sep (k ≈ 0.365 for BTC, ETH and SOL), checked on Oct–Dec: predicted ~31 bps → actual ~30 bps; predicted ~7 bps → actual ~8 bps.
+- Gate vs 12.5 bps round-trip fees: ≥ 25 bps "big enough to trade", 12.5–25 "thin", < 12.5 "too quiet: skip". On Oct–Dec, slots expected ≥ 25 bps moved 37–42 bps on average vs 13–18 bps for the rest.
+- Time notes: busiest 8–11 AM ET (US open); quietest 2–6 AM ET; weekends smaller.
+- One-bet note when all three official calls point the same way (the coins move together ~72% of slots).
+- The official LONG/SHORT is unchanged, so the forward test's "App official call" rule stays as registered.

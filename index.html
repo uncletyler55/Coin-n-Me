@@ -1291,6 +1291,18 @@ function swingTick(){
 }
 /* swing cards show the next-15-minute call (user), fixed for the slot and refreshed when the next 15-min slot starts */
 const lock15={},LOCK_KEY='cld_locks_v1';let slotLocks={};try{slotLocks=JSON.parse(localStorage.getItem(LOCK_KEY))||{}}catch(e){}
+/* ---- move size (a pattern that held on Apr–Sep and again on Oct–Dec): the last hour's 1-minute volatility predicts how BIG the next
+   15 minutes will be, not which way. expected |move| = 0.365 × sqrt(sum of squared 1-min returns over the last 60 min). Advisory only:
+   the official call is unchanged (the forward test scores it as registered). ---- */
+const MOVE_K=0.365,FEE_RT_BPS=12.5;
+function expMove(id){const C=cache1m[id];if(!C||!C.c||Date.now()-C.at>180000)return null;let a=C.c.filter(x=>x.t+60000<=Date.now());a=a.slice(-61);if(a.length<55)return null;
+  let s2=0;for(let i=1;i<a.length;i++){const r=a[i].c/a[i-1].c-1;s2+=r*r}return MOVE_K*Math.sqrt(s2)*1e4}
+function timeNote(){const d=new Date(),et=new Date(d.toLocaleString('en-US',{timeZone:'America/New_York'})),h=et.getHours(),wd=et.getDay();
+  const parts=[];if(h>=8&&h<11)parts.push('busiest hours (US open)');else if(h>=2&&h<6)parts.push('quietest hours');if(wd===0||wd===6)parts.push('weekend: moves usually smaller');return parts.join(' · ')}
+function moveLine(id){const m=expMove(id);if(m==null)return'';const big=m>=2*FEE_RT_BPS,ok=m>=FEE_RT_BPS,t=timeNote();
+  return`<div style="font-size:13px;margin-top:4px">Expected move next 15 min: <b>~${m.toFixed(0)} bps</b> (${(m/100).toFixed(2)}%) · fees ${FEE_RT_BPS} bps round trip · ${big?'<b class="up">big enough to trade</b>':ok?'<b style="color:#f0d68a">thin: fees take most of it</b>':'<b class="dn">too quiet: skip</b>'}${t?` <span class="mute">· ${t}</span>`:''}</div>`}
+function oneBetLine(){const s=COINS.map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
+  return`<div class="mute" style="font-size:12px;margin-top:2px">All three calls are ${s[0]}: the coins move together ~72% of the time, so this is close to one bet, not three.</div>`}
 function call15(id){
   const S0=Math.floor(Date.now()/900000)*900000,L=lock15[id];if(L&&L.S===S0)return L;
   const sym=META[id].sym,o=recLog.find(y=>y.sym===sym&&y.slot===S0/900000),R=recNow[id];if(!R&&!o)return L&&L.S===S0?L:null;
@@ -1875,7 +1887,7 @@ function renderRecs(){
       <div><div class="call2 ${c}">${k.side==='LONG'?'▲ LONG':'▼ SHORT'}</div>
         <div class="mute" style="font-size:12px;margin-top:4px">Official call for ${hm(k.S)}–${hm(k.S+900000)} · same in 15-minute and swing mode · next in ${mmss(k.S+900000-Date.now())}${R.side!==k.side?` · <span class="${R.side==='LONG'?'up':'dn'}">signals now lean ${R.side} (counts from the next slot)</span>`:''}</div>
         <div class="mute" style="font-size:13px;margin-top:6px">Method: <b style="color:var(--ink)">${esc(R.MD.m)}</b>${R.MD.acc!=null&&R.MD.n?` (${R.MD.acc.toFixed(0)}% on last ${R.MD.n} slots)`:''} · ${esc(R.MD.why)}</div>
-        <div class="mute" style="font-size:13px;margin-top:2px">Score ${R.score>=0?'+':''}${R.score.toFixed(0)} of ±100 · ${Math.abs(R.score)>=50?'strong':Math.abs(R.score)>=20?'moderate':'signals disagree'}</div></div>
+        <div class="mute" style="font-size:13px;margin-top:2px">Score ${R.score>=0?'+':''}${R.score.toFixed(0)} of ±100 · ${Math.abs(R.score)>=50?'strong':Math.abs(R.score)>=20?'moderate':'signals disagree'}</div>${moveLine(id)}${oneBetLine()}</div>
       <div><div class="gauge"><i style="left:${pos}%"></i></div><div class="glab"><span>Short</span><span>No trade</span><span>Long</span></div></div>
       ${R.lowConf?`<div style="font-size:13px"><span class="tag" style="border-color:rgba(240,180,41,.6);color:#f0d68a">Low confidence</span> <span class="mute">failed: ${esc(R.filters.filter(x=>!x.ok).map(x=>x.k).join(', '))}. Position cut to 25% of normal.</span></div>`:''}
       ${R.SS?`<div style="font-size:13px"><b>Sweep setup (15-min):</b> <span class="${R.SS.state==='ready'?(R.SS.dir>0?'up':'dn'):'mute'}">${R.SS.state==='ready'?(R.SS.dir>0?'▲ long setup ready':'▼ short setup ready'):R.SS.state==='sweep'?'sweep done, waiting for the gap':R.SS.state==='failed'?'sweep failed':R.SS.bias?'waiting for a sweep':'no trend: skip'}</span> <span class="mute">· ${esc(R.SS.why)}${R.SS.state==='ready'?` · stop ${esc(fmtP(R.SS.stop))}, target ${esc(fmtP(R.SS.target))} (${R.SS.rr.toFixed(1)}R)`:''}</span></div>`:''}
