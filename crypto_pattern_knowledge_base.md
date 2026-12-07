@@ -859,3 +859,14 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Forward test addendum 4 (registered 2026-12-07 20:23 UTC, to 2027-03-07): key moments only, scored per trade at 15-minute and 4-hour holds at 0 / 4 / 12.5 bps fees. Replay of the live code over Oct 8 – Dec 6: 15 min 52.6% right, +2.1 bps; 4 h 55.3% right, +7.2 bps before fees.
 - Profit check (backtest): 15-minute hold loses after 0.125% fees (−12.5 / −10.5 bps); 4-hour hold −7.7 / −4.3 bps after 0.125%, +0.8 / +4.2 at a 0.04% limit-order fee. Only the 4-hour hold with limit orders has a chance of being profitable.
 - Phone alerts (if NTFY_TOPIC is set): by default only alerts, setups and key moments; NTFY_MODE=calls also sends every slot.
+
+## The app is for prediction markets (15-minute BTC/ETH/SOL up/down windows), not trades (2026-12-07)
+- Up/down windows settle on direction only: UP if the price at the end of the window is above the price at its start. Move size and per-trade bps fees don't matter; what matters is the hit rate vs the contract price plus the platform fee.
+- Scored that way (call made from data before the window opens; start = open of the window's first minute, end = close of its last minute), Apr–Sep / Oct–Dec:
+  - key moments (fade a 30-min move ≥ 2 sd): 55.25% (95% CI 53.3–57.2, 2,608 calls) / 54.99% (52.0–58.0, 1,082 calls), about 14–16 a day across the 3 coins;
+  - stronger key moments (≥ 2.5 sd): 54.3% / 55.9%; not better;
+  - routine slots (fade last 15 min): 52.0% / 51.2%.
+- Kalshi fees (checked Dec 2026): taker = round up(0.07 × contracts × P × (1−P)), 1.75¢ per contract at 50¢; resting (maker) orders pay nothing unless the series charges 0.0175 × P × (1−P). Polymarket introduced its own fee formula on 2026-03-30; it varies by category.
+- Break-even: buy price p must satisfy p + 0.07·p(1−p) ≤ hit rate. Key moments (55%): worth up to ~53¢ with the taker fee, 55¢ with no fee; at 50¢ about +3.3¢ expected per contract (~6% of the cost). Routine slots (51–52%): about break-even at 50¢ after the fee, so skip.
+- Unknown: the actual contract price at the start of a key-moment window. If the market already prices the bounce (e.g. UP at 55¢+), the edge is gone. Checking needs Kalshi's own price history.
+- Cards now: "KEY MOMENT · ▲ UP / ▼ DOWN" with "worth buying up to X¢"; otherwise "No key moment: skip". The trading-style expected-move/fee line was removed from the cards.
