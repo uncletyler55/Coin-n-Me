@@ -41,12 +41,13 @@ header h1{font-size:24px;margin:0;letter-spacing:-.01em}
 <div class="wrap">
 <header>
   <h1>Crypto Live Dashboard</h1>
-  <div class="seg" id="modeSw" style="margin:0"><button data-mode="m15">15-minute</button><button data-mode="swing">Swing (days–weeks)</button></div>
+  <div data-extra class="seg" id="modeSw" style="margin:0"><button data-mode="m15">15-minute</button><button data-mode="swing">Swing (days–weeks)</button></div>
   <div class="status">
     <span id="stat"><span class="dot" id="dot"></span>Connecting…</span>
     <span class="mute">Updated <span id="upd">—</span></span>
     <span class="mute">Next refresh <span id="cd">30</span>s</span>
     <button id="refresh">Refresh now</button>
+    <button id="focusBtn" title="Show or hide the sections that don't help call the next 15 minutes">Show everything</button>
   </div>
 </header>
 <div id="note"></div>
@@ -62,6 +63,7 @@ header h1{font-size:24px;margin:0;letter-spacing:-.01em}
 <div class="wrap"><div class="ticker" id="ticker"></div></div>
 
 <style>
+body.focus [data-extra]{display:none!important}
 body.swing [data-m15]{display:none!important}
 body:not(.swing) [data-swing]{display:none!important}
 .sw-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -110,7 +112,7 @@ body:not(.swing) [data-swing]{display:none!important}
 .rrec{font-size:12px;color:var(--mute)}
 </style>
 <div class="wrap">
-  <div class="card" style="display:grid;gap:12px">
+  <div data-extra class="card" style="display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Your calls: pick LONG or SHORT</h2>
       <span class="mute" style="font-size:13px">Resets every 15 min · :00 :15 :30 :45</span></div>
     <p class="mute" style="font-size:13px;margin:0">Pick a side for any coin. 15-minute calls follow the market's clock: whenever you pick, the call is locked at the live price and checked at the end of the current slot (:00, :15, :30 or :45). Then the buttons reset for the next slot. With under a minute left in a slot, the pick counts for the next slot. The dashboard's own call for the same slot is checked the same way, so you can compare. Saved in this browser.</p>
@@ -127,7 +129,7 @@ body:not(.swing) [data-swing]{display:none!important}
 <style>.mypick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.mypick .card{padding:12px;display:grid;gap:8px}.mypick .bt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mypick button.l{border-color:rgba(47,209,122,.6);color:#2fd17a}.mypick button.s{border-color:rgba(255,77,77,.6);color:#ff6b6b}.mypick button:disabled{opacity:.35}</style>
 
 <div class="wrap">
-  <div class="card" style="display:grid;gap:12px">
+  <div data-extra class="card" style="display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Order book · Coinbase (official, live)</h2><span class="mute" style="font-size:13px" id="bkSrc">connecting…</span></div>
     <p class="mute" style="font-size:13px;margin:0">Resting buy orders (bids) and sell orders (asks) on Coinbase, straight from its public order book feed. <b>Pressure</b> compares the dollars waiting to buy against the dollars waiting to sell close to the price: more bids leans up, more asks leans down. <b>Walls</b> are unusually large orders that can act as support or resistance. Used as a signal in the 15-minute calls.</p>
     <div class="bkc" id="bkCards"></div>
@@ -137,21 +139,16 @@ body:not(.swing) [data-swing]{display:none!important}
   </div>
 </div>
 <div class="wrap">
-  <div class="card" style="display:grid;gap:12px">
+  <div data-extra class="card" style="display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Order flow &amp; derivatives</h2><span class="mute" style="font-size:12px" id="ofSrc"></span></div>
     <p class="mute" style="font-size:13px;margin:0"><b>CVD</b>: dollars of aggressive buying minus aggressive selling on Coinbase (who is hitting the market). <b>Open interest</b>: money in open futures positions; with price it shows new positions vs closing. <b>Liquidations</b>: positions force-closed; a big flush of one side often marks a short-term turn. All three are signals in the 15-minute calls, and readings are saved before each slot so the self-grading learns whether they help.</p>
     <div class="bkc" id="ofCards"></div>
   </div>
-  <div class="card" style="display:grid;gap:10px">
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Volume, minute by minute (last 60 min)</h2><span class="mute" style="font-size:12px" id="vmWhen"></span></div>
-    <p class="mute" style="font-size:13px;margin:0">Each bar is one minute of Coinbase dollar volume: green = the minute closed up, red = closed down. "Buy share" counts up-minute volume as buying (candles don't record who traded). Normal patterns from 8 months of data: volume jumps at :00 (about 1.3× an average minute) and :30 (1.2×), stays high for the first ~6 minutes of each hour, and is lowest at :56–:58. Volume tells you how big moves will be, not which way.</p>
-    <div class="bkc" id="vmCards"></div>
   </div>
-</div>
 <style>.bkc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.bkc .card{padding:12px;display:grid;gap:6px;font-size:13px}.bkbar{position:relative;height:8px;border-radius:4px;background:#2a1517;overflow:hidden}.bkbar i{position:absolute;left:0;top:0;bottom:0;background:#2fd17a}</style>
 
 <div class="wrap">
-  <div class="card" style="display:grid;gap:12px">
+  <div data-extra class="card" style="display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Futures funding rates</h2><span class="mute" style="font-size:13px" id="fdSrc">loading…</span></div>
     <p class="mute" style="font-size:13px;margin:0">Perpetual futures pay a small fee between traders every few hours to keep the futures price near the spot price. <b>Positive</b> funding means traders betting up (longs) pay those betting down (shorts): the long side is crowded. <b>Negative</b> means shorts are crowded. Extreme funding often comes before moves the other way, so the dashboard reads it as a contrarian signal. Rates below are shown per 8 hours so venues compare directly.</p>
     <div class="scroll"><table class="ia" id="fdTable"></table></div>
@@ -162,7 +159,7 @@ body:not(.swing) [data-swing]{display:none!important}
 </div>
 
 <div class="wrap">
-  <div class="card" style="display:grid;gap:12px">
+  <div data-extra class="card" style="display:grid;gap:12px">
     <h2 style="margin:0">Fees &amp; break-even check</h2>
     <p class="mute" style="font-size:13px;margin:0">On 15-minute trades, fees decide whether you make money. This only does the math; it doesn't change the calls. Pick your venue (rates from each exchange's fee page, Dec 2026; edit them to match your tier).</p>
     <div class="risk" id="feeBox">
@@ -178,15 +175,7 @@ body:not(.swing) [data-swing]{display:none!important}
     <div id="feeBt" style="font-size:13px"></div>
   </div>
 </div>
-<div class="wrap">
-  <div class="card" style="display:grid;gap:10px">
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Cloud ↔ page learning</h2><span class="mute" style="font-size:12px" id="shStat"></span></div>
-    <p class="mute" style="font-size:13px;margin:0"><b>Cloud → page</b> (automatic): learned weights, official calls, pre-slot readings, 7 days of 1-minute history and the call log. <b>Page → cloud</b> (optional): this page's live readings that the cloud can't collect itself: the continuous CVD stream, OKX liquidations, the live order book and the official calls it showed. The cloud and every device then learn from both. Sending needs a GitHub token: on GitHub open <b>Settings → Developer settings → Fine-grained tokens → Generate</b>, choose <b>Only select repositories: Coin-n-Me</b>, and give <b>Contents: Read and write</b> only. The token stays in this browser.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input type="password" id="shTok" placeholder="GitHub fine-grained token (github_pat_…)" style="flex:1;min-width:240px" autocomplete="off"><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="shRem"> remember on this device</label><button id="shSave">Save &amp; send now</button><button id="shClear">Forget token</button></div>
-    <div id="shLog" class="mute" style="font-size:12px"></div>
-  </div>
-</div>
-<div class="wrap">
+<div data-extra class="wrap">
   <h2 style="margin-bottom:10px">Risk settings <span class="mute" style="font-size:13px;font-weight:400">(used by both the 15-minute and swing calls)</span></h2>
   <div class="card risk" id="riskBox">
     <label>Account size ($)<input type="number" id="rAcct" min="0" step="100" inputmode="decimal"></label>
@@ -215,14 +204,14 @@ body:not(.swing) [data-swing]{display:none!important}
   .size b{font-family:"Space Grotesk"}
   </style>
 
-  <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
+  <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <h2 style="margin:0">Prediction scorecard: target 90% correct</h2>
     <div class="scroll"><table class="ia" id="scoreT"></table></div>
     <div id="plan90" style="display:grid;gap:10px"></div>
     <div style="font-size:13px" id="tuneNow"></div>
     <details><summary>Adjustment log</summary><div id="tuneLog" style="font-size:13px;display:grid;gap:6px;margin-top:8px"></div></details>
   </div>
-  <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
+  <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Official call log: today</h2><span class="mute" style="font-size:13px" id="dlDay"></span></div>
     <p class="mute" style="font-size:13px;margin:0">One LONG/SHORT call per coin for every 15-minute slot since midnight, filled in back to midnight even for times the page was closed (each call uses only data from before its slot). Each is checked against the market's own direction for that slot. The log starts fresh every 24 hours at midnight; the day before is summarized below.</p>
     <div class="kv" id="dlToday" style="font-size:14px;gap:8px 12px"></div>
@@ -231,11 +220,31 @@ body:not(.swing) [data-swing]{display:none!important}
     <div id="dlYest" style="font-size:13px;display:grid;gap:6px"></div>
     <details><summary>Daily summaries, last 14 days</summary><div class="scroll"><table class="ia" id="dlDays"></table></div></details>
   </div>
-  <div class="card" style="margin-bottom:16px;display:grid;gap:10px">
+  <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:10px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Weekly simulation: which theories predict the next call?</h2><span class="mute" style="font-size:13px" id="simWhen"></span></div>
     <p class="mute" style="font-size:13px;margin:0">Every 7 days the cloud replays the recorded week through this dashboard's own logic, slot by slot using only earlier data, and tests prediction ideas against what the market did next. "Real?" means unlikely to be luck (p &lt; 0.05); with ~30 ideas tested, one or two can look real by chance.</p>
     <div id="simTop" style="font-size:13px;display:grid;gap:6px"></div>
     <div class="scroll"><table class="ia" id="simTable"></table></div>
+  </div>
+    <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">On-chain check: Uniswap v3 (Ethereum)</h2><span class="mute" style="font-size:13px" id="uniWhen"></span></div>
+    <p class="mute" style="font-size:13px;margin:0">Reads pool prices and the last 15 minutes of swaps straight from Ethereum through public nodes. Read-only: no wallet, nothing is signed or sent. It confirms the Coinbase price the calls use. SOL has no deep Uniswap pool on Ethereum, so it isn't checked here. Prices are in USDC, taken as $1.</p>
+    <div class="scroll"><table class="ia" id="uniTable"></table></div>
+  </div>
+  <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:12px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Benchmark: our calls vs the live market</h2><button id="bTune">Auto-tune now</button></div>
+    <p class="mute" style="font-size:13px;margin:0">Each 15-minute clock slot, the market's own call is <b class="up">LONG</b> if price closed above where the slot opened and <b class="dn">SHORT</b> if below. Grades are the share of calls that matched (A 90%+, B 80%+, C 70%+, D 60%+, F below). Every slot gets a LONG or SHORT call.</p>
+    <div><b>Prediction methods, competing per coin</b> <span class="mute" style="font-size:13px">walk-forward over the last ~24h of 15-min slots (up to 48 most recent): each slot predicted only from earlier data. Each coin uses its best method; it switches only when another is 3+ points better.</span></div>
+    <div class="scroll"><table class="ia" id="methT"></table></div>
+    <div class="scroll"><table class="ia" id="benchT"></table></div>
+    <div class="scroll"><table class="ia" id="slotT"></table></div>
+  </div>
+  <div class="recs" id="recs"></div>
+  <p data-extra class="disc"><b>Short-term only:</b> each call looks at just the current 15-minute cycle, using 1-minute candles: the direction and slope of the last 15 minutes, how steady and efficient the move is, whether volume is behind it, whether the last 5 minutes are speeding it up, where price sits against the 15-minute VWAP, for SOL and ETH whether one is lagging what the other's move implies (the SOL ↔ ETH link), the <b>market structure</b> of the last 1–2 hours (higher highs and higher lows, or a trend change), and the reaction at the nearest <b>key level</b> (a zone where price turned at least twice in the last 24h: a long-wick rejection, or a retest of a level price just broke). These give the <b>drive grade</b> (A = strong, steady drive; F = no clear direction). A full-size call needs drive C or better and a score of at least ±<span id="thrTxt">20</span>. Longer-term context (24-hour VWAP / TWAP, 1-hour trend, time of day, news) is shown but not counted. Calls are graded against the market's own direction over the same 15-minute slot. The stop is 1.5 × the 5-minute candle range (ATR), tightened to the 15-minute VWAP when that sits in between. The target is the next key level ahead (bounce rule), or the range height past a level price just broke (breakout rule). Every call is a LONG or a SHORT. The checks under each call (score bar, drive grade, volatility, choppiness, reward : risk, daily loss limit) are shown for information; they don't change the call or its size. After a trade is up by the amount risked, its stop moves to break-even and then trails 1 ATR behind the best price. Paper results assume no trading fees or slippage. Automated, not financial advice.</p>
+  <div class="card" style="display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Volume, minute by minute (last 60 min)</h2><span class="mute" style="font-size:12px" id="vmWhen"></span></div>
+    <p class="mute" style="font-size:13px;margin:0">Each bar is one minute of Coinbase dollar volume: green = the minute closed up, red = closed down. "Buy share" counts up-minute volume as buying (candles don't record who traded). Normal patterns from 8 months of data: volume jumps at :00 (about 1.3× an average minute) and :30 (1.2×), stays high for the first ~6 minutes of each hour, and is lowest at :56–:58. Volume tells you how big moves will be, not which way.</p>
+    <div class="bkc" id="vmCards"></div>
   </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:10px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Forward test: does any rule predict the next 15 minutes?</h2><span class="mute" style="font-size:13px" id="fwWhen"></span></div>
@@ -245,21 +254,14 @@ body:not(.swing) [data-swing]{display:none!important}
     <div class="scroll"><table class="ia" id="fwTable"></table></div>
     <div id="fwAdd" style="font-size:13px"></div>
   </div>
-  <div class="card" style="margin-bottom:16px;display:grid;gap:10px">
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">On-chain check: Uniswap v3 (Ethereum)</h2><span class="mute" style="font-size:13px" id="uniWhen"></span></div>
-    <p class="mute" style="font-size:13px;margin:0">Reads pool prices and the last 15 minutes of swaps straight from Ethereum through public nodes. Read-only: no wallet, nothing is signed or sent. It confirms the Coinbase price the calls use. SOL has no deep Uniswap pool on Ethereum, so it isn't checked here. Prices are in USDC, taken as $1.</p>
-    <div class="scroll"><table class="ia" id="uniTable"></table></div>
+</div>
+<div class="wrap">
+  <div class="card" style="display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Cloud ↔ page learning</h2><span class="mute" style="font-size:12px" id="shStat"></span></div>
+    <p class="mute" style="font-size:13px;margin:0"><b>Cloud → page</b> (automatic): learned weights, official calls, pre-slot readings, 7 days of 1-minute history and the call log. <b>Page → cloud</b> (optional): this page's live readings that the cloud can't collect itself: the continuous CVD stream, OKX liquidations, the live order book and the official calls it showed. The cloud and every device then learn from both. Sending needs a GitHub token: on GitHub open <b>Settings → Developer settings → Fine-grained tokens → Generate</b>, choose <b>Only select repositories: Coin-n-Me</b>, and give <b>Contents: Read and write</b> only. The token stays in this browser.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input type="password" id="shTok" placeholder="GitHub fine-grained token (github_pat_…)" style="flex:1;min-width:240px" autocomplete="off"><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="shRem"> remember on this device</label><button id="shSave">Save &amp; send now</button><button id="shClear">Forget token</button></div>
+    <div id="shLog" class="mute" style="font-size:12px"></div>
   </div>
-  <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Benchmark: our calls vs the live market</h2><button id="bTune">Auto-tune now</button></div>
-    <p class="mute" style="font-size:13px;margin:0">Each 15-minute clock slot, the market's own call is <b class="up">LONG</b> if price closed above where the slot opened and <b class="dn">SHORT</b> if below. Grades are the share of calls that matched (A 90%+, B 80%+, C 70%+, D 60%+, F below). Every slot gets a LONG or SHORT call.</p>
-    <div><b>Prediction methods, competing per coin</b> <span class="mute" style="font-size:13px">walk-forward over the last ~24h of 15-min slots (up to 48 most recent): each slot predicted only from earlier data. Each coin uses its best method; it switches only when another is 3+ points better.</span></div>
-    <div class="scroll"><table class="ia" id="methT"></table></div>
-    <div class="scroll"><table class="ia" id="benchT"></table></div>
-    <div class="scroll"><table class="ia" id="slotT"></table></div>
-  </div>
-  <div class="recs" id="recs"></div>
-  <p class="disc"><b>Short-term only:</b> each call looks at just the current 15-minute cycle, using 1-minute candles: the direction and slope of the last 15 minutes, how steady and efficient the move is, whether volume is behind it, whether the last 5 minutes are speeding it up, where price sits against the 15-minute VWAP, for SOL and ETH whether one is lagging what the other's move implies (the SOL ↔ ETH link), the <b>market structure</b> of the last 1–2 hours (higher highs and higher lows, or a trend change), and the reaction at the nearest <b>key level</b> (a zone where price turned at least twice in the last 24h: a long-wick rejection, or a retest of a level price just broke). These give the <b>drive grade</b> (A = strong, steady drive; F = no clear direction). A full-size call needs drive C or better and a score of at least ±<span id="thrTxt">20</span>. Longer-term context (24-hour VWAP / TWAP, 1-hour trend, time of day, news) is shown but not counted. Calls are graded against the market's own direction over the same 15-minute slot. The stop is 1.5 × the 5-minute candle range (ATR), tightened to the 15-minute VWAP when that sits in between. The target is the next key level ahead (bounce rule), or the range height past a level price just broke (breakout rule). Every call is a LONG or a SHORT. The checks under each call (score bar, drive grade, volatility, choppiness, reward : risk, daily loss limit) are shown for information; they don't change the call or its size. After a trade is up by the amount risked, its stop moves to break-even and then trails 1 ATR behind the best price. Paper results assume no trading fees or slippage. Automated, not financial advice.</p>
 </div>
 
 
@@ -283,7 +285,7 @@ body:not(.swing) [data-swing]{display:none!important}
 .ia tr:last-child td{border:0}
 .ia th.cur{color:var(--mint)}
 </style>
-<div data-m15 class="wrap main">
+<div data-extra data-m15 class="wrap main">
   <div class="card">
     <div class="mute" id="selName" style="font-size:14px">—</div>
     <div class="hero"><span class="big" id="selPrice">—</span><span class="chg" id="selChg"></span></div>
@@ -317,7 +319,7 @@ body:not(.swing) [data-swing]{display:none!important}
 .spk{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:6px 12px;font-size:13px;align-items:baseline}
 .spk .r{font-family:"Space Grotesk";font-weight:700;color:var(--mint);white-space:nowrap}
 </style>
-<div class="wrap flow">
+<div data-extra class="wrap flow">
   <div class="card"><h2 id="flowT">When it's bought and sold</h2><div class="csw" id="flowC"></div>
     <div class="fig" style="height:260px"><svg id="flow"></svg></div><div class="sum" id="flowS"></div>
     <p class="mute" style="font-size:12px;margin:10px 0 0" id="flowN"></p></div>
@@ -333,7 +335,7 @@ body:not(.swing) [data-swing]{display:none!important}
 .lag .t{position:relative;height:10px;background:#16161b;border-radius:4px}.lag i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#8c8cff}
 .lag.best i{background:var(--mint)}
 </style>
-<div class="wrap link">
+<div data-extra class="wrap link">
   <div class="card"><h2>SOL ↔ ETH link</h2>
     <p class="mute" style="font-size:13px;margin:-6px 0 10px">Solana runs on its own blockchain, not Ethereum's. What links them is the price: both are large smart-contract coins traded by the same crowd, and both follow Bitcoin. This panel measures that link live.</p>
     <div class="fig" style="height:260px"><svg id="linkC"></svg></div>
@@ -371,7 +373,7 @@ body:not(.swing) [data-swing]{display:none!important}
 .call .fch b{font-size:16px}
 details summary{cursor:pointer;color:var(--mute);font-size:13px;min-height:32px;display:flex;align-items:center}
 </style>
-<div data-m15 class="wrap">
+<div data-extra data-m15 class="wrap">
   <h2 style="margin-top:4px">Next 5 and 15 minutes: forecasts, long / short calls and grades</h2>
   <div class="fc" id="fc"></div>
   <p class="disc"><b>How it works:</b> every 30 seconds, each coin's last 24 hours are replayed through 6 methods (trend line, momentum, mean reversion, EMA drift, autoregressive, and a blend of all five). Each method only sees the data before the step it predicts. The method that scores best makes the live 5-minute prediction. The same is done on 15-minute candles for the long / short call. <b>Grades</b> are the share of predictions that got the direction (up or down) right: <b>A = 90%+</b>, B = 80%+, C = 70%+, D = 60%+, F = below 60%. A coin flip gets about 50%. The "vs no change" figure shows separately how close the predicted prices came. Live grades only count predictions checked while this page was open. Not financial advice: don't trade on a grade below A, and don't assume an A will last.</p>
@@ -392,7 +394,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;min-height:32px;
 .wrow em{font-style:normal;text-align:right;color:var(--ink)}
 .ok{color:var(--up)}.no{color:var(--dn)}
 </style>
-<div data-m15 class="wrap">
+<div data-extra data-m15 class="wrap">
   <div class="card loop" id="loop"><p class="mute">Starting the 15-minute self-grading loop…</p></div>
 </div>
 
@@ -408,7 +410,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;min-height:32px;
 .toast{background:#141418;border:1px solid var(--mint);border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.6);animation:tin .25s ease-out}
 @keyframes tin{from{transform:translateY(10px);opacity:0}}
 </style>
-<div class="wrap"><div class="card al">
+<div data-extra class="wrap"><div class="card al">
   <h2 style="margin:0">Alerts: trend swings and volume spikes</h2>
   <div class="alset">
     <label><input type="checkbox" id="aSw" checked>Trend swings</label>
@@ -435,7 +437,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;min-height:32px;
 .fill{position:absolute;top:0;bottom:0;border-radius:4px}
 .bar .v{text-align:right;font-family:"Space Grotesk";white-space:nowrap}
 </style>
-<div class="wrap cmp">
+<div data-extra class="wrap cmp">
   <div class="card">
     <h2>24-hour performance, compared</h2>
     <div class="fig" style="height:300px"><svg id="compare"></svg></div>
@@ -459,7 +461,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#111115}
 footer{font-size:12px;color:var(--mute);padding:20px 0 36px}
 footer a{color:var(--mint)}
 </style>
-<div class="wrap">
+<div data-extra class="wrap">
   <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <h2 style="margin:0">Data recorder: save everything to files</h2>
     <div style="display:flex;flex-wrap:wrap;gap:8px"><button id="dPick">Choose save folder</button><button id="dSave">Save now</button><button id="dJson">Download everything (JSON)</button></div>
@@ -1312,6 +1314,11 @@ function volCallLine(id){const C=cache1m[id];if(!C||!C.c||Date.now()-C.at>180000
   return`<div style="font-size:13px;margin-top:2px">Volume call: ${call?`<b class="${call==='LONG'?'up':'dn'}">${call==='LONG'?'▲ LONG':'▼ SHORT'}</b>`:'<span class="mute">none (balanced)</span>'} <span class="mute">· ${sh.toFixed(0)}% of the last 15 min's volume came on rising minutes; one-sided volume has leaned the other way next ~52% of the time (Apr–Sep and Oct–Dec)</span></div>`}
 function oneBetLine(){const s=COINS.map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
   return`<div class="mute" style="font-size:12px;margin-top:2px">All three calls are ${s[0]}: the coins move together ~72% of the time, so this is close to one bet, not three.</div>`}
+/* ---- focus view: hide everything that doesn't help call the next 15 minutes (tagged data-extra); one button shows it all again ---- */
+try{(function(){if(typeof document==='undefined'||!document.body||!document.getElementById||!document.getElementById('focusBtn')||!document.body.classList)return;let f=true;try{f=localStorage.getItem('cld_focus')!=='0'}catch(e){}
+  const apply=()=>{document.body.classList.toggle('focus',f);const b=document.getElementById('focusBtn');if(b)b.textContent=f?'Show everything':'Focus: next 15 min only';
+    if(f&&document.body.classList.contains('swing')){const m=document.querySelector('#modeSw [data-mode="m15"]');if(m)m.click()}};
+  document.getElementById('focusBtn').addEventListener('click',()=>{f=!f;try{localStorage.setItem('cld_focus',f?'1':'0')}catch(e){}apply()});apply()})()}catch(e){}
 /* ---- live 1-minute volume panel (from the 1-minute candles the page already loads) ---- */
 function renderVolMin(){if(!$('vmCards'))return;const now=Date.now();let any=false;
   $('vmCards').innerHTML=COINS.map(([id,sym])=>{const C=cache1m[id];if(!C||!C.c||!C.c.length)return`<div class="card"><b>${sym}</b><span class="mute">loading…</span></div>`;
