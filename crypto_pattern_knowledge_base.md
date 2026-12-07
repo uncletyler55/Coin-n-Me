@@ -851,3 +851,11 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Trailing stops did cap the losers (0.25% trail: average loss −15.5 bps vs −33 bps with no stop at 15 min), but they also cut the winners and the win rate fell to ~37–44%, so the gross edge stayed near zero (−0.9 to +3.3 bps).
 - At the 0.04% limit-order fee the 4-hour, no-stop version came out +0.8 / +4.2 bps per trade: small, and only if limit orders reliably fill.
 - Conclusion: capping losses doesn't turn the key-swing calls profitable after fees; the small edge is in direction, not in the shape of the wins and losses. The 4-hour hold had the largest gross move and is the only one worth watching.
+
+## Key moments are now the priority calls (2026-12-07)
+- Key moment = a 15-minute slot that opens right after a 30-minute move ≥ 2 sd of 30-min moves at slot starts over the previous 7 days; call = fade that move. About 6% of slots in Apr–Sep (~17 a day across the 3 coins).
+- Cards: "KEY MOMENT ▲ LONG / ▼ SHORT" only at those slots; otherwise "No key moment: skip" with the routine lean shown small. Each card also shows key moments over the last 7 days and how often they were right.
+- Official call log, method and forward-test "App official call" still cover every slot (the lean), so nothing breaks; the key-moment record is separate.
+- Forward test addendum 4 (registered 2026-12-07 20:23 UTC, to 2027-03-07): key moments only, scored per trade at 15-minute and 4-hour holds at 0 / 4 / 12.5 bps fees. Replay of the live code over Oct 8 – Dec 6: 15 min 52.6% right, +2.1 bps; 4 h 55.3% right, +7.2 bps before fees.
+- Profit check (backtest): 15-minute hold loses after 0.125% fees (−12.5 / −10.5 bps); 4-hour hold −7.7 / −4.3 bps after 0.125%, +0.8 / +4.2 at a 0.04% limit-order fee. Only the 4-hour hold with limit orders has a chance of being profitable.
+- Phone alerts (if NTFY_TOPIC is set): by default only alerts, setups and key moments; NTFY_MODE=calls also sends every slot.

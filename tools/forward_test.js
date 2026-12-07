@@ -159,6 +159,24 @@ function scoreBox(m, Smin, pos, stop, target, nowMin) {
   if (nowMin - 1 >= Smin + BOX_MAX_MIN && last) return { status: 'closed', R: pos * (last[1] - e) / risk, feeR, how: '72h' };
   return { status: 'open' }; }
 
+/* ---------- addendum 4: key moments only (registered separately). Key swing = the 30-min move before the slot is >= 2 sd of
+   30-min moves at slot starts over the previous 7 days; call = fade it. Scored per trade at a 15-minute and a 4-hour hold. ---------- */
+const ADD4 = path.join(DIR, 'addendum_4_key_moments.json'), ADD4_RULE = 'Key moment';
+function addendum4() {
+  if (fs.existsSync(ADD4)) return JSON.parse(fs.readFileSync(ADD4, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
+    rule: 'At each 15-minute slot, per coin: if the 30-minute move before the slot (open of S-30 to close of S-1) is at least 2 sd of the same 30-minute moves measured at every slot start over the previous 7 days, call the opposite direction. No call otherwise.',
+    trade: 'prediction written ~20 s after the slot starts; enter at the open of minute S+1; exit at the close of minute S+15 (15-minute hold) and, separately, S+240 (4-hour hold); 1 position per coin per key moment.',
+    backtest: 'key-swing slots, Apr-Sep / Oct-Dec: 15-min hold right 53.7% / 52.5%, about -0.0 / +2.0 bps before fees; 4-hour hold right 53.9% / 56.1%, +4.8 / +8.2 bps before fees (-7.7 / -4.3 after 0.125%; +0.8 / +4.2 at 0.04%).',
+    fees_bps_round_trip: [0, 4, 12.5],
+    success_rule: 'at end_utc, for each hold, counts as working at a fee level only if the lower end of the 95% CI of the average net return per trade is above 0. Nothing changes early.' };
+  fs.writeFileSync(ADD4, JSON.stringify(a, null, 1)); return a;
+}
+function keySignal(m, S) { const r30 = ret(m, S - 30, S - 1); if (r30 == null) return null; const xs = [];
+  for (let k = 1; k <= 672; k++) { const v = ret(m, S - 15 * k - 30, S - 15 * k - 1); if (v != null) xs.push(v); }
+  if (xs.length < 96) return null; const mu = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1));
+  const z = r30 / sd; return Math.abs(z) >= 2 ? { pos: z > 0 ? -1 : 1, z } : null; }
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -195,6 +213,10 @@ function scoreBox(m, Smin, pos, stop, target, nowMin) {
       if (Sms % 3600000 === 0 && Sms >= Date.parse(A3.start_utc) - SLOT && Sms < Date.parse(A3.end_utc))
         for (const c of COINS) { if (have.has(Sms + '|' + c + '|' + ADD3_RULE)) continue; let sg = null; try { sg = boxSignal(cd[c], S - 60); } catch (e) {}
           if (sg) rows.push([su, Sms, c, ADD3_RULE, sg.pos, made, `stop ${sg.stop.toPrecision(8)} target ${sg.target.toPrecision(8)}`].join(',')); } }
+    { const A4 = addendum4();
+      if (Sms >= Date.parse(A4.start_utc) - SLOT && Sms < Date.parse(A4.end_utc))
+        for (const c of COINS) { if (have.has(Sms + '|' + c + '|' + ADD4_RULE)) continue; let k = null; try { k = keySignal(cd[c], S); } catch (e) {}
+          if (k) rows.push([su, Sms, c, ADD4_RULE, k.pos, made, `z ${k.z.toFixed(2)}`].join(',')); } }
     if (rows.length) fs.appendFileSync(PRED, rows.join('\n') + '\n');
     preds = readPred();
   }
@@ -237,6 +259,17 @@ function scoreBox(m, Smin, pos, stop, target, nowMin) {
       won_pct: done.length ? +(100 * done.filter(x => x.R > 0).length / done.length).toFixed(1) : null,
       avg_R_before_fees: R.length ? +mean(R).toFixed(3) : null, avg_R_after_fees: mN == null ? null : +mN.toFixed(3),
       ci95_after_fees: se == null ? [null, null] : [+(mN - 1.96 * se).toFixed(3), +(mN + 1.96 * se).toFixed(3)], working_so_far: se != null && mN - 1.96 * se > 0 }; }
+  { const A4 = addendum4(), byHold = {};
+    for (const [lab, H] of [['15 min', 15], ['4 h', 240]]) { const g = [];
+      for (const p of preds) { if (p.rule !== ADD4_RULE || p.S / MIN + H + 1 > nowMin) continue; const R = ret(cd[p.coin], p.S / MIN + 1, p.S / MIN + H); if (R != null && R !== 0) g.push(p.pos * R * 1e4); }
+      const res = { trades: g.length, won_pct: g.length ? +(100 * g.filter(x => x > 0).length / g.length).toFixed(1) : null };
+      for (const fee of A4.fees_bps_round_trip) { const x = g.map(v => v - fee), m = x.length ? x.reduce((a, b) => a + b, 0) / x.length : null;
+        const sd = x.length > 1 ? Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1)) : null, se = sd != null ? sd / Math.sqrt(x.length) : null;
+        res[fee + ' bps'] = { avg_net_bps: m == null ? null : +m.toFixed(2), ci95: se == null ? [null, null] : [+(m - 1.96 * se).toFixed(2), +(m + 1.96 * se).toFixed(2)], working_so_far: se != null && m - 1.96 * se > 0 }; }
+      byHold[lab] = res; }
+    const pending = preds.filter(p => p.rule === ADD4_RULE && p.S / MIN + 241 > nowMin).length;
+    out.addenda = out.addenda || {};
+    out.addenda[ADD4_RULE + 's only'] = { registered_utc: A4.registered_utc, end_utc: A4.end_utc, calls: preds.filter(p => p.rule === ADD4_RULE).length, still_open_4h: pending, by_hold: byHold }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

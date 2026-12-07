@@ -117,7 +117,7 @@ async function snapshot(E) {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
@@ -180,7 +180,7 @@ async function main() {
   console.log(`open interest saved: ${orows.length}`);
 
   // phone alerts through ntfy (free, no account): set a GitHub secret NTFY_TOPIC to a hard-to-guess name and subscribe to it in the ntfy app.
-  // NTFY_MODE=setups sends only setups/alerts; default also sends each slot's three calls in one message.
+  // Default: alerts, setups and key moments only. NTFY_MODE=calls also sends every slot's three calls in one message.
   const topic = (process.env.NTFY_TOPIC || '').trim();
   if (topic) {
     const send = async (title, body, prio, tags) => { try { const r = await realFetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', headers: { Title: title, Priority: String(prio), Tags: tags }, body }); return r.ok; } catch (e) { return false; } };
@@ -192,7 +192,11 @@ async function main() {
       if (R.BF && R.BF.state === 'ready') setups.push(`${sym} ${R.BF.dir > 0 ? 'LONG' : 'SHORT'} Bollinger fade: ${R.BF.why}`); }
     if (S0 > last) {
       if (setups.length) msgs.push(['Setup ready', setups.join('\n'), 4, 'dart']);
-      if ((process.env.NTFY_MODE || 'calls') !== 'setups') {
+      // key moments (the priority calls): a slot that opens after a 30-min move >= 2 sd; sent whenever one happens
+      { const S1 = Math.floor(Date.now() / 900000) * 900000, km = [];
+        for (const [id, sym] of E.COINS) { const C1 = E.cache1m[id]; if (!C1 || !C1.c) continue; C1.c._id = id; const q = E.swingSignal(C1.c, S1); if (q && q.key) km.push(`${sym} ${q.dir > 0 ? 'LONG' : 'SHORT'}: last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}x normal), fading it`); }
+        if (km.length) msgs.push(['Key moment', km.join('\n'), 4, 'dart']); }
+      if ((process.env.NTFY_MODE || 'keys') === 'calls') {
         const lines = E.COINS.map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });
         const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
         msgs.push([`15-min calls ${hm(S0)}–${hm(S0 + 900000)} ET`, lines.join('\n'), 2, 'chart_with_upwards_trend']);

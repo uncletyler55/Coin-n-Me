@@ -1,0 +1,14 @@
+{
+ "registered_utc": "2026-12-07T20:23:50.475Z",
+ "start_utc": "2026-12-07T20:23:50.480Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "rule": "At each 15-minute slot, per coin: if the 30-minute move before the slot (open of S-30 to close of S-1) is at least 2 sd of the same 30-minute moves measured at every slot start over the previous 7 days, call the opposite direction. No call otherwise.",
+ "trade": "prediction written ~20 s after the slot starts; enter at the open of minute S+1; exit at the close of minute S+15 (15-minute hold) and, separately, S+240 (4-hour hold); 1 position per coin per key moment.",
+ "backtest": "key-swing slots, Apr-Sep / Oct-Dec: 15-min hold right 53.7% / 52.5%, about -0.0 / +2.0 bps before fees; 4-hour hold right 53.9% / 56.1%, +4.8 / +8.2 bps before fees (-7.7 / -4.3 after 0.125%; +0.8 / +4.2 at 0.04%).",
+ "fees_bps_round_trip": [
+  0,
+  4,
+  12.5
+ ],
+ "success_rule": "at end_utc, for each hold, counts as working at a fee level only if the lower end of the 95% CI of the average net return per trade is above 0. Nothing changes early."
+}
