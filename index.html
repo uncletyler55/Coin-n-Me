@@ -239,6 +239,11 @@ body:not(.swing) [data-swing]{display:none!important}
     <div id="fwTop" style="font-size:13px"></div>
     <div class="scroll"><table class="ia" id="fwTable"></table></div>
   </div>
+  <div class="card" style="margin-bottom:16px;display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">On-chain check: Uniswap v3 (Ethereum)</h2><span class="mute" style="font-size:13px" id="uniWhen"></span></div>
+    <p class="mute" style="font-size:13px;margin:0">Reads pool prices and the last 15 minutes of swaps straight from Ethereum through public nodes. Read-only: no wallet, nothing is signed or sent. It confirms the Coinbase price the calls use. SOL has no deep Uniswap pool on Ethereum, so it isn't checked here. Prices are in USDC, taken as $1.</p>
+    <div class="scroll"><table class="ia" id="uniTable"></table></div>
+  </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Benchmark: our calls vs the live market</h2><button id="bTune">Auto-tune now</button></div>
     <p class="mute" style="font-size:13px;margin:0">Each 15-minute clock slot, the market's own call is <b class="up">LONG</b> if price closed above where the slot opened and <b class="dn">SHORT</b> if below. Grades are the share of calls that matched (A 90%+, B 80%+, C 70%+, D 60%+, F below). Every slot gets a LONG or SHORT call.</p>
@@ -2561,6 +2566,38 @@ function renderForward(){if(!$('fwTable'))return;document.querySelectorAll('.fwC
   const R=(FW.results||{})[fwCost]||{},f=v=>v==null?'—':(v>=0?'+':'')+v;
   $('fwTable').innerHTML=`<thead><tr><th>Rule</th><th>Net per slot (bps)</th><th>95% range</th><th>Net per trade (bps)</th><th>Direction right</th><th>Trades</th><th>In a trade</th><th>Verdict</th></tr></thead><tbody>${Object.entries(R).map(([k,r])=>`<tr><td style="white-space:normal">${esc(k)}</td><td><b class="${r.net_bps_per_slot>0?'up':r.net_bps_per_slot<0?'dn':''}">${f(r.net_bps_per_slot)}</b></td><td>${r.ci95[0]==null?'—':`${f(r.ci95[0])} to ${f(r.ci95[1])}`}</td><td>${f(r.net_bps_per_trade)}</td><td>${r.direction_right_pct==null?'—':r.direction_right_pct+'%'}</td><td>${r.trades.toLocaleString()}</td><td>${r.coverage_pct}%</td><td>${k==='Cash'?'<span class="mute">benchmark</span>':r.working_so_far?'<b class="up">ahead so far</b>':r.ci95[1]!=null&&r.ci95[1]<0?'<b class="dn">losing</b>':'<span class="mute">not shown yet</span>'}</td></tr>`).join('')}</tbody>`}
 document.addEventListener('click',e=>{const b=e.target.closest('.fwC');if(b){fwCost=b.dataset.c;renderForward()}});
+/* ---- on-chain check: Uniswap v3 pools on Ethereum mainnet, read with public nodes (eth_call / eth_getLogs only; no wallet) ---- */
+const UNI_RPC=['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com','https://1rpc.io/eth'];
+const UNI_POOLS={   // base: which token is the coin (0 = token0, 1 = token1); the other token is USDC
+  ETH:{id:'ethereum',pool:'0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640',name:'USDC/WETH 0.05%',d0:6,d1:18,base:1,ok:25},
+  BTC:{id:'bitcoin',pool:'0x99ac8cA7087fA4A2A1FB6357269965A2014ABc35',name:'WBTC/USDC 0.3%',d0:8,d1:6,base:0,ok:60}};
+const UNI_SWAP='0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67';   // Swap(address,address,int256,int256,uint160,uint128,int24)
+async function ethRpc(method,params){let err='';for(const u of UNI_RPC){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+  if(!r.ok){err=u+' '+r.status;continue}const j=await r.json();if(j.error){err=u+' '+j.error.message;continue}return j.result}catch(e){err=u+' '+e.message}}throw new Error(err)}
+const uniSigned=h=>{let v=BigInt('0x'+h);if(v>=1n<<255n)v-=1n<<256n;return v};
+async function uniRead(){
+  const blk=parseInt(await ethRpc('eth_blockNumber',[]),16),b=await ethRpc('eth_getBlockByNumber',['0x'+blk.toString(16),false]);
+  const out={block:blk,blockTime:parseInt(b.timestamp,16)*1000,at:Date.now(),coins:{}};
+  for(const[sym,p]of Object.entries(UNI_POOLS)){try{
+    const r=await ethRpc('eth_call',[{to:p.pool,data:'0x3850c7bd'},'latest']);   // slot0(): sqrtPriceX96 is the first word
+    const sq=Number(BigInt(r.slice(0,66)))/2**96,t1per0=sq*sq*10**(p.d0-p.d1),price=p.base===0?t1per0:1/t1per0;
+    let buy=0,sell=0,n=0,last=null;   // swaps over the last ~75 blocks (~15 min): USDC into the pool = the coin was bought
+    try{const logs=await ethRpc('eth_getLogs',[{address:p.pool,topics:[UNI_SWAP],fromBlock:'0x'+(blk-75).toString(16),toBlock:'0x'+blk.toString(16)}]);
+      for(const l of logs){const d=l.data.slice(2),a=uniSigned(d.slice(p.base===0?64:0,p.base===0?128:64)),usd=Number(a)/10**(p.base===0?p.d1:p.d0);
+        if(usd>0)buy+=usd;else sell-=usd;n++;last=parseInt(l.blockNumber,16)}}catch(e){n=null}
+    out.coins[sym]={pool:p.pool,name:p.name,price,swaps:n,buyUsd:buy,sellUsd:sell,lastSwapBlock:last};
+  }catch(e){out.coins[sym]={name:p.name,error:String(e.message).slice(0,120)}}}
+  return out}
+let UNI=null,uniAt=0;
+async function loadUni(){if(!onWeb||Date.now()-uniAt<55000)return;uniAt=Date.now();try{UNI=await uniRead();srcLog['Uniswap v3 (Ethereum)']={ok:true,at:Date.now()}}catch(e){srcLog['Uniswap v3 (Ethereum)']={ok:false,at:Date.now(),err:e.message}}renderUni()}
+function renderUni(){if(!$('uniTable'))return;if(!UNI){$('uniWhen').textContent='connecting…';return}
+  const age=Math.round((UNI.at-UNI.blockTime)/1000),fm=v=>v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'k':v.toFixed(0);
+  $('uniWhen').textContent=`block ${UNI.block.toLocaleString()} · ${age}s old at read · ${new Date(UNI.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'})}`;
+  $('uniTable').innerHTML=`<thead><tr><th>Coin</th><th>Pool</th><th>Uniswap</th><th>Coinbase</th><th>Gap</th><th>Check</th><th>Swaps 15m</th><th>Net flow 15m</th></tr></thead><tbody>${Object.entries(UNI.coins).map(([sym,c])=>{
+    if(c.error)return`<tr><td>${sym}</td><td>${esc(c.name)}</td><td colspan="6" class="dn">couldn't read: ${esc(c.error)}</td></tr>`;
+    const cb=nowPx(UNI_POOLS[sym].id),gap=cb?(c.price/cb-1)*1e4:null,okb=UNI_POOLS[sym].ok,net=c.buyUsd-c.sellUsd;
+    const chk=gap==null?'<span class="mute">no Coinbase price</span>':age>180?'<span class="mute">chain data stale</span>':Math.abs(gap)<=okb?'<b class="up">agrees</b>':`<b class="dn">differs > ${okb} bps</b>`;
+    return`<tr><td><b>${sym}</b></td><td><a href="https://etherscan.io/address/${c.pool}" target="_blank" rel="noopener">${esc(c.name)}</a></td><td>$${c.price.toLocaleString(undefined,{maximumFractionDigits:2})}</td><td>${cb?'$'+cb.toLocaleString(undefined,{maximumFractionDigits:2}):'—'}</td><td>${gap==null?'—':(gap>=0?'+':'')+gap.toFixed(1)+' bps'}</td><td>${chk}</td><td>${c.swaps==null?'—':c.swaps}</td><td class="${net>0?'up':net<0?'dn':''}">${c.swaps?(net>=0?'+$':'−$')+fm(Math.abs(net))+` <span class="mute">(${fm(c.buyUsd)} in / ${fm(c.sellUsd)} out)</span>`:'—'}</td></tr>`}).join('')}</tbody>`}
 /* ---- user's own LONG/SHORT calls, graded like the dashboard's and charted ---- */
 const MY_KEY='cld_mycalls_v1';let myCalls=[],myH=null,myF='all',myFH='all';try{myCalls=JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){}
 const saveMy=()=>{try{localStorage.setItem(MY_KEY,JSON.stringify(myCalls.slice(-2000)))}catch(e){}};
@@ -2627,7 +2664,7 @@ function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}try{ren
 
 let busy=false;
 async function refresh(full){if(busy)return;busy=true;cd=TICK;
-  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),syncCloudLearning(),loadSim(),loadForward(),OI.BTC&&!full?null:loadOI()]);tickN++;
+  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),syncCloudLearning(),loadSim(),loadForward(),loadUni(),OI.BTC&&!full?null:loadOI()]);tickN++;
   try{loopTick()}catch(e){console.error(e)}
   try{alertsTick()}catch(e){console.error(e)}
   try{recTick()}catch(e){console.error(e)}

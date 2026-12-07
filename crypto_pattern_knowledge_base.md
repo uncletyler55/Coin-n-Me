@@ -700,3 +700,9 @@ These planted patterns are far cleaner than real markets.
 - Each slot: prediction written ~S+20 s from data up to minute S-1; trade = open of minute S+1 to close of minute S+15; costs 12.5/15/17.5 bps; equal 1/3 per coin.
 - Pass rule: at the end date, lower 95% block-bootstrap bound of net bps per portfolio slot at 12.5 bps > 0. No early stopping or changes.
 - Context: on held-out Oct-Nov data every setting lost after costs and the walk-forward chose cash every day.
+
+## On-chain check (Uniswap v3, Ethereum mainnet), added 2026-12-07
+- Read-only through public nodes (publicnode, llamarpc, 1rpc). Uses only eth_call slot0() and eth_getLogs Swap events; no wallet, nothing is signed.
+- ETH: USDC/WETH 0.05% pool 0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640 (token0 USDC). BTC: WBTC/USDC 0.3% pool 0x99ac8cA7087fA4A2A1FB6357269965A2014ABc35 (token0 WBTC). SOL is not checked: there is no deep pool on Ethereum.
+- Price = (sqrtPriceX96/2^96)^2 * 10^(dec0-dec1) gives token1 per token0. Swap flow over the last 75 blocks (~15 min): USDC into the pool = coin bought.
+- Dashboard panel: the gap to Coinbase counts as agreeing within 25 bps (ETH) or 60 bps (BTC). The cloud saves each pre-slot reading to data/onchain/uniswap_YYYY-MM.csv for later learning.

@@ -101,6 +101,15 @@ async function snapshot(E) {
       Math.round(buy), Math.round(sell), buy + sell ? ((buy - sell) / (buy + sell)).toFixed(4) : '', cover.toFixed(2), o ? o.oi : '', o ? o.px : '', f ? f.r8.toFixed(7) : ''].join(','));
   }
   fs.appendFileSync(SCSV, rows.join('\n') + '\n');
+  // on-chain check: Uniswap v3 pool prices and 15-min swap flow on Ethereum (read-only), next to the Coinbase price
+  try { const U = await E.uniRead(), UCSV = path.join(DIR, 'onchain', `uniswap_${new Date(S).toISOString().slice(0, 7)}.csv`);
+    fs.mkdirSync(path.dirname(UCSV), { recursive: true });
+    if (!fs.existsSync(UCSV)) fs.writeFileSync(UCSV, 'slot_utc,slot_ms,coin,taken_utc,block,block_utc,pool,uniswap_price,coinbase_price,gap_bps,swaps_15m,buy_usd_15m,sell_usd_15m\n');
+    const ur = Object.entries(U.coins).filter(([, c]) => !c.error).map(([sym, c]) => { const id = E.UNI_POOLS[sym].id, st = E.bookStats(id), cb = st && st.bb && st.ba ? (st.bb + st.ba) / 2 : E.nowPx(id);   // Coinbase order-book mid
+      return [new Date(S).toISOString().slice(0, 16) + 'Z', S, sym, new Date(U.at).toISOString().slice(0, 19) + 'Z', U.block, new Date(U.blockTime).toISOString().slice(0, 19) + 'Z', c.pool,
+        c.price.toFixed(2), cb ? cb.toFixed(2) : '', cb ? ((c.price / cb - 1) * 1e4).toFixed(1) : '', c.swaps ?? '', Math.round(c.buyUsd), Math.round(c.sellUsd)].join(','); });
+    if (ur.length) fs.appendFileSync(UCSV, ur.join('\n') + '\n'); console.log(`uniswap check saved: ${ur.length}`);
+  } catch (e) { console.error('uniswap check failed', e.message); }
   console.log(`pre-slot readings for ${new Date(S).toISOString().slice(11, 16)}Z saved: ${rows.length}`);
 }
 
@@ -108,7 +117,7 @@ async function snapshot(E) {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
