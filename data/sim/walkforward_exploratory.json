@@ -1,0 +1,1033 @@
+{
+ "label": "EXPLORATORY (original dates reused)",
+ "from": "2026-12-01 00:00",
+ "to": "2026-12-07 01:15",
+ "results": {
+  "12.5 bps": {
+   "cash": {
+    "slots": 581,
+    "net_bps_per_slot": 0.0,
+    "ci95_slot_block_bootstrap": [
+     0.0,
+     0.0
+    ],
+    "ci95_slot_newey_west": [
+     0.0,
+     0.0
+    ],
+    "trades": 0,
+    "net_bps_per_trade": null,
+    "ci95_trade_block_bootstrap": null,
+    "coverage_pct": 0.0
+   },
+   "ungated fade 5 min": {
+    "slots": 581,
+    "net_bps_per_slot": -9.886,
+    "ci95_slot_block_bootstrap": [
+     -14.455,
+     -5.406
+    ],
+    "ci95_slot_newey_west": [
+     -14.268,
+     -5.504
+    ],
+    "trades": 1727,
+    "net_bps_per_trade": -9.98,
+    "ci95_trade_block_bootstrap": [
+     -14.58,
+     -5.45
+    ],
+    "coverage_pct": 99.08
+   },
+   "pre-specified 5/55, tau 0.25%": {
+    "slots": 581,
+    "net_bps_per_slot": -2.354,
+    "ci95_slot_block_bootstrap": [
+     -4.839,
+     0.489
+    ],
+    "ci95_slot_newey_west": [
+     -5.081,
+     0.373
+    ],
+    "trades": 656,
+    "net_bps_per_trade": -6.25,
+    "ci95_trade_block_bootstrap": [
+     -13.48,
+     1.24
+    ],
+    "coverage_pct": 37.64
+   },
+   "walk-forward selected": {
+    "slots": 581,
+    "net_bps_per_slot": 0.247,
+    "ci95_slot_block_bootstrap": [
+     -1.13,
+     1.96
+    ],
+    "ci95_slot_newey_west": [
+     -1.237,
+     1.731
+    ],
+    "trades": 232,
+    "net_bps_per_trade": 1.85,
+    "ci95_trade_block_bootstrap": [
+     -10.14,
+     13.69
+    ],
+    "coverage_pct": 13.31,
+    "picks": [
+     {
+      "test_day": "2026-12-01",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 191
+     },
+     {
+      "test_day": "2026-12-02",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 287
+     },
+     {
+      "test_day": "2026-12-03",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 383
+     },
+     {
+      "test_day": "2026-12-04",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 479
+     },
+     {
+      "test_day": "2026-12-05",
+      "chosen": {
+       "L": 10,
+       "T": 30,
+       "tau_pct": 0.25
+      },
+      "validation_J_bps": 0.06,
+      "validation_slots": 575
+     },
+     {
+      "test_day": "2026-12-06",
+      "chosen": {
+       "L": 10,
+       "T": 30,
+       "tau_pct": 0.25
+      },
+      "validation_J_bps": 0.94,
+      "validation_slots": 671
+     },
+     {
+      "test_day": "2026-12-07",
+      "chosen": {
+       "L": 10,
+       "T": 30,
+       "tau_pct": 0.25
+      },
+      "validation_J_bps": 0.275,
+      "validation_slots": 767
+     }
+    ]
+   },
+   "grid_in_sample": [
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": 0.748,
+     "trades": 558,
+     "net_bps_per_trade": 2.34
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": 0.58,
+     "trades": 552,
+     "net_bps_per_trade": 1.83
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": 0.371,
+     "trades": 420,
+     "net_bps_per_trade": 1.54
+    },
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -0.206,
+     "trades": 679,
+     "net_bps_per_trade": -0.53
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -0.462,
+     "trades": 732,
+     "net_bps_per_trade": -1.1
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -0.516,
+     "trades": 602,
+     "net_bps_per_trade": -1.49
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -0.952,
+     "trades": 693,
+     "net_bps_per_trade": -2.39
+    },
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -1.295,
+     "trades": 803,
+     "net_bps_per_trade": -2.81
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -1.331,
+     "trades": 546,
+     "net_bps_per_trade": -4.25
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -1.392,
+     "trades": 380,
+     "net_bps_per_trade": -6.39
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -1.402,
+     "trades": 414,
+     "net_bps_per_trade": -5.9
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -1.621,
+     "trades": 792,
+     "net_bps_per_trade": -3.57
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -1.625,
+     "trades": 640,
+     "net_bps_per_trade": -4.43
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -1.763,
+     "trades": 585,
+     "net_bps_per_trade": -5.25
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -1.904,
+     "trades": 557,
+     "net_bps_per_trade": -5.96
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -1.964,
+     "trades": 495,
+     "net_bps_per_trade": -6.91
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -2.086,
+     "trades": 727,
+     "net_bps_per_trade": -5.0
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -2.094,
+     "trades": 680,
+     "net_bps_per_trade": -5.37
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -2.111,
+     "trades": 497,
+     "net_bps_per_trade": -7.4
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -2.354,
+     "trades": 656,
+     "net_bps_per_trade": -6.25
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -2.567,
+     "trades": 808,
+     "net_bps_per_trade": -5.54
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -2.711,
+     "trades": 728,
+     "net_bps_per_trade": -6.49
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -2.73,
+     "trades": 789,
+     "net_bps_per_trade": -6.03
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -2.957,
+     "trades": 623,
+     "net_bps_per_trade": -8.27
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -3.219,
+     "trades": 667,
+     "net_bps_per_trade": -8.41
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -3.291,
+     "trades": 785,
+     "net_bps_per_trade": -7.31
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -3.73,
+     "trades": 731,
+     "net_bps_per_trade": -8.89
+    }
+   ]
+  },
+  "15.0 bps": {
+   "cash": {
+    "slots": 581,
+    "net_bps_per_slot": 0.0,
+    "ci95_slot_block_bootstrap": [
+     0.0,
+     0.0
+    ],
+    "ci95_slot_newey_west": [
+     0.0,
+     0.0
+    ],
+    "trades": 0,
+    "net_bps_per_trade": null,
+    "ci95_trade_block_bootstrap": null,
+    "coverage_pct": 0.0
+   },
+   "ungated fade 5 min": {
+    "slots": 581,
+    "net_bps_per_slot": -12.363,
+    "ci95_slot_block_bootstrap": [
+     -16.934,
+     -7.894
+    ],
+    "ci95_slot_newey_west": [
+     -16.747,
+     -7.979
+    ],
+    "trades": 1727,
+    "net_bps_per_trade": -12.48,
+    "ci95_trade_block_bootstrap": [
+     -17.08,
+     -7.95
+    ],
+    "coverage_pct": 99.08
+   },
+   "pre-specified 5/55, tau 0.25%": {
+    "slots": 581,
+    "net_bps_per_slot": -3.295,
+    "ci95_slot_block_bootstrap": [
+     -5.767,
+     -0.488
+    ],
+    "ci95_slot_newey_west": [
+     -5.999,
+     -0.59
+    ],
+    "trades": 656,
+    "net_bps_per_trade": -8.75,
+    "ci95_trade_block_bootstrap": [
+     -15.98,
+     -1.26
+    ],
+    "coverage_pct": 37.64
+   },
+   "walk-forward selected": {
+    "slots": 581,
+    "net_bps_per_slot": -0.875,
+    "ci95_slot_block_bootstrap": [
+     -1.826,
+     -0.111
+    ],
+    "ci95_slot_newey_west": [
+     -1.579,
+     -0.17
+    ],
+    "trades": 106,
+    "net_bps_per_trade": -14.38,
+    "ci95_trade_block_bootstrap": [
+     -18.86,
+     -10.47
+    ],
+    "coverage_pct": 6.08,
+    "picks": [
+     {
+      "test_day": "2026-12-01",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 191
+     },
+     {
+      "test_day": "2026-12-02",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 287
+     },
+     {
+      "test_day": "2026-12-03",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 383
+     },
+     {
+      "test_day": "2026-12-04",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 479
+     },
+     {
+      "test_day": "2026-12-05",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 575
+     },
+     {
+      "test_day": "2026-12-06",
+      "chosen": {
+       "L": 10,
+       "T": 30,
+       "tau_pct": 0.25
+      },
+      "validation_J_bps": 0.23,
+      "validation_slots": 671
+     },
+     {
+      "test_day": "2026-12-07",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 767
+     }
+    ]
+   },
+   "grid_in_sample": [
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -0.053,
+     "trades": 558,
+     "net_bps_per_trade": -0.16
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -0.212,
+     "trades": 552,
+     "net_bps_per_trade": -0.67
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -0.231,
+     "trades": 420,
+     "net_bps_per_trade": -0.96
+    },
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -1.18,
+     "trades": 679,
+     "net_bps_per_trade": -3.03
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -1.38,
+     "trades": 602,
+     "net_bps_per_trade": -3.99
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -1.512,
+     "trades": 732,
+     "net_bps_per_trade": -3.6
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -1.938,
+     "trades": 380,
+     "net_bps_per_trade": -8.89
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -1.946,
+     "trades": 693,
+     "net_bps_per_trade": -4.89
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -1.996,
+     "trades": 414,
+     "net_bps_per_trade": -8.4
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -2.114,
+     "trades": 546,
+     "net_bps_per_trade": -6.75
+    },
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -2.447,
+     "trades": 803,
+     "net_bps_per_trade": -5.31
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -2.543,
+     "trades": 640,
+     "net_bps_per_trade": -6.93
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -2.603,
+     "trades": 585,
+     "net_bps_per_trade": -7.75
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -2.674,
+     "trades": 495,
+     "net_bps_per_trade": -9.41
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -2.703,
+     "trades": 557,
+     "net_bps_per_trade": -8.46
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -2.757,
+     "trades": 792,
+     "net_bps_per_trade": -6.07
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -2.824,
+     "trades": 497,
+     "net_bps_per_trade": -9.9
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -3.069,
+     "trades": 680,
+     "net_bps_per_trade": -7.87
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -3.128,
+     "trades": 727,
+     "net_bps_per_trade": -7.5
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -3.295,
+     "trades": 656,
+     "net_bps_per_trade": -8.75
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -3.726,
+     "trades": 808,
+     "net_bps_per_trade": -8.04
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -3.755,
+     "trades": 728,
+     "net_bps_per_trade": -8.99
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -3.851,
+     "trades": 623,
+     "net_bps_per_trade": -10.77
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -3.861,
+     "trades": 789,
+     "net_bps_per_trade": -8.53
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -4.176,
+     "trades": 667,
+     "net_bps_per_trade": -10.91
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -4.417,
+     "trades": 785,
+     "net_bps_per_trade": -9.81
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -4.779,
+     "trades": 731,
+     "net_bps_per_trade": -11.39
+    }
+   ]
+  },
+  "17.5 bps": {
+   "cash": {
+    "slots": 581,
+    "net_bps_per_slot": 0.0,
+    "ci95_slot_block_bootstrap": [
+     0.0,
+     0.0
+    ],
+    "ci95_slot_newey_west": [
+     0.0,
+     0.0
+    ],
+    "trades": 0,
+    "net_bps_per_trade": null,
+    "ci95_trade_block_bootstrap": null,
+    "coverage_pct": 0.0
+   },
+   "ungated fade 5 min": {
+    "slots": 581,
+    "net_bps_per_slot": -14.84,
+    "ci95_slot_block_bootstrap": [
+     -19.415,
+     -10.376
+    ],
+    "ci95_slot_newey_west": [
+     -19.225,
+     -10.455
+    ],
+    "trades": 1727,
+    "net_bps_per_trade": -14.98,
+    "ci95_trade_block_bootstrap": [
+     -19.58,
+     -10.45
+    ],
+    "coverage_pct": 99.08
+   },
+   "pre-specified 5/55, tau 0.25%": {
+    "slots": 581,
+    "net_bps_per_slot": -4.236,
+    "ci95_slot_block_bootstrap": [
+     -6.688,
+     -1.467
+    ],
+    "ci95_slot_newey_west": [
+     -6.92,
+     -1.552
+    ],
+    "trades": 656,
+    "net_bps_per_trade": -11.25,
+    "ci95_trade_block_bootstrap": [
+     -18.48,
+     -3.76
+    ],
+    "coverage_pct": 37.64
+   },
+   "walk-forward selected": {
+    "slots": 581,
+    "net_bps_per_slot": 0.0,
+    "ci95_slot_block_bootstrap": [
+     0.0,
+     0.0
+    ],
+    "ci95_slot_newey_west": [
+     0.0,
+     0.0
+    ],
+    "trades": 0,
+    "net_bps_per_trade": null,
+    "ci95_trade_block_bootstrap": null,
+    "coverage_pct": 0.0,
+    "picks": [
+     {
+      "test_day": "2026-12-01",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 191
+     },
+     {
+      "test_day": "2026-12-02",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 287
+     },
+     {
+      "test_day": "2026-12-03",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 383
+     },
+     {
+      "test_day": "2026-12-04",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 479
+     },
+     {
+      "test_day": "2026-12-05",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 575
+     },
+     {
+      "test_day": "2026-12-06",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 671
+     },
+     {
+      "test_day": "2026-12-07",
+      "chosen": "cash",
+      "validation_J_bps": 0.0,
+      "validation_slots": 767
+     }
+    ]
+   },
+   "grid_in_sample": [
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -0.834,
+     "trades": 420,
+     "net_bps_per_trade": -3.46
+    },
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -0.853,
+     "trades": 558,
+     "net_bps_per_trade": -2.66
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -1.004,
+     "trades": 552,
+     "net_bps_per_trade": -3.17
+    },
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -2.154,
+     "trades": 679,
+     "net_bps_per_trade": -5.53
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -2.243,
+     "trades": 602,
+     "net_bps_per_trade": -6.49
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -2.483,
+     "trades": 380,
+     "net_bps_per_trade": -11.39
+    },
+    {
+     "L": 10,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -2.562,
+     "trades": 732,
+     "net_bps_per_trade": -6.1
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.4,
+     "J_bps": -2.59,
+     "trades": 414,
+     "net_bps_per_trade": -10.9
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -2.897,
+     "trades": 546,
+     "net_bps_per_trade": -9.25
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -2.94,
+     "trades": 693,
+     "net_bps_per_trade": -7.39
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.4,
+     "J_bps": -3.384,
+     "trades": 495,
+     "net_bps_per_trade": -11.91
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -3.442,
+     "trades": 585,
+     "net_bps_per_trade": -10.25
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.4,
+     "J_bps": -3.461,
+     "trades": 640,
+     "net_bps_per_trade": -9.43
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -3.502,
+     "trades": 557,
+     "net_bps_per_trade": -10.96
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.25,
+     "J_bps": -3.537,
+     "trades": 497,
+     "net_bps_per_trade": -12.4
+    },
+    {
+     "L": 10,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -3.599,
+     "trades": 803,
+     "net_bps_per_trade": -7.81
+    },
+    {
+     "L": 10,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -3.893,
+     "trades": 792,
+     "net_bps_per_trade": -8.57
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -4.044,
+     "trades": 680,
+     "net_bps_per_trade": -10.37
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.25,
+     "J_bps": -4.171,
+     "trades": 727,
+     "net_bps_per_trade": -10.0
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -4.236,
+     "trades": 656,
+     "net_bps_per_trade": -11.25
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.25,
+     "J_bps": -4.744,
+     "trades": 623,
+     "net_bps_per_trade": -13.27
+    },
+    {
+     "L": 5,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -4.799,
+     "trades": 728,
+     "net_bps_per_trade": -11.49
+    },
+    {
+     "L": 5,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -4.885,
+     "trades": 808,
+     "net_bps_per_trade": -10.54
+    },
+    {
+     "L": 3,
+     "T": 90,
+     "tau_pct": 0.1,
+     "J_bps": -4.993,
+     "trades": 789,
+     "net_bps_per_trade": -11.03
+    },
+    {
+     "L": 3,
+     "T": 30,
+     "tau_pct": 0.1,
+     "J_bps": -5.132,
+     "trades": 667,
+     "net_bps_per_trade": -13.41
+    },
+    {
+     "L": 5,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -5.543,
+     "trades": 785,
+     "net_bps_per_trade": -12.31
+    },
+    {
+     "L": 3,
+     "T": 55,
+     "tau_pct": 0.1,
+     "J_bps": -5.827,
+     "trades": 731,
+     "net_bps_per_trade": -13.89
+    }
+   ]
+  }
+ },
+ "data_from": "2026-11-29 00:15",
+ "test_days": 7
+}
