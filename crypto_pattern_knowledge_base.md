@@ -829,3 +829,25 @@ What our data says (4-hour candles built from 1-minute data; Apr–Sep found / O
 - Overbought/oversold (30-min move ≥ +2 sd / ≤ −2 sd): a minute is a spike 30.5% / 25.3% of the time when overbought and 30.6% / 32.5% when oversold, vs 13.3% / 12.5% normally. Spikes come with stretched prices.
 - Does a spike at a stretched price mark the turn? Next 15 min turned back: overbought + spike 51.7% / 57.0% vs no spike 52.0% / 54.8%; oversold + spike 58.5% / 55.8% vs no spike 56.9% / 51.3%. Mixed; average move about −5 to +3 bps. The spike doesn't reliably add to the stretched-move turn signal.
 - Dashboard: the volume panel shows spikes today vs typical by this time, spikes this hour vs typical, and the latest spikes with size, direction and an overbought/oversold tag.
+
+## Video 11: Starting over with $1,000: swing trading, trend + volume, sizing and cutting losers
+What the video says (a 22-year stock trader; daily charts):
+- [VIDEO 11] Swing trade, don't day trade: 30–60 minutes a day on daily charts. Judge results in percent, not dollars; the same process scales with the account.
+- [VIDEO 11] Chart: 25/50/100/200-day moving averages, a trend indicator (his own) and volume vs its 30-day average. Trade in the trend indicator's "sweet spot" (the trend turning from oversold through the middle); start trades early in a move ("the runway"), don't chase moves that already ran.
+- [VIDEO 11] Volume = fuel: a move needs volume behind it; watch volume come back toward its average for a turn. Watch engulfing candles and long wicks (reversals within the day).
+- [VIDEO 11] Pick stocks with beta about 1.5–1.75: enough movement to profit, not 3x-levered chaos. Keep a short watchlist (5 names) and learn how they behave. Stay out over earnings.
+- [VIDEO 11] Risk: no more than 20% of the account in one trade (5 positions). Stop: 3–5% trailing (or none on slow daily swings). Expect to lose 30–40% of trades; cut losers early when the trend turns; let winners run (example: planned 5–8%, made ~27%).
+- [VIDEO 11] Second half promotes a Patreon community and a paid course.
+
+How it maps to our coins [ADDED]:
+- Sizing: 20% per trade on $10,000 = $2,000. BTC, ETH and SOL move together ~72% of slots, so three same-way calls behave like one position.
+- Losing 30–40% of trades is normal; our best-tested calls are right ~52–53%, so long losing streaks are expected.
+- "Follow the trend / volume confirms" doesn't hold on our coins at 15 minutes to 1 week (trend following lost; volume predicts size, not direction). Beta and earnings rules are for stocks.
+
+Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr–Sep pick, Oct–Dec check) [ADDED]:
+- Trades: the app's key-swing calls: a slot opens after a 30-minute move ≥ 2 sd (of 30-min moves at slot starts over the prior 7 days); fade it, entering at the 2nd minute's open. 2,618 trades (Apr–Sep) / 1,086 (Oct–Dec).
+- Exits: trailing stop 0.25%, 0.5%, 1%, 3% or none; maximum hold 15 min, 1 h or 4 h. Checked minute by minute; a minute's low (high) is checked against the stop before its high (low) can raise the trail. Fee 0.125% per round trip (0.04% limit-order what-if).
+- Result: no setup made money after 0.125% fees in either period. Best on Apr–Sep: 4-hour hold, no stop, +4.8 bps gross / −7.7 bps net per trade; on Oct–Dec the same setup made +8.2 gross / −4.3 net.
+- Trailing stops did cap the losers (0.25% trail: average loss −15.5 bps vs −33 bps with no stop at 15 min), but they also cut the winners and the win rate fell to ~37–44%, so the gross edge stayed near zero (−0.9 to +3.3 bps).
+- At the 0.04% limit-order fee the 4-hour, no-stop version came out +0.8 / +4.2 bps per trade: small, and only if limit orders reliably fill.
+- Conclusion: capping losses doesn't turn the key-swing calls profitable after fees; the small edge is in direction, not in the shape of the wins and losses. The 4-hour hold had the largest gross move and is the only one worth watching.
