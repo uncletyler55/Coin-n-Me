@@ -1,0 +1,35 @@
+name: Download held-out 1-minute history (one-off)
+
+# Downloads older 1-minute candles into data/archive_1m/ for out-of-sample checks.
+# The dashboard and the weekly simulation never read this folder.
+on:
+  workflow_dispatch:
+    inputs:
+      from: { description: "First UTC day (YYYY-MM-DD)", required: true, default: "2026-10-01" }
+      to:   { description: "Last UTC day (YYYY-MM-DD)",  required: true, default: "2026-11-28" }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: node tools/fetch_archive.js "${{ inputs.from }}" "${{ inputs.to }}"
+      - name: Save to the repo
+        run: |
+          git config user.name "crypto-collector[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/archive_1m
+          git diff --cached --quiet && exit 0
+          git commit -q -m "archive: 1-minute candles ${{ inputs.from }} to ${{ inputs.to }} (held out)"
+          for i in 1 2 3 4 5; do git pull -q --rebase --autostash && git push -q && exit 0; sleep 10; done
+          exit 1
