@@ -48,16 +48,16 @@ function loadLocal() {   // all recorded 1-minute candles: minute -> [open, clos
   for (const sub of ['archive_1m', 'candles_1m']) {
     const d = path.join(ROOT, 'data', sub); if (!fs.existsSync(d)) continue;
     for (const f of fs.readdirSync(d).sort()) { const c = f.split('_')[0]; if (!out[c] || !f.endsWith('.csv')) continue;
-      const lines = fs.readFileSync(path.join(d, f), 'utf8').split('\n'), h = lines[0].split(','), io = h.indexOf('open'), ic = h.indexOf('close'), iv = h.indexOf('volume');
+      const lines = fs.readFileSync(path.join(d, f), 'utf8').split('\n'), h = lines[0].split(','), io = h.indexOf('open'), ic = h.indexOf('close'), iv = h.indexOf('volume'), ih = h.indexOf('high'), il = h.indexOf('low');
       for (const line of lines.slice(1)) { const x = line.split(','); if (x.length <= ic) continue;
-        const t = Date.parse(x[0].slice(0, 19) + 'Z') / MIN; if (t) out[c].set(t, [+x[io], +x[ic], iv >= 0 ? +x[iv] : 0]); } } }
+        const t = Date.parse(x[0].slice(0, 19) + 'Z') / MIN; if (t) out[c].set(t, [+x[io], +x[ic], iv >= 0 ? +x[iv] : 0, ih >= 0 ? +x[ih] : Math.max(+x[io], +x[ic]), il >= 0 ? +x[il] : Math.min(+x[io], +x[ic])]); } } }
   return out;
 }
 async function fetchRecent(c, map, from) {   // newest candles from Coinbase (only closed minutes are kept)
   const now = Math.floor(Date.now() / MIN);
   for (let a = from; a < now; a += 300) { const b = Math.min(a + 300, now);
     for (let k = 0; k < 3; k++) { try { const r = await fetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${PIDS[c]}/candles?start=${a * 60}&end=${b * 60}&granularity=ONE_MINUTE`);
-      if (r.ok) { for (const x of (await r.json()).candles || []) { const t = +x.start / 60; if (t < now) map.set(t, [+x.open, +x.close, +x.volume]); } break; } } catch (e) {} await sleep(800); }
+      if (r.ok) { for (const x of (await r.json()).candles || []) { const t = +x.start / 60; if (t < now) map.set(t, [+x.open, +x.close, +x.volume, +x.high, +x.low]); } break; } } catch (e) {} await sleep(800); }
     await sleep(150); }
 }
 
@@ -124,6 +124,41 @@ function addendum2() {
 }
 function volSides(m, S) { let up = 0, dn = 0, n = 0; for (let t = S - 15; t <= S - 1; t++) { const x = m.get(t); if (!x) continue; n++; const usd = (x[2] || 0) * x[1]; if (x[1] > x[0]) up += usd; else if (x[1] < x[0]) dn += usd; } return n >= 13 ? { up, dn } : null; }
 
+/* ---------- addendum 3: "Stuck in a box" on 1-hour candles (Video 9), registered separately; trades with a stop and a target ---------- */
+const ADD3 = path.join(DIR, 'addendum_3_box.json'), ADD3_RULE = 'Stuck in a box (1-hour)', BOX_FEE = 0.00125, BOX_MAX_MIN = 72 * 60;
+function addendum3() {
+  if (fs.existsSync(ADD3)) return JSON.parse(fs.readFileSync(ADD3, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-06-07T20:00:00.000Z',
+    rule: 'At each UTC hour, for the hour that just closed: it breaks the lowest low (highest high) of the 24 hours before it but closes back inside, as a bullish (bearish) candle closing in the top (bottom) 30% of its range; and the 24-hour range (high-low)/close is at or below its median over the previous 30 days (a box). Then LONG (SHORT).',
+    trade: 'prediction written ~20 s after the hour; enter at the open of the 2nd minute; stop 0.05% beyond the signal hour\'s wick; target the other side of the prior 24-hour range; checked minute by minute (stop counted first if both hit in the same minute); closed at market after 72 hours. Trades whose entry is not between stop and target are void.',
+    backtest: '1-hour candles: Apr-Sep 174 trades, won 29.9%, +0.09R before fees, -0.12R after; Oct-Dec 34 trades, won 41.2%, +0.45R before, +0.24R after. Not significant.',
+    fee_round_trip: '0.125%, counted in R (fee x entry / risk)',
+    success_rule: 'at end_utc, counts as working only if the lower end of the 95% CI of the average R per trade after fees is above 0. Nothing changes early.' };
+  fs.writeFileSync(ADD3, JSON.stringify(a, null, 1)); return a;
+}
+function hourBar(m, h0) { let o = null, hi = -Infinity, lo = Infinity, c = null, n = 0;
+  for (let t = h0; t < h0 + 60; t++) { const x = m.get(t); if (!x) continue; if (o == null) o = x[0]; c = x[1]; hi = Math.max(hi, x[3]); lo = Math.min(lo, x[4]); n++; }
+  return n >= 50 ? { o, h: hi, l: lo, c } : null; }
+function boxSignal(m, H0) {   // H0 = first minute of the hour that just closed
+  const bars = []; for (let i = 0; i <= 31 * 24 + 24; i++) bars.push(hourBar(m, H0 - 60 * i));
+  const width = j => { let lo = Infinity, hi = -Infinity, k = 0; for (let i = j + 1; i <= j + 24; i++) { const b = bars[i]; if (!b) continue; k++; lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); } return k >= 20 && bars[j] ? { lo, hi, w: (hi - lo) / bars[j].c } : null; };
+  const b = bars[0], cur = width(0); if (!b || !cur || !(b.h > b.l)) return null;
+  const ws = []; for (let j = 1; j <= 720; j++) { const x = width(j); if (x) ws.push(x.w); } if (ws.length < 168) return null;
+  ws.sort((a, c) => a - c); const med = ws[ws.length >> 1]; if (!(cur.w <= med)) return null;
+  const rng = b.h - b.l;
+  if (b.l < cur.lo && b.c > cur.lo && b.c > b.o && b.c - b.l >= 0.7 * rng) return { pos: 1, stop: b.l * 0.9995, target: cur.hi };
+  if (b.h > cur.hi && b.c < cur.hi && b.c < b.o && b.h - b.c >= 0.7 * rng) return { pos: -1, stop: b.h * 1.0005, target: cur.lo };
+  return null; }
+function scoreBox(m, Smin, pos, stop, target, nowMin) {
+  const ex = m.get(Smin + 1); if (!ex) return Smin + 2 <= nowMin ? { status: 'void' } : { status: 'open' }; const e = ex[0];
+  if (!(pos === 1 ? stop < e && e < target : target < e && e < stop)) return { status: 'void' };
+  const risk = Math.abs(e - stop), feeR = BOX_FEE * e / risk; let last = null;
+  for (let t = Smin + 1; t <= Math.min(nowMin - 1, Smin + BOX_MAX_MIN); t++) { const x = m.get(t); if (!x) continue; last = x;
+    const hs = pos === 1 ? x[4] <= stop : x[3] >= stop, ht = pos === 1 ? x[3] >= target : x[4] <= target;
+    if (hs) return { status: 'closed', R: -1, feeR, how: 'stop' }; if (ht) return { status: 'closed', R: Math.abs(target - e) / risk, feeR, how: 'target' }; }
+  if (nowMin - 1 >= Smin + BOX_MAX_MIN && last) return { status: 'closed', R: pos * (last[1] - e) / risk, feeR, how: '72h' };
+  return { status: 'open' }; }
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -156,6 +191,10 @@ function volSides(m, S) { let up = 0, dn = 0, n = 0; for (let t = S - 15; t <= S
     { const A1 = addendum1(), e = etParts(Sms);
       if (Sms >= Date.parse(A1.start_utc) - SLOT && Sms < Date.parse(A1.end_utc) && e.h === 15 && e.m === 0 && !['Sat', 'Sun'].includes(e.wd))
         for (const c of COINS) if (!have.has(Sms + '|' + c + '|' + ADD1_RULE)) rows.push([su, Sms, c, ADD1_RULE, 1, made, 'hold 60 min'].join(',')); }
+    { const A3 = addendum3();
+      if (Sms % 3600000 === 0 && Sms >= Date.parse(A3.start_utc) - SLOT && Sms < Date.parse(A3.end_utc))
+        for (const c of COINS) { if (have.has(Sms + '|' + c + '|' + ADD3_RULE)) continue; let sg = null; try { sg = boxSignal(cd[c], S - 60); } catch (e) {}
+          if (sg) rows.push([su, Sms, c, ADD3_RULE, sg.pos, made, `stop ${sg.stop.toPrecision(8)} target ${sg.target.toPrecision(8)}`].join(',')); } }
     if (rows.length) fs.appendFileSync(PRED, rows.join('\n') + '\n');
     preds = readPred();
   }
@@ -187,7 +226,17 @@ function volSides(m, S) { let up = 0, dn = 0, n = 0; for (let t = S - 15; t <= S
     for (const fee of A1.costs_bps_round_trip) { const x = days.map(v => v - fee), m = x.length ? x.reduce((a, b) => a + b, 0) / x.length : null;
       const sd = x.length > 1 ? Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1)) : null, se = sd != null ? sd / Math.sqrt(x.length) : null;
       res[fee + ' bps'] = { mean_daily_net_bps: m == null ? null : +m.toFixed(2), ci95: se == null ? [null, null] : [+(m - 1.96 * se).toFixed(2), +(m + 1.96 * se).toFixed(2)], working_so_far: se != null && m - 1.96 * se > 0 }; }
-    out.addenda = { [ADD1_RULE]: { registered_utc: A1.registered_utc, end_utc: A1.end_utc, weekdays_scored: days.length, trades: n, up_pct: n ? +(100 * wins / n).toFixed(1) : null, results: res } }; }
+    out.addenda = { ...(out.addenda || {}), [ADD1_RULE]: { registered_utc: A1.registered_utc, end_utc: A1.end_utc, weekdays_scored: days.length, trades: n, up_pct: n ? +(100 * wins / n).toFixed(1) : null, results: res } }; }
+  { const A3 = addendum3(), done = [], open = []; let voids = 0;
+    for (const p of preds) { if (p.rule !== ADD3_RULE) continue; const mm = /stop ([\d.e+-]+) target ([\d.e+-]+)/.exec(p.detail); if (!mm) continue;
+      const r = scoreBox(cd[p.coin], p.S / MIN, p.pos, +mm[1], +mm[2], nowMin); if (r.status === 'void') voids++; else if (r.status === 'open') open.push(p.coin + ' ' + p.slot_utc); else done.push(r); }
+    const R = done.map(x => x.R), N = done.map(x => x.R - x.feeR), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+    const mN = mean(N), sd = N.length > 1 ? Math.sqrt(N.reduce((a, b) => a + (b - mN) ** 2, 0) / (N.length - 1)) : null, se = sd != null ? sd / Math.sqrt(N.length) : null;
+    out.addenda = out.addenda || {};
+    out.addenda[ADD3_RULE] = { registered_utc: A3.registered_utc, end_utc: A3.end_utc, trades_closed: done.length, trades_open: open.length, open_now: open, void: voids,
+      won_pct: done.length ? +(100 * done.filter(x => x.R > 0).length / done.length).toFixed(1) : null,
+      avg_R_before_fees: R.length ? +mean(R).toFixed(3) : null, avg_R_after_fees: mN == null ? null : +mN.toFixed(3),
+      ci95_after_fees: se == null ? [null, null] : [+(mN - 1.96 * se).toFixed(3), +(mN + 1.96 * se).toFixed(3)], working_so_far: se != null && mN - 1.96 * se > 0 }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

@@ -784,3 +784,10 @@ What our data says (1-hour candles built from 1-minute data; Apr–Sep found / O
 - 3. Stuck in a box: 174 / 34 trades, won 29.9% / 41.2%, average +0.09R / +0.45R before fees and −0.12R / +0.24R after (t −0.87 / +0.75). The only one with a positive average, but it flips sign after fees and isn't statistically different from zero. Worth watching, not proven.
 - Fees take 0.08–0.19R per trade here because the stops are tight (median fee 13–19% of the risk for strategies 1 and 3), so tight-stop swing setups need a large edge.
 - In the app: nothing new switched on. Swing mode keeps its existing pullback method.
+
+## Forward test addendum 3: "Stuck in a box" (1-hour), registered 2026-12-07 18:21 UTC
+- File: data/forward/addendum_3_box.json. Runs to 2027-06-07; checked at every UTC hour for BTC, ETH and SOL.
+- Signal on the hour that just closed: false break of the prior 24-hour low (high), closing back inside as a strong candle (top/bottom 30% of its range), while the 24-hour range is at or below its 30-day median.
+- Trade: enter at the open of the 2nd minute after the hour; stop 0.05% beyond the signal hour's wick; target the other side of the 24-hour range; checked minute by minute; closed after 72 hours. Scored in R, before and after the 0.125% fee.
+- The live code was replayed over Oct–Dec before registering: 34 trades, 41.2% won, +0.45R before / +0.24R after fees, matching the backtest.
+- Pass rule: lower end of the 95% CI of average R after fees above 0 at the end date.

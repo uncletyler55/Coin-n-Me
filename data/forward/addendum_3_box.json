@@ -1,0 +1,10 @@
+{
+ "registered_utc": "2026-12-07T18:21:11.838Z",
+ "start_utc": "2026-12-07T18:21:11.843Z",
+ "end_utc": "2027-06-07T20:00:00.000Z",
+ "rule": "At each UTC hour, for the hour that just closed: it breaks the lowest low (highest high) of the 24 hours before it but closes back inside, as a bullish (bearish) candle closing in the top (bottom) 30% of its range; and the 24-hour range (high-low)/close is at or below its median over the previous 30 days (a box). Then LONG (SHORT).",
+ "trade": "prediction written ~20 s after the hour; enter at the open of the 2nd minute; stop 0.05% beyond the signal hour's wick; target the other side of the prior 24-hour range; checked minute by minute (stop counted first if both hit in the same minute); closed at market after 72 hours. Trades whose entry is not between stop and target are void.",
+ "backtest": "1-hour candles: Apr-Sep 174 trades, won 29.9%, +0.09R before fees, -0.12R after; Oct-Dec 34 trades, won 41.2%, +0.45R before, +0.24R after. Not significant.",
+ "fee_round_trip": "0.125%, counted in R (fee x entry / risk)",
+ "success_rule": "at end_utc, counts as working only if the lower end of the 95% CI of the average R per trade after fees is above 0. Nothing changes early."
+}
