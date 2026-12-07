@@ -243,7 +243,7 @@ body:not(.swing) [data-swing]{display:none!important}
   <p data-extra class="disc"><b>Short-term only:</b> each call looks at just the current 15-minute cycle, using 1-minute candles: the direction and slope of the last 15 minutes, how steady and efficient the move is, whether volume is behind it, whether the last 5 minutes are speeding it up, where price sits against the 15-minute VWAP, for SOL and ETH whether one is lagging what the other's move implies (the SOL ↔ ETH link), the <b>market structure</b> of the last 1–2 hours (higher highs and higher lows, or a trend change), and the reaction at the nearest <b>key level</b> (a zone where price turned at least twice in the last 24h: a long-wick rejection, or a retest of a level price just broke). These give the <b>drive grade</b> (A = strong, steady drive; F = no clear direction). A full-size call needs drive C or better and a score of at least ±<span id="thrTxt">20</span>. Longer-term context (24-hour VWAP / TWAP, 1-hour trend, time of day, news) is shown but not counted. Calls are graded against the market's own direction over the same 15-minute slot. The stop is 1.5 × the 5-minute candle range (ATR), tightened to the 15-minute VWAP when that sits in between. The target is the next key level ahead (bounce rule), or the range height past a level price just broke (breakout rule). Every call is a LONG or a SHORT. The checks under each call (score bar, drive grade, volatility, choppiness, reward : risk, daily loss limit) are shown for information; they don't change the call or its size. After a trade is up by the amount risked, its stop moves to break-even and then trails 1 ATR behind the best price. Paper results assume no trading fees or slippage. Automated, not financial advice.</p>
   <div class="card" style="display:grid;gap:10px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Volume, minute by minute (last 60 min)</h2><span class="mute" style="font-size:12px" id="vmWhen"></span></div>
-    <p class="mute" style="font-size:13px;margin:0">Each bar is one minute of Coinbase dollar volume: green = the minute closed up, red = closed down. "Buy share" counts up-minute volume as buying (candles don't record who traded). Normal patterns from 8 months of data: volume jumps at :00 (about 1.3× an average minute) and :30 (1.2×), stays high for the first ~6 minutes of each hour, and is lowest at :56–:58. Volume tells you how big moves will be, not which way.</p>
+    <p class="mute" style="font-size:13px;margin:0">Each bar is one minute of Coinbase dollar volume: green = the minute closed up, red = closed down. "Buy share" counts up-minute volume as buying (candles don't record who traded). Normal patterns from 8 months of data: volume jumps at :00 (about 1.3× an average minute) and :30 (1.2×), stays high for the first ~6 minutes of each hour, and is lowest at :56–:58. Volume tells you how big moves will be, not which way. Spikes (a minute ≥ 3× the past hour's median) cluster at 8–10 AM ET, are 2–2.5× more likely when price is stretched (overbought/oversold), but didn't make turn calls better.</p>
     <div class="bkc" id="vmCards"></div>
   </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:10px">
@@ -1326,6 +1326,26 @@ try{(function(){if(typeof document==='undefined'||!document.body||!document.getE
   const apply=()=>{document.body.classList.toggle('focus',f);const b=document.getElementById('focusBtn');if(b)b.textContent=f?'Show everything':'Focus: next 15 min only';
     if(f&&document.body.classList.contains('swing')){const m=document.querySelector('#modeSw [data-mode="m15"]');if(m)m.click()}};
   document.getElementById('focusBtn').addEventListener('click',()=>{f=!f;try{localStorage.setItem('cld_focus',f?'1':'0')}catch(e){}apply()});apply()})()}catch(e){}
+/* ---- volume spikes through the day: spike = a minute whose dollar volume is >= 3x the median of the previous 60 minutes.
+   Typical spikes per coin per ET hour from Apr–Sep (the hour profile repeated in Oct–Dec, correlation 0.93). Spikes are 2–2.5x more
+   likely when price is stretched (30-min move >= 2 sd), but a spike didn't make the turn call better; spike direction by hour didn't repeat. ---- */
+const SPIKE_TYP=[7.9, 8.8, 8.8, 9.2, 10.3, 8.9, 9.2, 10.2, 12.4, 13.5, 7.2, 6.7, 6.2, 6.7, 6.7, 8.2, 5.8, 8.5, 9.0, 7.5, 8.5, 8.1, 7.4, 7.5];
+function spikeInfo(c){const now=Date.now(),done=c.filter(x=>x.t+60000<=now);if(done.length<120)return null;
+  const et=new Date(new Date(now).toLocaleString('en-US',{timeZone:'America/New_York'})),mid=now-((et.getHours()*60+et.getMinutes())*60000+et.getSeconds()*1000);
+  const usd=x=>x.v*x.c,etH=t=>+new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false})%24;
+  // 30-min move vs the sd of 30-min moves over the last day (stretch), at each spike
+  const i0=Math.max(60,firstAt(done,mid-60*60000)),moves=[];for(let k=done.length-1;k>=30&&moves.length<48;k-=30)moves.push(done[k].c/done[k-29].o-1);
+  const m=moves.reduce((a,b)=>a+b,0)/(moves.length||1),sd=moves.length>10?Math.sqrt(moves.reduce((a,b)=>a+(b-m)**2,0)/(moves.length-1)):null;
+  const byH=new Array(24).fill(0),list=[];
+  for(let i=i0;i<done.length;i++){const w=done.slice(i-60,i).map(usd).sort((a,b)=>a-b),med=w[w.length>>1];if(!(med>0))continue;const u=usd(done[i]);if(u<3*med)continue;
+    const r30=i>=29?done[i].c/done[i-29].o-1:null,z=sd&&r30!=null?r30/sd:null;
+    if(done[i].t>=mid){byH[etH(done[i].t)]++;list.push({t:done[i].t,x:u/med,up:done[i].c>done[i].o,dn:done[i].c<done[i].o,z})}}
+  return{byH,list,curH:et.getHours(),curMin:et.getMinutes()}}
+function spikeHtml(c){const S=spikeInfo(c);if(!S)return'';const h=S.curH,n=S.byH[h],exp=SPIKE_TYP[h]*Math.max(1,S.curMin)/60,tot=S.byH.reduce((a,b)=>a+b,0),typSoFar=SPIKE_TYP.slice(0,h).reduce((a,b)=>a+b,0)+exp;
+  const st=z=>z==null?'':z>=2?' <span class="up">overbought</span>':z<=-2?' <span class="dn">oversold</span>':'',hm2=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  const last=S.list.slice(-3).reverse();
+  return`<div style="font-size:12px">Spikes today: <b>${tot}</b> <span class="mute">(typical by now ~${Math.round(typSoFar)})</span> · this hour <b>${n}</b> <span class="mute">(typical ~${exp.toFixed(0)})</span>${h>=8&&h<10?' <span class="mute">· 8–10 AM ET is the busiest spike window</span>':''}</div>
+    ${last.length?`<div class="mute" style="font-size:12px">Latest: ${last.map(x=>`${hm2(x.t)} ${x.x.toFixed(1)}× ${x.up?'▲':x.dn?'▼':'■'}${st(x.z)}`).join(' · ')}</div>`:''}`}
 /* ---- live 1-minute volume panel (from the 1-minute candles the page already loads) ---- */
 function renderVolMin(){if(!$('vmCards'))return;const now=Date.now();let any=false;
   $('vmCards').innerHTML=COINS.map(([id,sym])=>{const C=cache1m[id];if(!C||!C.c||!C.c.length)return`<div class="card"><b>${sym}</b><span class="mute">loading…</span></div>`;
@@ -1340,6 +1360,7 @@ function renderVolMin(){if(!$('vmCards'))return;const now=Date.now();let any=fal
     return`<div class="card"><div style="display:flex;justify-content:space-between"><b>${sym}</b><span class="mute">last min ${fm(cur)} · ${(cur/med).toFixed(1)}× the hour's median</span></div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px" role="img" aria-label="${sym} one-minute volume, last 60 minutes">${tick}${bars}</svg>
       <div>Last 15 min: <b>${fm(v15)}</b>${rel?` · <b class="${rel>=1.5?'up':''}">${rel.toFixed(1)}×</b> a typical 15 min`:''}${bs!=null?` · buy share <b class="${bs>=60?'up':bs<=40?'dn':''}">${bs.toFixed(0)}%</b>`:''}</div>
+      ${(()=>{try{return spikeHtml(C.c)}catch(e){return''}})()}
       <div class="mute" style="font-size:12px">${rel>=1.5?'Busy: bigger moves likely in the next 15 min.':rel&&rel<0.7?'Quiet: small moves likely.':'Normal activity.'}${bs!=null&&(bs>=60||bs<=40)?' One-sided volume has leaned slightly the other way next (about 52%).':''}</div></div>`}).join('');
   $('vmWhen').textContent=any?'updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';}
 setInterval(()=>{try{renderVolMin()}catch(e){}},20000);setTimeout(()=>{try{renderVolMin()}catch(e){}},4000);

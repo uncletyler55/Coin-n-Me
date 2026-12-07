@@ -821,3 +821,11 @@ What our data says (4-hour candles built from 1-minute data; Apr–Sep found / O
 - Now: method "Swing fade" is fixed for BTC, ETH and SOL (no switching); the other methods are still scored for comparison. Cards show a "Key swing moment" badge and a day-context line (today since midnight ET, last 24 h).
 - Check on recorded Dec 1–7 candles: 51.7% over 1,921 slots; key-swing slots 11% of slots, 58.8% right.
 - The forward test notes the change time (data/forward/notes.json).
+
+## Volume spikes through the day (2026-12-07), Apr–Sep found / Oct–Dec checked
+- Spike = a minute whose dollar volume is ≥ 3× the median of the previous 60 minutes. About 600 per day across the 3 coins (~200 per coin), so they're common at this threshold.
+- When: most in the 8–10 AM ET window (9 AM hour: 40.6 / 42.7 per day across coins vs ~17–20 in the 11 AM–2 PM hours). The hour profile repeats (correlation 0.93). Spikes are slightly more common at slot starts (8.1% / 8.2% of spikes vs 6.7% if random).
+- Buy vs sell: 47.7% / 46.9% of spike minutes close up (spikes lean to selling minutes). The share by hour does NOT repeat (correlation −0.3), so there's no reliable "buyers' hour".
+- Overbought/oversold (30-min move ≥ +2 sd / ≤ −2 sd): a minute is a spike 30.5% / 25.3% of the time when overbought and 30.6% / 32.5% when oversold, vs 13.3% / 12.5% normally. Spikes come with stretched prices.
+- Does a spike at a stretched price mark the turn? Next 15 min turned back: overbought + spike 51.7% / 57.0% vs no spike 52.0% / 54.8%; oversold + spike 58.5% / 55.8% vs no spike 56.9% / 51.3%. Mixed; average move about −5 to +3 bps. The spike doesn't reliably add to the stretched-move turn signal.
+- Dashboard: the volume panel shows spikes today vs typical by this time, spikes this hour vs typical, and the latest spikes with size, direction and an overbought/oversold tag.
