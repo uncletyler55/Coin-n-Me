@@ -753,3 +753,19 @@ What our data says (rule fixed before testing; 1-minute candles; Apr–Sep found
 - Kalshi contracts were not available in our data, so whether its 15-minute contracts are mispriced at sweep moments is untested. That would need Kalshi's own price history.
 - Caution: the prop-firm section is paid promotion (affiliate link). Challenge fees are a cost whether or not you pass.
 - In the app: the 15-minute calls already include a "Sweep + fair value gap (15-min)" signal (from Video 5), and the per-coin learning weights it by its own record. Nothing new was switched on from Video 7.
+
+## Video 8: Fair value gap masterclass: liquidity chain, respect vs inversion, two entry models
+What the video says:
+- [VIDEO 8] Liquidity chain: price keeps rotating between external liquidity (stops resting above swing highs and below swing lows) and internal liquidity (fair value gaps inside the range): swing point → FVG → swing point.
+- [VIDEO 8] FVG = three-candle sequence with a big middle candle where candle 1's and candle 3's wicks don't overlap. Key levels: top (premium), bottom (discount), midpoint. FVGs act as magnets: price tends to come back to fill them.
+- [VIDEO 8] Respect: price returns into a bullish FVG, holds the midpoint and rejects up → buyers in control, keep buying. Mirror for bearish.
+- [VIDEO 8] Disrespect / inversion (IFVG): price closes straight through the gap's far side → the gap flips role (a bullish FVG becomes resistance); with a change of character it can mark a reversal. FVGs at market extremes carry higher priority; a break may only be a deeper pullback if fresh unfilled gaps remain below.
+- [VIDEO 8] Model 1 (1-hour + 5-minute): 1-hour sweep of a key swing high/low with a fast return inside the range → 5-minute change of character with strong displacement → limit order at the midpoint of the fresh FVG in that leg; stop a few pips beyond the swing; target the nearest liquidity, higher-timeframe liquidity, or a fixed 2.5–3R. Add a second entry at the next fresh FVG if it keeps running.
+- [VIDEO 8] Model 2 (1-hour/5-minute or 4-hour/15-minute): at least three higher-timeframe breaks of structure one way, then a change of character → discount FVG in that leg → wait for at least 50% of the gap to fill → lower-timeframe bearish FVG flips into a bullish IFVG with a structure shift → buy limit at the IFVG's top; target liquidity.
+
+What our data says (5-minute candles built from 1-minute data; Apr–Sep found / Oct–Dec checked; rules fixed before testing) [ADDED]:
+- Gaps found: 40,259 / 13,097. Price came back into the gap within 4 hours 90.5% / 89.6% of the time. But these gaps sit right next to price, and most nearby price levels get revisited within hours anyway, so this doesn't show they attract price more than any other level. Untested against a same-distance baseline.
+- Respect (first return holds the gap and closes past the midpoint) → continuation: right 49.0% / 49.3% over the next 15 min, 48.5% / 50.3% over 60 min. No edge.
+- Inversion (first return closes through the far side) → keep going that way: right 48.2% / 47.7% over 15 min, 48.7% / 47.7% over 60 min. Slightly worse than a coin flip: after breaking through a gap, price more often comes back. This matches the reversal lean found everywhere else, the opposite of the video's claim.
+- Not tested yet: the full multi-timeframe models (1-hour sweep + 5-minute change of character + midpoint limit with 2.5–3R targets; three breaks of structure + 50% fill + IFVG). Note on R targets: at 2.5R a trade must win more than 1/3.5 = 28.6% of the time just to break even before fees.
+- In the app: nothing new was switched on. The "Sweep + fair value gap (15-min)" signal from Video 5 already exists and is weighted per coin by its own record.
