@@ -117,7 +117,7 @@ async function snapshot(E) {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
@@ -193,8 +193,9 @@ async function main() {
     if (S0 > last) {
       if (setups.length) msgs.push(['Setup ready', setups.join('\n'), 4, 'dart']);
       // key moments (the priority calls): a slot that opens after a 30-min move >= 2 sd; sent whenever one happens
-      { const S1 = Math.floor(Date.now() / 900000) * 900000, km = [];
-        for (const [id, sym] of E.COINS) { const C1 = E.cache1m[id]; if (!C1 || !C1.c) continue; C1.c._id = id; const q = E.swingSignal(C1.c, S1); if (q && q.key) km.push(`${sym} ${q.dir > 0 ? 'LONG' : 'SHORT'}: last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}x normal), fading it`); }
+      { const S1 = Math.floor(Date.now() / 900000) * 900000, Q = E.keyQueue(S1), km = [];   // only the first KEY_CAP key moments of the day (ET)
+        Q.forEach((x, i) => { if (x.S !== S1 || i >= E.KEY_CAP) return; const C1 = E.cache1m[x.id]; const q = E.swingSignal(C1.c, S1);
+          km.push(`${x.sym} ${x.dir > 0 ? 'UP' : 'DOWN'} (call ${i + 1} of ${E.KEY_CAP} today): last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}x normal), fading it`); });
         if (km.length) msgs.push(['Key moment', km.join('\n'), 4, 'dart']); }
       if ((process.env.NTFY_MODE || 'keys') === 'calls') {
         const lines = E.COINS.map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });

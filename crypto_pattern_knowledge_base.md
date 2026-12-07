@@ -875,3 +875,9 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Key moments on Kalshi's own results: right 53.3% / 53.1% (not 55%); our side cost ~51–52¢ a minute into the window.
 - After the taker fee: +0.87¢ / −0.40¢ per contract (CIs include 0). No fee: +2.5¢ / +1.2¢. Buying only at ≤ 50¢: +1.0¢ / +2.7¢ (not significant).
 - Cards updated: key moments now assume 53% and show "worth buying up to ~51¢" (taker fee) / 53¢ (no fee).
+
+## Daily cap: 5 key-moment calls a day (user rule, 2026-12-07)
+- At most 5 key-moment calls per US Eastern day across BTC, ETH and SOL; resets at midnight ET. The first 5 of the day count.
+- One call per 15-minute slot: when several coins hit a key moment in the same slot, only the most stretched one (largest |z|) is the call (the coins move together ~72% of the time).
+- Cards show "call N of 5 today"; after 5, "Daily limit reached (5/5): skip"; other coins in a taken slot say "Skip: X is this slot's call". No-key cards show the day's count.
+- Phone alerts (if set) follow the same cap. The forward test adds a derived "first 5 a day" line (window direction right %) under the key-moments test.

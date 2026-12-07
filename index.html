@@ -1325,6 +1325,16 @@ function keyScoreLine(id){let sl=[];try{sl=slotData(id)}catch(e){return''}const 
 /* ---- prediction-market value: up/down windows settle on direction only (start price vs end price), so what matters is the hit rate
    against the contract price plus the fee. Key moments were right 55.3% (Apr–Sep) / 55.0% (Oct–Dec) scored that way.
    Kalshi taker fee = 0.07 × P × (1−P) per contract (1.75¢ at 50¢); resting orders usually pay none. ---- */
+/* ---- daily cap (user rule): at most 5 key-moment calls a day across BTC, ETH and SOL, the first 5 after midnight ET. ---- */
+const KEY_CAP=5;
+function etMidnight(t){const et=new Date(new Date(t).toLocaleString('en-US',{timeZone:'America/New_York'}));return t-((et.getHours()*60+et.getMinutes())*60000+et.getSeconds()*1000+et.getMilliseconds())}
+function keyQueue(S0){   // today's key moments up to slot S0, in time order (then BTC, ETH, SOL); each gets a place in the day's queue
+  const mid=Math.ceil(etMidnight(S0)/900000)*900000,q=[];
+  for(let S=mid;S<=S0;S+=900000){let best=null;   // one call per slot: the coins move together, so pick the most stretched one
+    for(const[id,sym]of COINS){const C1=cache1m[id];if(!C1||!C1.c)continue;C1.c._id=id;const k=swingSignal(C1.c,S);if(k&&k.key&&(!best||Math.abs(k.z)>Math.abs(best.z)))best={S,id,sym,dir:k.dir,z:k.z}}
+    if(best)q.push(best)}
+  return q}
+function keyPlace(id,S0){const q=keyQueue(S0),i=q.findIndex(x=>x.S===S0&&x.id===id);return{n:i<0?null:i+1,used:Math.min(KEY_CAP,q.filter(x=>x.S<S0||(x.S===S0&&q.indexOf(x)<=i)).length),total:q.length}}
 const PM_KEY_HIT=0.53;   // checked against Kalshi's own settlements (5,124 windows): key moments right 53.3% (Apr–Sep) / 53.1% (Oct–Dec)
 function pmMaxPrice(h,rate){if(!rate)return h;const a=rate,b=-(1+rate),c=h;return(-b-Math.sqrt(b*b-4*a*c))/(2*a)}   // p + rate·p(1−p) = h
 function pmLine(h){const tk=pmMaxPrice(h,0.07),mk=pmMaxPrice(h,0),ev=h-0.5-0.07*0.25;
@@ -1973,8 +1983,11 @@ function renderRecs(){
       <div class="rtop"><span class="sym">${sym}</span><span class="mute" style="font-size:12px;display:flex;gap:6px;align-items:center">call record ${gb(rr.grade)}</span></div>
       <div class="grades"><div>${gb(R.drive.grade)}<span>Drive <b class="${R.drive.dir==='Up'?'up':R.drive.dir==='Down'?'dn':''}">${R.drive.dir==='Up'?'▲ Up':R.drive.dir==='Down'?'▼ Down':'■ Sideways'}</b>, ${R.drive.label}<small>${R.drive.score}/100 · ${pct(R.drive.net*100)} this 15-min cycle (${R.drive.unit} candles)</small></span></div></div>
       <div>${(()=>{const C1=cache1m[id];let q=null;if(C1&&C1.c){C1.c._id=id;q=swingSignal(C1.c,Math.floor(Date.now()/900000)*900000)}
-          return q&&q.key?`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · this 15-min window</div><div class="call2 ${c}">${k.side==='LONG'?'▲ UP':'▼ DOWN'}</div>${pmLine(PM_KEY_HIT)}`
-            :`<div class="call2" style="color:var(--mute);font-size:22px">No key moment: skip</div><div class="mute" style="font-size:12px">routine lean ${k.side==='LONG'?'UP':'DOWN'} (~51–52% right): not worth buying after Kalshi's fee</div>`})()}
+          const S0=Math.floor(Date.now()/900000)*900000,kp=q&&q.key?keyPlace(id,S0):null;
+          if(q&&q.key&&kp&&kp.n==null)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · another coin taken this slot</div><div class="call2" style="color:var(--mute);font-size:22px">Skip: ${(keyQueue(S0).find(x=>x.S===S0)||{}).sym||'another coin'} is this slot's call</div><div class="mute" style="font-size:12px">the coins move together, so one call per slot (the most stretched coin)</div>`;
+          if(kp&&kp.n>KEY_CAP)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · over today's limit</div><div class="call2" style="color:var(--mute);font-size:22px">Daily limit reached (${KEY_CAP}/${KEY_CAP}): skip</div><div class="mute" style="font-size:12px">would have been ${k.side==='LONG'?'UP':'DOWN'} · key moment #${kp.n} today · the limit resets at midnight ET</div>`;
+          return q&&q.key?`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · this 15-min window · call ${kp&&kp.n?kp.n:'?'} of ${KEY_CAP} today</div><div class="call2 ${c}">${k.side==='LONG'?'▲ UP':'▼ DOWN'}</div>${pmLine(PM_KEY_HIT)}`
+            :`<div class="call2" style="color:var(--mute);font-size:22px">No key moment: skip</div><div class="mute" style="font-size:12px">${(()=>{const u=keyQueue(S0).length;return`key-moment calls today: ${Math.min(u,KEY_CAP)} of ${KEY_CAP}${u>=KEY_CAP?' (limit reached; resets at midnight ET)':''}`})()}</div><div class="mute" style="font-size:12px">routine lean ${k.side==='LONG'?'UP':'DOWN'} (~51–52% right): not worth buying after Kalshi's fee</div>`})()}
         <div class="mute" style="font-size:12px;margin-top:4px">Official call for ${hm(k.S)}–${hm(k.S+900000)} · same in 15-minute and swing mode · next in ${mmss(k.S+900000-Date.now())}${R.side!==k.side?` · <span class="${R.side==='LONG'?'up':'dn'}">signals now lean ${R.side} (counts from the next slot)</span>`:''}</div>
         <div class="mute" style="font-size:13px;margin-top:6px">Method: <b style="color:var(--ink)">${esc(R.MD.m)}</b>${R.MD.acc!=null&&R.MD.n?` (${R.MD.acc.toFixed(0)}% on last ${R.MD.n} slots)`:''} · ${esc(R.MD.why)}</div>
         <div class="mute" style="font-size:13px;margin-top:2px">Score ${R.score>=0?'+':''}${R.score.toFixed(0)} of ±100 · ${Math.abs(R.score)>=50?'strong':Math.abs(R.score)>=20?'moderate':'signals disagree'}</div>${keyScoreLine(id)}${swingLine(id)}${dayLine(id)}${volCallLine(id)}${oneBetLine()}</div>

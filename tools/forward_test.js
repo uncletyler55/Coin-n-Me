@@ -267,6 +267,12 @@ function keySignal(m, S) { const r30 = ret(m, S - 30, S - 1); if (r30 == null) r
         const sd = x.length > 1 ? Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1)) : null, se = sd != null ? sd / Math.sqrt(x.length) : null;
         res[fee + ' bps'] = { avg_net_bps: m == null ? null : +m.toFixed(2), ci95: se == null ? [null, null] : [+(m - 1.96 * se).toFixed(2), +(m + 1.96 * se).toFixed(2)], working_so_far: se != null && m - 1.96 * se > 0 }; }
       byHold[lab] = res; }
+    { // derived subset (user rule from 2026-12-07 23:27 UTC): only the first 5 key moments of each US Eastern day, all coins together
+      const etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), seen = {}, first5 = [];
+      const bySlot4 = {}; for (const p of preds.filter(p => p.rule === ADD4_RULE)) { const zz = +((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0), b = bySlot4[p.S]; if (!b || Math.abs(zz) > b.z) bySlot4[p.S] = { p, z: Math.abs(zz) }; }   // one per slot: most stretched
+      for (const { p } of Object.values(bySlot4).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); seen[dd] = (seen[dd] || 0) + 1; if (seen[dd] <= 5) first5.push(p); }
+      const g = []; for (const p of first5) { if (p.S / MIN + 16 > nowMin) continue; const R = ret(cd[p.coin], p.S / MIN, p.S / MIN + 14); if (R != null && R !== 0) g.push(p.pos * R > 0 ? 1 : 0); }
+      byHold['first 5 a day (window direction)'] = { trades: g.length, won_pct: g.length ? +(100 * g.reduce((a, b) => a + b, 0) / g.length).toFixed(1) : null }; }
     const pending = preds.filter(p => p.rule === ADD4_RULE && p.S / MIN + 241 > nowMin).length;
     out.addenda = out.addenda || {};
     out.addenda[ADD4_RULE + 's only'] = { registered_utc: A4.registered_utc, end_utc: A4.end_utc, calls: preds.filter(p => p.rule === ADD4_RULE).length, still_open_4h: pending, by_hold: byHold }; }
