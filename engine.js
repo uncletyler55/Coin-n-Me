@@ -35,11 +35,13 @@ globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k,
 const M1 = path.join(DIR, 'candles_1m'), HIST_DAYS = 7, PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD' };
 const M1HEAD = 'time_utc,time_local,open,high,low,close,volume,source';
 const dayOf = t => new Date(t).toISOString().slice(0, 10);
+const ET_FMT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const etLocal = t => ET_FMT.format(new Date(t));   // 'YYYY-MM-DD HH:MM' in US Eastern (EST/EDT)
 function readDay(sym, d) { try { return fs.readFileSync(path.join(M1, `${sym}_${d}.csv`), 'utf8').trim().split(/\r?\n/).slice(1).filter(Boolean); } catch (e) { return []; } }
 function writeDay(sym, d, candles) {
   const m = new Map();
   for (const l of readDay(sym, d)) m.set(l.slice(0, 20), l);
-  for (const c of candles) { const iso = new Date(c.t).toISOString().slice(0, 19) + 'Z'; m.set(iso, [iso, iso.slice(0, 16).replace('T', ' '), c.o, c.h, c.l, c.c, c.v, 'Coinbase'].join(',')); }
+  for (const c of candles) { const iso = new Date(c.t).toISOString().slice(0, 19) + 'Z'; m.set(iso, [iso, etLocal(c.t), c.o, c.h, c.l, c.c, c.v, 'Coinbase'].join(',')); }
   fs.mkdirSync(M1, { recursive: true });
   fs.writeFileSync(path.join(M1, `${sym}_${d}.csv`), M1HEAD + '\n' + [...m.keys()].sort().map(k => m.get(k)).join('\n') + '\n');
   return m.size;

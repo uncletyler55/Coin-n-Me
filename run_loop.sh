@@ -9,7 +9,7 @@ git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 commit() {
   git add data
   if git diff --cached --quiet; then echo "nothing new"; return; fi
-  git commit -q -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
+  git commit -q -m "data: $(TZ=America/New_York date +'%Y-%m-%d %H:%M %Z')"
   for i in 1 2 3; do git pull -q --rebase --autostash && git push -q && return; sleep 5; done
 }
 while [ "$(date +%s)" -lt "$END" ]; do

@@ -28,6 +28,12 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.request import Request, urlopen
 
+try:  # time_local is US Eastern (EST/EDT) everywhere, including GitHub's UTC servers
+    from zoneinfo import ZoneInfo
+    EASTERN = ZoneInfo("America/New_York")
+except Exception:  # Python 3.8, or Windows without the tzdata package: fall back to this computer's clock
+    EASTERN = None
+
 COINS = [  # symbol, CoinGecko id, Coinbase product, Binance.US symbols
     ("BTC", "bitcoin", "BTC-USD", ["BTCUSD", "BTCUSDT"]),
     ("ETH", "ethereum", "ETH-USD", ["ETHUSD", "ETHUSDT"]),
@@ -58,7 +64,7 @@ def iso(ms):
 
 
 def local(ms):
-    return datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M")
+    return datetime.fromtimestamp(ms / 1000, tz=EASTERN).strftime("%Y-%m-%d %H:%M")
 
 
 def utc_day(ms):
