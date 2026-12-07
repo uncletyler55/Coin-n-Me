@@ -769,3 +769,18 @@ What our data says (5-minute candles built from 1-minute data; Apr–Sep found /
 - Inversion (first return closes through the far side) → keep going that way: right 48.2% / 47.7% over 15 min, 48.7% / 47.7% over 60 min. Slightly worse than a coin flip: after breaking through a gap, price more often comes back. This matches the reversal lean found everywhere else, the opposite of the video's claim.
 - Not tested yet: the full multi-timeframe models (1-hour sweep + 5-minute change of character + midpoint limit with 2.5–3R targets; three breaks of structure + 50% fill + IFVG). Note on R targets: at 2.5R a trade must win more than 1/3.5 = 28.6% of the time just to break even before fees.
 - In the app: nothing new was switched on. The "Sweep + fair value gap (15-min)" signal from Video 5 already exists and is weighted per coin by its own record.
+
+## Video 9: Three simple swing strategies (catch the wave, fade the move, stuck in a box)
+What the video says:
+- [VIDEO 9] Swing trading = catch one big move, e.g. buy at support and exit at resistance, before the market turns and takes the profit back.
+- [VIDEO 9] 1. Catch the wave: find a trend that respects the 50 moving average (lower highs/lows for a downtrend). Wait for a pullback to the 50 MA, then a rejection candle (e.g. a doji followed by a big candle away from the MA, an evening star). Enter, stop a few pips beyond the recent swing high (low), target the most recent swing low (high). Works best on trends with deeper pullbacks.
+- [VIDEO 9] 2. Fade the move (counter-trend): a strong move into a key support; price breaks below it, then a strong bullish rejection candle closes back above. Buy on the next candle; stop below the support or the candle's low; target the last swing high before the drop. Mirror at resistance.
+- [VIDEO 9] 3. Stuck in a box: in a sideways range, wait for a false break of support (or resistance) and a strong rejection candle back inside. Enter on the next candle open; stop beyond the rejection candle; target the other side of the box, or a bit before it.
+
+What our data says (1-hour candles built from 1-minute data; Apr–Sep found / Oct–Dec checked; rules fixed before testing; target hit before stop, counted cautiously if both happen in the same hour; max 72 hours; fees 0.125% per round trip, expressed in R) [ADDED]:
+- Rules used: (1) 50-hour MA sloping with the trade, the hour pokes to the MA and closes as a strong candle (body ≥ 50% of range) away from it; stop beyond the last 5 hours' extreme, target the last 20 hours' extreme. (2) and (3): the hour breaks the prior 24-hour low (high) and closes back inside in the top (bottom) 30% of its range; stop beyond that hour's wick, target the other side of the 24-hour range. (2) also needs a 12-hour move of at least 2 sd into the level; (3) needs a 24-hour range narrower than usual.
+- 1. Catch the wave: 336 / 104 trades, won 41.1% / 39.4%, average −0.13R / −0.07R before fees and −0.29R / −0.22R after. Loses in both periods.
+- 2. Fade the move: only 34 / 14 trades, won 20.6% / 14.3%, average −0.24R / −0.72R before fees. Loses; too few trades to be sure.
+- 3. Stuck in a box: 174 / 34 trades, won 29.9% / 41.2%, average +0.09R / +0.45R before fees and −0.12R / +0.24R after (t −0.87 / +0.75). The only one with a positive average, but it flips sign after fees and isn't statistically different from zero. Worth watching, not proven.
+- Fees take 0.08–0.19R per trade here because the stops are tight (median fee 13–19% of the risk for strategies 1 and 3), so tight-stop swing setups need a large edge.
+- In the app: nothing new switched on. Swing mode keeps its existing pullback method.
