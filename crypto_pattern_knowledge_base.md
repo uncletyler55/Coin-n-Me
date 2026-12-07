@@ -791,3 +791,21 @@ What our data says (1-hour candles built from 1-minute data; Apr–Sep found / O
 - Trade: enter at the open of the 2nd minute after the hour; stop 0.05% beyond the signal hour's wick; target the other side of the 24-hour range; checked minute by minute; closed after 72 hours. Scored in R, before and after the 0.125% fee.
 - The live code was replayed over Oct–Dec before registering: 34 trades, 41.2% won, +0.45R before / +0.24R after fees, matching the backtest.
 - Pass rule: lower end of the 95% CI of average R after fees above 0 at the end date.
+
+## Video 10: Polymarket BTC up/down: 4-hour context, Fibonacci 61.8–78.6% zone, 15-minute execution
+What the video says:
+- [VIDEO 10] On Polymarket's BTC up/down markets, buy "undervalued" shares in likely reversal conditions (e.g. 30¢ → $1 = ~3x, 5¢ → 20x). Needs time, so it's aimed at the 4-hour or daily markets rather than 15-minute ones.
+- [VIDEO 10] Three timeframes: 4-hour = context/map (trend or retracement); daily = the prediction window; 15-minute = execution (look for a liquidity sweep, a fair value gap and a break of structure).
+- [VIDEO 10] Fibonacci on the last big move (start to tip): longs belong between the 61.8% and 78.6% retracement ("fairest value"). A bounce is expected there; closes beyond 78.6% → expect another hard move against the original trend.
+- [VIDEO 10] FVGs are usually filled about halfway (50%); price is drawn to unfilled gaps and old resistance turned support.
+- [VIDEO 10] When price dumps hard, most people buy "down" shares, so "up" shares get cheap; buy those at the expected reversal level.
+- [VIDEO 10] Claims: $50 → $200,000+ in about 12 months; "no way you won't make money" once you can spot sweeps, FVGs and breaks of structure. Large part is promotion for a prop firm (one-step challenge, $37–$363) plus a paid private group with Polymarket "arbitrage bots" and signals.
+
+What our data says (4-hour candles built from 1-minute data; Apr–Sep found / Oct–Dec checked; rules fixed before testing) [ADDED]:
+- Rules: a swing high/low = the extreme of the 6 candles on each side (known only 6 candles = 24 h later). Leg = swing low → swing high (or high → low) of at least 5%. After it's confirmed: the first 4-hour close inside the 61.8–78.6% retracement = "golden zone" (trade the original direction); the first close beyond 78.6% = "broke 78.6" (trade the other way).
+- Golden zone: 81 / 25 signals. Next day right 46.9% / 64.0% (neither significant; opposite directions). Next 3 days right 54.3% / 64.0%, average −0.04% / +1.2%. Reached the 38.2% level before the leg's start was taken out 56.6% / 56.0% of the time (small samples; not significant).
+- Broke 78.6 (expect another dump): next day right 43.8% / 38.9%; 3 days 35.9% / 55.6%. Not supported; if anything price more often came back.
+- Read: few signals (about 100 legs in 8 months across 3 coins), results inconsistent between periods. The golden zone's ~56% bounce rate is a weak maybe, not proven.
+- "Undervalued shares": a 5¢ or 30¢ price is the market's probability; it only pays if the real chance is higher than the price plus fees. Showing only winning flips makes any strategy look good.
+- Caution: prop-firm and private-group promotion (affiliate). "Arbitrage bots" sold in a paid group are not evidence of an edge.
+- In the app: nothing switched on. Fibonacci levels aren't part of the 15-minute calls; swing mode keeps its existing method.
