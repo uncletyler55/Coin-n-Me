@@ -212,6 +212,10 @@ async function main() {
     console.log(`daily summary: ${lines.length} coin-days`);
   } catch (e) { console.error('daily summary failed', e.message); }
 
+  // weekly simulation: replay the recorded week through this same logic and test prediction theories (results shown on the page)
+  try { const lp = path.join(DIR, 'sim', 'latest.json'); let age = Infinity; try { age = Date.now() - Date.parse(JSON.parse(fs.readFileSync(lp, 'utf8')).at); } catch (e) {}
+    if (age > 7 * 86400e3) { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'tools', 'simulate.js'), path.resolve(DIR, '..')], { stdio: 'inherit', timeout: 240000 }); } } catch (e) { console.error('simulation failed', e.message); }
+
   // keep only the small learned settings (the CSV is the record)
   const out = {};
   for (const k of KEEP) if (k in ls) out[k] = ls[k];

@@ -226,6 +226,12 @@ body:not(.swing) [data-swing]{display:none!important}
     <div id="dlYest" style="font-size:13px;display:grid;gap:6px"></div>
     <details><summary>Daily summaries, last 14 days</summary><div class="scroll"><table class="ia" id="dlDays"></table></div></details>
   </div>
+  <div class="card" style="margin-bottom:16px;display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Weekly simulation: which theories predict the next call?</h2><span class="mute" style="font-size:13px" id="simWhen"></span></div>
+    <p class="mute" style="font-size:13px;margin:0">Every 7 days the cloud replays the recorded week through this dashboard's own logic, slot by slot using only earlier data, and tests prediction ideas against what the market did next. "Real?" means unlikely to be luck (p &lt; 0.05); with ~30 ideas tested, one or two can look real by chance.</p>
+    <div id="simTop" style="font-size:13px;display:grid;gap:6px"></div>
+    <div class="scroll"><table class="ia" id="simTable"></table></div>
+  </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Benchmark: our calls vs the live market</h2><button id="bTune">Auto-tune now</button></div>
     <p class="mute" style="font-size:13px;margin:0">Each 15-minute clock slot, the market's own call is <b class="up">LONG</b> if price closed above where the slot opened and <b class="dn">SHORT</b> if below. Grades are the share of calls that matched (A 90%+, B 80%+, C 70%+, D 60%+, F below). Every slot gets a LONG or SHORT call.</p>
@@ -1486,8 +1492,8 @@ function recommend(id){
   if(o)LT.push({k:'Self-graded prediction',w:1.2*gw,v:tanh(o.r/typ15),why:`Predicts ${pct(o.r*100)} by ${hm(o.target)} (live grade ${lg==='…'?'not yet':lg})`});
   const pr=profile(id);if(pr){const p=pr.P[new Date().getHours()];if(p.n&&p.buy+p.sell>0)LT.push({k:'Time of day',w:0.5,v:(p.buy-p.sell)/(p.buy+p.sell)*3,why:`${hRange(new Date().getHours())} is usually ${p.buy>=p.sell?'net buying':'net selling'} (last ${pr.days} days)`})}
   const nw=newsFor(sym);LT.push({k:'News',w:1.5,v:Math.max(-1,Math.min(1,nw.v)),why:newsOK?(nw.n?`${nw.n} recent ${sym} headline${nw.n>1?'s':''}, tone ${nw.v>0.15?'positive':nw.v<-0.15?'negative':'mixed / neutral'}`:`No ${sym}-specific headlines in the last day`):'News feed unreachable, counted as neutral'});
-  F.forEach(x=>{x.v=Math.max(-1,Math.min(1,x.v));x.w*=TM(sym)[x.k]||1});LT.forEach(x=>x.v=Math.max(-1,Math.min(1,x.v)));
-  const score=F.reduce((a,x)=>a+x.w*x.v,0)/F.reduce((a,x)=>a+x.w,0)*100;
+  F.forEach(x=>{x.v=Math.max(-1,Math.min(1,x.v));x.w*=TM(sym)[x.k]??1});LT.forEach(x=>x.v=Math.max(-1,Math.min(1,x.v)));
+  const score=F.reduce((a,x)=>a+x.w*x.v,0)/(F.reduce((a,x)=>a+Math.abs(x.w),0)||1)*100;   // weights can be negative (flipped signals)
   // always a direction (user rule: no 'no trade'): sign of the score; on an exact 0, the 15-min drive decides
   const MD=methodDir(id,F,score,drive,c),lean=MD.dir>0?'LONG':'SHORT',strong=MD.m==='Weighted signals'?Math.abs(score)>=TT(sym):MD.m==='Learned model'?MD.conf>=0.2:true;
   // volatility filters
@@ -1588,6 +1594,7 @@ function renderPlan(){
     ['Add order book pressure (Coinbase, live)',(()=>{const o=sl.find(x=>x.k==='Order book pressure');return o?`right ${o.p.toFixed(0)}% of the time when it leans clearly (${o.n} readings)`:'connected; readings are stored before each slot, so its hit rate appears after a few hours with the page open'})(),COINS.some(([id])=>bookStats(id))],
     ['Add futures funding rates (Hyperliquid, Binance, Bybit, Coinbase Intl)',(()=>{const o=sl.find(x=>x.k==='Futures funding');return o?`right ${o.p.toFixed(0)}% of the time when it leans clearly (${o.n} readings)`:'connected; only counts when funding is unusual, so it may stay quiet for long stretches'})(),Object.keys(FUND.hist).length>0],
     ['Learn from up to 7 days of 1-minute history',COINS.map(([id,sym])=>{const c=cache1m[id]&&cache1m[id].c;return`${sym}: ${c&&c.length?((c[c.length-1].t-c[0].t)/86400e3).toFixed(1)+' days, '+slotData(id).length+' slots':'loading'}`}).join(' · ')+'. The cloud engine backfills and saves it, so it fills up over the first runs.',COINS.some(([id])=>cache1m[id]&&cache1m[id].c.length>2000)],
+    ['Weekly simulation of prediction theories; learning may flip signals that point the wrong way',SIM?`last run ${new Date(SIM.at).toLocaleDateString()}: best ${SIM.theories[0].name} ${SIM.theories[0].pct}% (p ${SIM.theories[0].p})`:'runs in the cloud every 7 days',!!SIM],
     ['Record the market for learning, 24/7',(()=>{const n=Object.values(repoRead).reduce((a,o)=>a+Object.keys(o).length,0);return`cloud recorder saves order book, CVD, open interest and funding ~1 min before every slot, plus 1-minute candles, funding and calls; ${n?n+' pre-slot readings loaded into the replay':'readings start with the first recorder runs'}.`})(),Object.keys(repoRead).length>0],
     ['Add order flow: CVD, open interest, liquidations',['CVD (taker flow)','Open interest','Liquidations'].map(k=>{const o=sl.find(x=>x.k===k);return`${k}: ${o?`right ${o.p.toFixed(0)}% when clear (${o.n})`:'learning'}`}).join(' · '),COINS.some(([,sm])=>OI[sm])]];
   el.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><b style="font-size:15px">Plan to reach 90% on the 15-minute calls</b>
@@ -1610,7 +1617,7 @@ function renderScore(){
     const st=all[1]<10?`<span class="mute">Collecting (${all[1]}/10)</span>`:pc>=SC_TARGET?`<b class="up">${pc.toFixed(0)}%, at ${SC_TARGET}%+: holding</b>`:`<b class="dn">${pc.toFixed(0)}%, under ${SC_TARGET}%: adjusting</b>`;
     return`<tr><td>${k}<br><span style="font-size:11px">${per} · ${how}</span></td>${per3.map(x=>`<td>${cell(x)}</td>`).join('')}<td><b>${cell(all)}</b></td><td style="white-space:normal">${st}</td></tr>`}).join('')}</tbody>`;
   $('tuneNow').innerHTML=`<span class="mute">Each coin is tuned on its own data:</span>`+COINS.map(([,sm])=>{const T=TC(sm),a=coinAcc(sm),ms=Object.entries(T.m).filter(([,v])=>Math.abs(v-1)>0.02).sort((x,y)=>y[1]-x[1]);
-    return`<div style="margin-top:4px"><b>${sm}</b> ${a.n?`<b class="${a.pct>=SC_TARGET?'up':'dn'}">${a.pct.toFixed(0)}%</b> <span class="mute">(${a.w}/${a.n}, ${a.src})</span> · ${a.pct>=SC_TARGET&&a.n>=10?'<b class="up">at 90%: holding</b>':'<b class="dn">under 90%: adjusting</b>'}`:'<span class="mute">collecting</span>'} · bar <b>±${T.thr}</b>${T.lastAuto?` · auto-tuned ${hm(T.lastAuto)}`:''}${ms.length?'<br><span style="font-size:12px">'+ms.slice(0,8).map(([k,v])=>`${esc(k)} <b class="${v>=1?'up':'dn'}">×${v.toFixed(2)}</b>`).join(', ')+'</span>':'<br><span class="mute" style="font-size:12px">all signals at normal weight</span>'}</div>`}).join('')+`<button id="tReset" style="margin-top:8px;min-height:32px">Reset all coins' settings</button>`;
+    return`<div style="margin-top:4px"><b>${sm}</b> ${a.n?`<b class="${a.pct>=SC_TARGET?'up':'dn'}">${a.pct.toFixed(0)}%</b> <span class="mute">(${a.w}/${a.n}, ${a.src})</span> · ${a.pct>=SC_TARGET&&a.n>=10?'<b class="up">at 90%: holding</b>':'<b class="dn">under 90%: adjusting</b>'}`:'<span class="mute">collecting</span>'} · bar <b>±${T.thr}</b>${T.lastAuto?` · auto-tuned ${hm(T.lastAuto)}`:''}${ms.length?'<br><span style="font-size:12px">'+ms.slice(0,8).map(([k,v])=>`${esc(k)} <b class="${v>=1?'up':'dn'}">×${v.toFixed(2)}${v<0?' (flipped)':''}</b>`).join(', ')+'</span>':'<br><span class="mute" style="font-size:12px">all signals at normal weight</span>'}</div>`}).join('')+`<button id="tReset" style="margin-top:8px;min-height:32px">Reset all coins' settings</button>`;
   $('tuneLog').innerHTML=tune.log.length?tune.log.slice(0,30).map(l=>`<div><span class="mute">${hm(l.t)}</span> ${esc(l.txt)}</div>`).join(''):'<span class="mute">No adjustments yet. They start once recommendations are graded.</span>';
 }
 
@@ -1660,14 +1667,14 @@ function slotData(id){
     {const sy=META[id].sym,ch=cvdHist[sy]&&cvdHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];const pg=repoPage[sy]&&repoPage[sy][S];if(ch&&ch.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(ch.r15,ch.r60)});else if(pg&&pg.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(pg.r15,pg.r60)});else if(rr&&rr.cvd!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(rr.cvd,null)});if(ch&&ch.liq!=null)fv.push({k:'Liquidations',w:0.6,v:ch.liq});else if(pg&&pg.liq!=null)fv.push({k:'Liquidations',w:0.6,v:pg.liq});const of_=oiFactor(sy,S-60000);if(of_)fv.push({k:of_.k,w:of_.w,v:of_.v})}
     {const SS=sweepSetup(b5),bf=bbFactor(bbFade(b5),SS);if(bf)fv.push({k:bf.k,w:bf.w,v:bf.v});if(SS)fv.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0})}
     const L1=cache1m[LEADER[id]],lw=L1?L1.c.filter(x=>x.t>=S-300000&&x.t+60000<=S):[];
-    const sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
+    const l5=b5[b5.length-1],sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',f5:l5.c>l5.o?'SHORT':l5.c<l5.o?'LONG':null,lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
     memo.set(S,{ver,sd});d.push(sd)}
   for(const k of memo.keys())if(k<t0-SLOT)memo.delete(k);
   slotCache[id]={key,d};return d;
 }
 /* ---- per-coin method competition (walk-forward: every slot is predicted only from earlier slots) ---- */
 const LEADER={ethereum:'bitcoin',bitcoin:'ethereum',solana:'ethereum'};
-const METHODS=['Weighted signals','Learned model','Leader coin'];   // user removed the 'last 15 min' momentum and mean-reversion methods
+const METHODS=['Weighted signals','Learned model','Leader coin','Fade last 5 min'];   // 'Fade last 5 min' added after the Dec 6 simulation (53% on 2,253 slots)   // user removed the 'last 15 min' momentum and mean-reversion methods
 const sig_=z=>1/(1+Math.exp(-z));
 function trainLR(X,y,iters=250,lr=0.5,l2=0.02){const d=X[0]?X[0].length:0,w=new Array(d).fill(0);let b=0;
   for(let it=0;it<iters;it++){const gw=new Array(d).fill(0);let gb=0;for(let i=0;i<X.length;i++){const p=sig_(b+X[i].reduce((a,v,j)=>a+v*w[j],0)),e=p-y[i];gb+=e;for(let j=0;j<d;j++)gw[j]+=e*X[i][j]}
@@ -1677,7 +1684,7 @@ const featVec=(fv,keys)=>{const m=Object.fromEntries(fv.map(x=>[x.k,x.v]));retur
 const lrProb=(M,fv)=>M?sig_(M.b+featVec(fv,M.keys).reduce((a,v,j)=>a+v*M.w[j],0)):0.5;
 function fitLR(slots){if(slots.length<12)return null;const keys=featKeys(slots),X=slots.map(s=>featVec(s.fv,keys)),y=slots.map(s=>s.m.call==='LONG'?1:0);const M=trainLR(X,y);return{...M,keys,n:slots.length}}
 let methSel={};try{methSel=JSON.parse(localStorage.getItem('cld_meth'))||{}}catch(e){}
-for(const k in methSel)if(!['Weighted signals','Learned model','Leader coin'].includes(methSel[k]))methSel[k]='Weighted signals';
+for(const k in methSel)if(!['Weighted signals','Learned model','Leader coin','Fade last 5 min'].includes(methSel[k]))methSel[k]='Weighted signals';
 const methStats={},methModel={},methCache={},wfCalls={};
 function methodsUpdate(id){
   const sym_=META[id].sym,sl=slotData(id),key=sl.length?sl[sl.length-1].S+'|'+sl.length+'|'+TT(sym_)+'|'+JSON.stringify(TM(sym_)):'0';if(methCache[id]===key)return;methCache[id]=key;
@@ -1686,7 +1693,7 @@ function methodsUpdate(id){
   for(let i=warm;i<sl.length;i++){
     if(!M||i%12===0)M=fitLR(sl.slice(Math.max(0,i-400),i));
     const sd=sl[i],truth=sd.m.call,p=lrProb(M,sd.fv);
-    const ws_=replayCall(sd,TM(sym_),TT(sym_)),preds={'Weighted signals':ws_,'Learned model':p>=0.5?'LONG':'SHORT','Leader coin':sd.lead||ws_};
+    const ws_=replayCall(sd,TM(sym_),TT(sym_)),preds={'Weighted signals':ws_,'Learned model':p>=0.5?'LONG':'SHORT','Leader coin':sd.lead||ws_,'Fade last 5 min':sd.f5||ws_};
     // the call the page would have made for this slot: method picked from the 48 slots BEFORE it (same rule as live), signals from before the slot
     {const rec=hist.slice(-48),acc=m=>{const n=rec.length,h=rec.filter(r=>r.p[m]===r.t).length;return{n,pct:n?h/n*100:0}},el=METHODS.filter(m=>acc(m).n>=20).sort((a,b)=>acc(b).pct-acc(a).pct);
      if(el.length&&(acc(selC).n<20||acc(el[0]).pct>=acc(selC).pct+3))selC=el[0];
@@ -1706,11 +1713,12 @@ function methodDir(id,F,score,drive,c){
   const m=methSel[id]||'Weighted signals',stt_=methStats[id]&&methStats[id][m];
   let dir=score>0?1:score<0?-1:(drive.dir==='Down'?-1:1),conf=Math.abs(score)/100,why=`score ${score>=0?'+':''}${score.toFixed(0)}`;
   if(m==='Learned model'&&methModel[id]){const p=lrProb(methModel[id],F.map(x=>({k:x.k,v:x.v})));dir=p>=0.5?1:-1;conf=Math.abs(p-0.5)*2;why=`model gives ${Math.round(Math.max(p,1-p)*100)}% ${dir>0?'up':'down'} (trained on ${methModel[id].n} slots of this coin)`}
+  else if(m==='Fade last 5 min'){const lc=c[c.length-1]&&c[c.length-1].t+300000>Date.now()?c[c.length-2]:c[c.length-1];if(lc&&lc.c!==lc.o){dir=lc.c>lc.o?-1:1;why=`fading the last 5 minutes (${lc.c>lc.o?'up':'down'} ${pct((lc.c/lc.o-1)*100)})`}}
   else if(m==='Leader coin'){const L=cache1m[LEADER[id]],lw=L?L.c.slice(-6,-1):[];if(lw.length>=3){dir=lw[lw.length-1].c>=lw[0].o?1:-1;why=`${META[LEADER[id]].sym} went ${dir>0?'up':'down'} over the last 5 minutes`}}
   return{m,dir,conf,why,acc:stt_?stt_.pct:null,n:stt_?stt_.n:0};
 }
-function replayScore(sd,m){let a=0,b=0;for(const x of sd.fv){const w=x.w*(m[x.k]||1);a+=w*x.v;b+=w}return b?a/b*100:0}
-function replayCall(sd,m,thr){let a=0,b=0;for(const x of sd.fv){const w=x.w*(m[x.k]||1);a+=w*x.v;b+=w}const sc=b?a/b*100:0;return sc>=0?'LONG':'SHORT'}  // always a direction, as live
+function replayScore(sd,m){let a=0,b=0;for(const x of sd.fv){const w=x.w*(m[x.k]??1);a+=w*x.v;b+=Math.abs(w)}return b?a/b*100:0}
+function replayCall(sd,m,thr){let a=0,b=0;for(const x of sd.fv){const w=x.w*(m[x.k]??1);a+=w*x.v;b+=Math.abs(w)}const sc=b?a/b*100:0;return sc>=0?'LONG':'SHORT'}  // always a direction, as live
 function evalSet(slots,fn){let calls=0,hits=0;for(const sd of slots){const c=fn(sd);if(c==='NO TRADE')continue;calls++;if(c===sd.m.call)hits++}return{calls,hits,pct:calls?hits/calls*100:0,n:slots.length}}
 const PF=['15-min direction','Steadiness','Efficiency','Volume behind the move','Last 5 min','Price vs 15-min VWAP','ETH link','SOL link','Market structure','Key level','Sweep + fair value gap (15-min)','Bollinger extreme fade (15-min)','Order book pressure','Futures funding','CVD (taker flow)','Open interest','Liquidations'];
 function autoTune(manual,only){
@@ -1721,7 +1729,8 @@ function autoTune(manual,only){
     const obj=(m,thr,set)=>{const e=evalSet(set,sd=>replayCall(sd,m,thr));return e.calls<Math.max(6,set.length*0.15)?-1:e.pct+e.calls/set.length};
     let m={...T.m},thr=T.thr,best=obj(m,thr,train);
     for(let pass=0;pass<2;pass++){
-      for(const k of PF)for(const v of[0.25,0.5,1,1.5,2,3]){const t={...m,[k]:v},o=obj(t,thr,train);if(o>best){best=o;m=t}}
+      for(const k of PF)for(const v of[-1,-0.5,0.25,0.5,1,1.5,2,3]){   // negative = flip a signal that points the wrong way
+        const t={...m,[k]:v},o=obj(t,thr,train);if(o>best){best=o;m=t}}
       for(const t of[10,15,20,25,30,40,50]){const o=obj(m,t,train);if(o>best){best=o;thr=t}}}
     const cur=evalSet(test,sd=>replayCall(sd,T.m,T.thr)),nw=evalSet(test,sd=>replayCall(sd,m,thr)),tr0=evalSet(train,sd=>replayCall(sd,T.m,T.thr)),tr1=evalSet(train,sd=>replayCall(sd,m,thr));
     const better=nw.calls>=6&&nw.pct>cur.pct;
@@ -1743,7 +1752,7 @@ function learnSlots(){
       const d=sd.find(z=>z.S===x.S);tune.learned[sym]=x.S;if(!d)continue;
       if(acc.n>=10&&acc.pct>=SC_TARGET)continue;   // at 90%: hold this coin's settings
       const move=x.mk==='LONG'?1:-1,up=[],down=[];
-      for(const f of d.fv){if(Math.abs(f.v)<0.05)continue;const right=Math.sign(f.v)===move,m0=T.m[f.k]||1;T.m[f.k]=+Math.max(0.25,Math.min(3,m0*(right?1+0.08*Math.abs(f.v):1-0.08*Math.abs(f.v)))).toFixed(3);(right?up:down).push(f.k)}
+      for(const f of d.fv){if(Math.abs(f.v)<0.05)continue;const right=Math.sign(f.v)===move,m0=T.m[f.k]??1;T.m[f.k]=+Math.max(-2,Math.min(3,m0+(right?0.06:-0.06)*Math.abs(f.v))).toFixed(3);(right?up:down).push(f.k)}
       const t0=T.thr;if(!x.ok)T.thr=Math.min(60,T.thr+1);else if(T.thr>10)T.thr=Math.max(10,T.thr-0.5);
       tune.log.unshift({t:now,txt:`Learned from ${sym} ${hm(x.S)}–${hm(x.S+900000)}: call ${x.call}, market ${x.mk==='LONG'?'up':'down'} → ${x.ok?'right':'wrong'}. ${up.length?'More trust: '+up.slice(0,4).join(', ')+'. ':''}${down.length?'Less trust: '+down.slice(0,4).join(', ')+'.':''}${T.thr!==t0?` Bar ±${T.thr}.`:''}`});n++}}
   if(n){tune.log=tune.log.slice(0,300);saveTune();for(const k in methCache)delete methCache[k]}return n}
@@ -2519,6 +2528,16 @@ function initShare(){if(!$('shSave'))return;$('shRem').checked=!!(()=>{try{retur
   $('shSave').addEventListener('click',()=>{const v=$('shTok').value.trim();if(v){ghTok=v;try{if($('shRem').checked)localStorage.setItem('cld_gh_tok',v);else{sessionStorage.setItem('cld_gh_tok',v);localStorage.removeItem('cld_gh_tok')}}catch(e){}$('shTok').value=''}shareToCloud(true);renderShare()});
   $('shClear').addEventListener('click',()=>{ghTok='';try{localStorage.removeItem('cld_gh_tok');sessionStorage.removeItem('cld_gh_tok')}catch(e){}shNote('Token forgotten. Page → cloud sharing is off.');renderShare()});renderShare()}
 setInterval(()=>{const m=new Date().getMinutes();if(ghTok&&(m===2||m===32))shareToCloud(false)},60000);   // every 30 min, just after a slot starts
+/* ---- weekly simulation results (data/sim/latest.json, written by tools/simulate.js in the cloud) ---- */
+let SIM=null,simAt=0;
+async function loadSim(){if(!onWeb||Date.now()-simAt<3600e3)return;simAt=Date.now();try{SIM=JSON.parse(await getText('data/sim/latest.json'));renderSim()}catch(e){}}
+function renderSim(){if(!$('simTable'))return;if(!SIM){$('simWhen').textContent='first run pending';return}
+  const d=t=>new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}),f=SIM.fadeLast5||{},fl=Object.entries(SIM.flippedSignalsNow||{}).filter(([,v])=>v.length);
+  $('simWhen').textContent=`${d(SIM.from)} – ${d(SIM.to)} · ${SIM.slots.toLocaleString()} slots · run ${d(SIM.at)}`;
+  $('simTop').innerHTML=`<div><b>Fade the last 5 minutes:</b> ${f.firstHalf}% right in the first half of the week, ${f.secondHalf}% in the second${f.byCoin?` · ${Object.entries(f.byCoin).map(([c,v])=>`${c} ${v}%`).join(', ')}`:''}. It is also a per-coin method now, used only when it keeps winning.</div>
+    <div><b>Fees:</b> the average 15-min move was ${SIM.avgMovePct}%, so trading every slot on Coinbase futures needs about <b>${SIM.breakEvenPctAtFutureFees}% right</b> to break even.</div>
+    <div><b>Signals the learning has flipped</b> (it now reads them backwards): ${fl.length?fl.map(([c,v])=>`${c}: ${v.map(esc).join(', ')}`).join(' · '):'none yet'}</div>`;
+  $('simTable').innerHTML=`<thead><tr><th>Theory</th><th>Right</th><th>Calls</th><th>Real?</th><th>Avg move per call</th></tr></thead><tbody>${SIM.theories.map(t=>`<tr><td style="white-space:normal">${esc(t.name)}</td><td><b class="${t.p<0.05?(t.pct>50?'up':'dn'):''}">${t.pct}%</b></td><td>${t.n.toLocaleString()}</td><td>${t.p<0.05?(t.pct>50?'yes':'yes, backwards'):'<span class="mute">no</span>'} <span class="mute">(p ${t.p})</span></td><td>${t.avgMovePct>=0?'+':''}${t.avgMovePct}%</td></tr>`).join('')}</tbody>`}
 /* ---- user's own LONG/SHORT calls, graded like the dashboard's and charted ---- */
 const MY_KEY='cld_mycalls_v1';let myCalls=[],myH=null,myF='all',myFH='all';try{myCalls=JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){}
 const saveMy=()=>{try{localStorage.setItem(MY_KEY,JSON.stringify(myCalls.slice(-2000)))}catch(e){}};
@@ -2585,7 +2604,7 @@ function renderAll(){try{myTick();renderMine()}catch(e){console.error(e)}try{ren
 
 let busy=false;
 async function refresh(full){if(busy)return;busy=true;cd=TICK;
-  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),syncCloudLearning(),OI.BTC&&!full?null:loadOI()]);tickN++;
+  await Promise.all([loadCandles(),(full||tickN%2===0)?loadMarkets():null,loadHourly(),loadNews(),loadRepoCalls(),loadRepoSwing(),loadFunding(full),loadOIRepo(),loadSlotReadings(),syncCloudLearning(),loadSim(),OI.BTC&&!full?null:loadOI()]);tickN++;
   try{loopTick()}catch(e){console.error(e)}
   try{alertsTick()}catch(e){console.error(e)}
   try{recTick()}catch(e){console.error(e)}
