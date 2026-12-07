@@ -2598,7 +2598,7 @@ function renderShare(){const el=$('shStat');if(!el)return;const n=Object.values(
 function initShare(){if(!$('shSave'))return;$('shRem').checked=!!(()=>{try{return localStorage.getItem('cld_gh_tok')}catch(e){}})();
   $('shSave').addEventListener('click',()=>{const v=$('shTok').value.trim();if(v){ghTok=v;try{if($('shRem').checked)localStorage.setItem('cld_gh_tok',v);else{sessionStorage.setItem('cld_gh_tok',v);localStorage.removeItem('cld_gh_tok')}}catch(e){}$('shTok').value=''}shareToCloud(true);renderShare()});
   $('shClear').addEventListener('click',()=>{ghTok='';try{localStorage.removeItem('cld_gh_tok');sessionStorage.removeItem('cld_gh_tok')}catch(e){}shNote('Token forgotten. Page → cloud sharing is off.');renderShare()});renderShare()}
-setInterval(()=>{const m=new Date().getMinutes();if(ghTok&&(m===2||m===32))shareToCloud(false)},60000);   // every 30 min, just after a slot starts
+setInterval(()=>{const m=new Date().getMinutes();if(ghTok&&m%5===2)shareToCloud(false)},60000);   // every 5 min (:02, :07, :12 …); sends only readings not sent yet, so nothing is written when there's nothing new
 /* ---- weekly simulation results (data/sim/latest.json, written by tools/simulate.js in the cloud) ---- */
 let SIM=null,simAt=0;
 async function loadSim(){if(!onWeb||Date.now()-simAt<3600e3)return;simAt=Date.now();try{SIM=JSON.parse(await getText('data/sim/latest.json'));renderSim()}catch(e){}}
