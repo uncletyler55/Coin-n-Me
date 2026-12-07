@@ -870,3 +870,8 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Break-even: buy price p must satisfy p + 0.07·p(1−p) ≤ hit rate. Key moments (55%): worth up to ~53¢ with the taker fee, 55¢ with no fee; at 50¢ about +3.3¢ expected per contract (~6% of the cost). Routine slots (51–52%): about break-even at 50¢ after the fee, so skip.
 - Unknown: the actual contract price at the start of a key-moment window. If the market already prices the bounce (e.g. UP at 55¢+), the edge is gone. Checking needs Kalshi's own price history.
 - Cards now: "KEY MOMENT · ▲ UP / ▼ DOWN" with "worth buying up to X¢"; otherwise "No key moment: skip". The trading-style expected-move/fee line was removed from the cards.
+
+## Real Kalshi prices test (2026-12-07): see data/kalshi/RESULTS.md
+- Key moments on Kalshi's own results: right 53.3% / 53.1% (not 55%); our side cost ~51–52¢ a minute into the window.
+- After the taker fee: +0.87¢ / −0.40¢ per contract (CIs include 0). No fee: +2.5¢ / +1.2¢. Buying only at ≤ 50¢: +1.0¢ / +2.7¢ (not significant).
+- Cards updated: key moments now assume 53% and show "worth buying up to ~51¢" (taker fee) / 53¢ (no fee).

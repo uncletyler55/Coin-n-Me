@@ -1325,10 +1325,10 @@ function keyScoreLine(id){let sl=[];try{sl=slotData(id)}catch(e){return''}const 
 /* ---- prediction-market value: up/down windows settle on direction only (start price vs end price), so what matters is the hit rate
    against the contract price plus the fee. Key moments were right 55.3% (Apr–Sep) / 55.0% (Oct–Dec) scored that way.
    Kalshi taker fee = 0.07 × P × (1−P) per contract (1.75¢ at 50¢); resting orders usually pay none. ---- */
-const PM_KEY_HIT=0.55;
+const PM_KEY_HIT=0.53;   // checked against Kalshi's own settlements (5,124 windows): key moments right 53.3% (Apr–Sep) / 53.1% (Oct–Dec)
 function pmMaxPrice(h,rate){if(!rate)return h;const a=rate,b=-(1+rate),c=h;return(-b-Math.sqrt(b*b-4*a*c))/(2*a)}   // p + rate·p(1−p) = h
 function pmLine(h){const tk=pmMaxPrice(h,0.07),mk=pmMaxPrice(h,0),ev=h-0.5-0.07*0.25;
-  return`<div style="font-size:13px;margin-top:4px">Worth buying up to <b>${Math.floor(tk*100)}¢</b> (Kalshi taker fee) · <b>${Math.floor(mk*100)}¢</b> with no fee <span class="mute">· at 50¢: about ${ev>=0?'+':''}${(ev*100).toFixed(1)}¢ expected per contract after the fee · key moments were right ~55%, so expect about 9 losses in every 20</span></div>`}
+  return`<div style="font-size:13px;margin-top:4px">Worth buying up to <b>${Math.floor(tk*100)}¢</b> (Kalshi taker fee) · <b>${Math.floor(mk*100)}¢</b> with no fee <span class="mute">· at 50¢: about ${ev>=0?'+':''}${(ev*100).toFixed(1)}¢ expected per contract after the fee · on Kalshi's own results key moments were right ~53%, and our side usually cost 51–52¢ a minute into the window, which left about break-even after the fee: only buy at the price shown or lower</span></div>`}
 function oneBetLine(){const s=COINS.map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
   return`<div class="mute" style="font-size:12px;margin-top:2px">All three calls are ${s[0]}: the coins move together ~72% of the time, so this is close to one bet, not three.</div>`}
 /* ---- focus view: hide everything that doesn't help call the next 15 minutes (tagged data-extra); one button shows it all again ---- */
