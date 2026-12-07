@@ -67,6 +67,24 @@ def load_5m_dir(base, sym, sub="candles_5m"):
     return [(t,) + rows[t] for t in sorted(rows)]
 
 
+def load_5m_with_1m(base, sym):
+    """5-minute candles from the saved 5-minute files, filled out with the (longer) 1-minute history the cloud engine keeps.
+    The 5-minute files win where both exist. A final 5-minute bucket that isn't complete yet is dropped."""
+    b = defaultdict(list)
+    for x in load_5m_dir(base, sym, "candles_1m"):
+        b[x[0] // 300000 * 300000].append(x)
+    keys = sorted(b)
+    if keys and len(b[keys[-1]]) < 5:
+        keys.pop()
+    rows = {}
+    for t in keys:
+        g = sorted(b[t])
+        rows[t] = (t, g[0][1], max(x[2] for x in g), min(x[3] for x in g), g[-1][4], sum(x[5] for x in g))
+    for x in load_5m_dir(base, sym):
+        rows[x[0]] = x
+    return [rows[t] for t in sorted(rows)]
+
+
 def load_5m_json(path, sym):
     d = json.load(open(path, encoding="utf-8"))
     rows = {int(c["t"]): (c["o"], c["h"], c["l"], c["c"], c.get("v", 0)) for c in d.get("candles_5m", {}).get(sym, [])}
@@ -709,7 +727,7 @@ def main():
     bars = {}
     for sym in a.coins.split(","):
         if a.tf == 15:
-            c5 = load_5m_dir(a.data, sym) if a.data else load_5m_json(a.json, sym)
+            c5 = load_5m_with_1m(a.data, sym) if a.data else load_5m_json(a.json, sym)
             bars[sym] = resample(c5)
             print(f"{sym}: {len(c5)} 5-min candles → {len(bars[sym])} complete 15-min candles")
         else:

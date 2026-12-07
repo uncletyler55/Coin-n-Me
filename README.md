@@ -13,7 +13,7 @@ Live BTC, ETH and SOL dashboard with 15-minute and swing (days–weeks) long/sho
 | `crypto_collector.py` | Saves 5-minute and hourly candles, market stats and news as CSV files. Python 3.8+, no extra packages. |
 | `.github/workflows/collect.yml` | Runs the collector on GitHub's servers every 30 minutes and saves the results into `data/`. |
 | `data/` | The collected data: `candles_5m/`, `candles_1h/`, `markets/`, `news/`. |
-| `pattern_backtest.py` | Pattern detector and backtester, with no look-ahead and with fees and slippage. Example: `python pattern_backtest.py --data data --tf 240` |
+| `pattern_backtest.py` | Pattern detector and backtester, with no look-ahead and with fees and slippage. Example: `python pattern_backtest.py --data data --tf 15` (uses the 1-minute history too; `--tf 240` needs about 5 weeks of hourly candles before it has enough) |
 | `crypto_pattern_knowledge_base.md`, `crypto_patterns.json` | Trading rules learned from four videos, with what each video taught kept separate from added assumptions. |
 
 ## Always online

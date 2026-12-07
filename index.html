@@ -502,11 +502,13 @@ const TICK=30,IVS=[5,10,15];
 let ovl={vwap:true,twap:true,ma:true};let markets=[],c5=[],src='',sel='bitcoin',period='24h',iv=15,cd=TICK,tickN=0,mktOK=false,candOK=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtP=p=>p==null||isNaN(p)?'—':'$'+p.toLocaleString('en-US',{minimumFractionDigits:p>=1?2:4,maximumFractionDigits:p>=1000?2:p>=1?3:6});
+const NF_BIG=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),NF_MID=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:3}),NF_SMALL=new Intl.NumberFormat('en-US',{minimumFractionDigits:4,maximumFractionDigits:6});   // built once: toLocaleString rebuilds a formatter on every call
+const fmtP=p=>p==null||isNaN(p)?'—':'$'+(p>=1000?NF_BIG:p>=1?NF_MID:NF_SMALL).format(p);
 const fmtC=n=>n==null?'—':'$'+new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n);
 const pct=v=>v==null||isNaN(v)?'—':(v>=0?'+':'')+v.toFixed(2)+'%';
 const cls=v=>v==null||isNaN(v)?'':v>=0?'up':'dn';
-const hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const DF_HM=new Intl.DateTimeFormat([],{hour:'2-digit',minute:'2-digit'});
+const hm=t=>DF_HM.format(new Date(t));
 
 const srcLog={};let cgUntil=0;
 const srcName=u=>u.includes('api.coinbase.com')?'Coinbase':u.includes('exchange.coinbase')?'Coinbase Exchange':u.includes('binance.us')?'Binance.US':u.includes('coingecko')?'CoinGecko':u.includes('rss2json')?'News feed':u.includes('cryptocompare')?'CryptoCompare':u.includes('hyperliquid')?'Hyperliquid (funding)':u.includes('international.coinbase')?'Coinbase International (funding)':'other';
@@ -1364,7 +1366,7 @@ function corrB(x,y){const n=x.length;if(n<10)return{r:0,beta:0};const mx=mean(x)
   return{r:sxx&&syy?sxy/Math.sqrt(sxx*syy):0,beta:syy?sxy/syy:0}}
 function linkStats(aId,bId,T=Infinity){
   const A=cache1m[aId],B=cache1m[bId];if(!A||!B)return null;
-  const a=A.c.filter(x=>x.t+60000<=T).slice(-241),b=B.c.filter(x=>x.t+60000<=T).slice(-241);if(a.length<60||b.length<60)return null;
+  const na=T===Infinity?A.c.length:firstAt(A.c,T-60000+1),nb=T===Infinity?B.c.length:firstAt(B.c,T-60000+1),a=A.c.slice(Math.max(0,na-241),na),b=B.c.slice(Math.max(0,nb-241),nb);if(a.length<60||b.length<60)return null;
   const ra=retsMap(a),rb=retsMap(b),[x0,y0]=alignR(ra,rb,0,60000);if(x0.length<40)return null;
   const z=corrB(x0,y0),lags=[];for(let L=-5;L<=5;L++){const[x,y]=alignR(ra,rb,L,60000),cb=corrB(x,y);lags.push({L,r:cb.r,beta:cb.beta})}
   const sig=2/Math.sqrt(x0.length),lead=lags.filter(l=>l.L>0).sort((p,q)=>q.r-p.r)[0],follow=lags.filter(l=>l.L<0).sort((p,q)=>q.r-p.r)[0];
@@ -1644,6 +1646,8 @@ function benchAcc(sym,n=20,all=false){const d=bench.filter(b=>(!sym||b.sym===sym
 // replay the last 24h slot by slot with the price + volume signals (what the page would have called), plus simple baselines
 const slotCache={};
 const slotMemo={};
+// candles are sorted by time: binary search for the first index whose start time is >= t (instead of filtering the whole week)
+function firstAt(a,t){let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m].t<t)lo=m+1;else hi=m}return lo}
 function agg5(c1){const o=[];for(const x of c1){const t=Math.floor(x.t/300000)*300000,l=o[o.length-1];if(l&&l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v}else o.push({t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v})}return o}
 function slotData(id){
   const r=cache[id],m1=cache1m[id];if(!r||r.c5.length<12)return[];const c1=m1?m1.c:[],live5=r.c5;
@@ -1666,7 +1670,7 @@ function slotData(id){
     {const ff=fundFactor(META[id].sym,S);if(ff)fv.push({k:ff.k,w:ff.w,v:ff.v})}
     {const sy=META[id].sym,ch=cvdHist[sy]&&cvdHist[sy][S],rr=repoRead[sy]&&repoRead[sy][S];const pg=repoPage[sy]&&repoPage[sy][S];if(ch&&ch.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(ch.r15,ch.r60)});else if(pg&&pg.r15!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(pg.r15,pg.r60)});else if(rr&&rr.cvd!=null)fv.push({k:'CVD (taker flow)',w:1,v:cvdV(rr.cvd,null)});if(ch&&ch.liq!=null)fv.push({k:'Liquidations',w:0.6,v:ch.liq});else if(pg&&pg.liq!=null)fv.push({k:'Liquidations',w:0.6,v:pg.liq});const of_=oiFactor(sy,S-60000);if(of_)fv.push({k:of_.k,w:of_.w,v:of_.v})}
     {const SS=sweepSetup(b5),bf=bbFactor(bbFade(b5),SS);if(bf)fv.push({k:bf.k,w:bf.w,v:bf.v});if(SS)fv.push({k:'Sweep + fair value gap (15-min)',w:1.5,v:SS.state==='ready'?SS.dir*(SS.late?0.6:1):SS.state==='sweep'?SS.dir*0.4:SS.state==='failed'?-SS.dir*0.3:0})}
-    const L1=cache1m[LEADER[id]],lw=L1?L1.c.filter(x=>x.t>=S-300000&&x.t+60000<=S):[];
+    const L1=cache1m[LEADER[id]],lw=L1?L1.c.slice(firstAt(L1.c,S-300000),firstAt(L1.c,S-60000+1)):[];
     const l5=b5[b5.length-1],sd={S,m,fv,dg:st.drive.grade,prev:p3[2].c>p3[0].o?'LONG':'SHORT',f5:l5.c>l5.o?'SHORT':l5.c<l5.o?'LONG':null,lead:lw.length>=3?(lw[lw.length-1].c>=lw[0].o?'LONG':'SHORT'):null};
     memo.set(S,{ver,sd});d.push(sd)}
   for(const k of memo.keys())if(k<t0-SLOT)memo.delete(k);
