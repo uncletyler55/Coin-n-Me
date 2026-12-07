@@ -736,3 +736,20 @@ These planted patterns are far cleaner than real markets.
 - tools/live_listener.js runs the page's own live-stream code (Coinbase taker trades → CVD, Coinbase level2 order book, OKX liquidations) in Node 22 for the whole recorder run.
 - Every minute it saves each coin's last reading before every 15-minute slot to data/stream/readings_YYYY-MM-DD.json (fields mix, d5, r15, r60, liq), and connection health to data/stream/status.json.
 - The page and the engine load data/stream first, then data/page (browser readings) fills in or overrides field by field. The page no longer needs to be open for these readings.
+
+## Video 7: Kalshi 15-minute BTC contracts: buy "undervalued" contracts after a liquidity sweep + fair value gap
+What the video says:
+- [VIDEO 7] Kalshi's 15-minute Bitcoin markets sell "up" and "down" contracts that pay $1 if they win. The price (e.g. 5¢) is the market's implied probability.
+- [VIDEO 7] Don't trade every window. Wait for a turnaround moment: a liquidity sweep (price fakes one way, taking out resting orders above a high or below a low), then a fair value gap forming the other way.
+- [VIDEO 7] At that moment the contract in the new direction is cheap (5–6¢). If the turn holds it redeems at $1 (~20x); you can also sell early when it reprices (5¢ → 16–50¢).
+- [VIDEO 7] Best sweep: one that takes out resting support/resistance; then wait for the FVG confirmation. After the sweep + FVG, keep betting that direction for the following candles.
+- [VIDEO 7] Claims: "absolute certainty" from FVGs; turned $1,000 into $200,000. The second half promotes a prop-firm challenge ($599 for $50,000 of capital, 90/10 split) through an affiliate link with a discount and a private group.
+
+What our data says (rule fixed before testing; 1-minute candles; Apr–Sep found / Oct–Dec checked) [ADDED]:
+- Rule: a minute's wick takes out the lowest low (highest high) of the previous 60 minutes but closes back inside = sweep; a bullish (bearish) 1-minute FVG within the next 5 minutes = signal; call LONG (SHORT) from the next minute's open.
+- To the end of the current 15-minute slot: right 50.5% (15,093 signals) / 50.8% (5,589). Not better than a coin flip (p 0.25 / 0.22).
+- Over the next 15 minutes: right 52.0% / 52.0%, about +0.1 / +0.6 bps per signal before fees. The same small reversal lean found everywhere else, not "absolute certainty".
+- The 5¢ contract math: a contract priced at 5¢ is fairly priced if it wins 5% of the time. It only pays on average if the real chance is clearly above 5% plus fees. A ~52% vs 50% lean barely moves that. A 20x payoff is what a 5% shot pays when it hits (about 1 time in 20), so videos showing only the hits look like a strategy even when the price was fair.
+- Kalshi contracts were not available in our data, so whether its 15-minute contracts are mispriced at sweep moments is untested. That would need Kalshi's own price history.
+- Caution: the prop-firm section is paid promotion (affiliate link). Challenge fees are a cost whether or not you pass.
+- In the app: the 15-minute calls already include a "Sweep + fair value gap (15-min)" signal (from Video 5), and the per-coin learning weights it by its own record. Nothing new was switched on from Video 7.
