@@ -42,8 +42,9 @@ const num = x => x == null || x === '' ? null : +x;
       let r = await get(`${BASE}/series/${SER[w.coin]}/markets/${m.ticker}/candlesticks?${q}`);
       if (!(r.j && r.j.candlesticks && r.j.candlesticks.length)) r = await get(`${BASE}/historical/markets/${m.ticker}/candlesticks?${q}`);
       const cs = (r.j && r.j.candlesticks) || [];
-      rec.candles = cs.map(c => ({ t: c.end_period_ts, bid_o: num(c.yes_bid && c.yes_bid.open_dollars), bid_c: num(c.yes_bid && c.yes_bid.close_dollars), ask_o: num(c.yes_ask && c.yes_ask.open_dollars), ask_c: num(c.yes_ask && c.yes_ask.close_dollars),
-        px_mean: num(c.price && c.price.mean_dollars), px_c: num(c.price && c.price.close_dollars), vol: num(c.volume_fp) }));
+      const g = (o, k) => o ? (o[k + '_dollars'] ?? o[k]) : null;   // live endpoint: *_dollars; historical: plain names
+      rec.candles = cs.map(c => ({ t: c.end_period_ts, bid_o: num(g(c.yes_bid, 'open')), bid_c: num(g(c.yes_bid, 'close')), ask_o: num(g(c.yes_ask, 'open')), ask_c: num(g(c.yes_ask, 'close')),
+        px_o: num(g(c.price, 'open')), px_mean: num(g(c.price, 'mean')), px_c: num(g(c.price, 'close')), vol: num(c.volume_fp ?? c.volume) }));
       rec.candle_status = r.status; if (process.env.KALSHI_RAW) rec.raw = cs.slice(0, 4);
     }
     fs.appendFileSync(OUT, JSON.stringify(rec) + '\n'); n++;
