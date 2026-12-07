@@ -35,11 +35,13 @@ globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k,
 const M1 = path.join(DIR, 'candles_1m'), HIST_DAYS = 7, PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD' };
 const M1HEAD = 'time_utc,time_local,open,high,low,close,volume,source';
 const dayOf = t => new Date(t).toISOString().slice(0, 10);
+const ET_FMT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const etLocal = t => ET_FMT.format(new Date(t));   // 'YYYY-MM-DD HH:MM' in US Eastern (EST/EDT)
 function readDay(sym, d) { try { return fs.readFileSync(path.join(M1, `${sym}_${d}.csv`), 'utf8').trim().split(/\r?\n/).slice(1).filter(Boolean); } catch (e) { return []; } }
 function writeDay(sym, d, candles) {
   const m = new Map();
   for (const l of readDay(sym, d)) m.set(l.slice(0, 20), l);
-  for (const c of candles) { const iso = new Date(c.t).toISOString().slice(0, 19) + 'Z'; m.set(iso, [iso, iso.slice(0, 16).replace('T', ' '), c.o, c.h, c.l, c.c, c.v, 'Coinbase'].join(',')); }
+  for (const c of candles) { const iso = new Date(c.t).toISOString().slice(0, 19) + 'Z'; m.set(iso, [iso, etLocal(c.t), c.o, c.h, c.l, c.c, c.v, 'Coinbase'].join(',')); }
   fs.mkdirSync(M1, { recursive: true });
   fs.writeFileSync(path.join(M1, `${sym}_${d}.csv`), M1HEAD + '\n' + [...m.keys()].sort().map(k => m.get(k)).join('\n') + '\n');
   return m.size;
@@ -73,25 +75,27 @@ async function snapshot(E) {
     await E.bookPoll(id, true); const st = E.bookStats(id);
     // aggressive buys/sells over the last 15 min from Coinbase public trades ('side' is the maker's side, so maker SELL = taker buy)
     let buy = 0, sell = 0, cover = 0;
-    try { const seen = new Map(); let end = Math.floor(now / 1000);
+    try { const seen = new Map(); let end = Math.floor(now / 1000), oldestSeen = Infinity;
+      const add = (key, t, v, s) => { seen.set(key, { t, v, s }); if (t < oldestSeen) oldestSeen = t; };
       for (let k = 0; k < 15; k++) {   // newest 1,000 trades per request; page back until the 15 minutes are covered
         const r = await realFetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${pid}/ticker?limit=1000&end=${end}`); if (!r.ok) break;
         const j = await r.json(), before = seen.size;
-        for (const x of j.trades || []) { const t = Date.parse(x.time); if (t && t <= now && t >= now - 900000) seen.set(x.trade_id, { t, v: +x.price * +x.size, s: x.side }); }
-        const oldest = Math.min(...(j.trades || []).map(x => Date.parse(x.time)).filter(Boolean));
+        let oldest = Infinity;
+        for (const x of j.trades || []) { const t = Date.parse(x.time); if (t && t < oldest) oldest = t; if (t && t <= now && t >= now - 900000) add(x.trade_id, t, +x.price * +x.size, x.side); }
         if (seen.size === before || !isFinite(oldest) || oldest <= now - 900000) break;
         end = Math.floor(oldest / 1000); await new Promise(r => setTimeout(r, 120)); }
       // the Advanced Trade endpoint can't page back; fill the rest of the 15 minutes from Coinbase Exchange trades (cursor paging, also maker side)
       let after = null;
-      for (let k = 0; k < 60 && (seen.size === 0 || Math.min(...[...seen.values()].map(x => x.t)) > now - 900000); k++) {
+      for (let k = 0; k < 60 && oldestSeen > now - 900000; k++) {
         const r = await realFetch(`https://api.exchange.coinbase.com/products/${pid}/trades?limit=1000${after ? '&after=' + after : ''}`); if (!r.ok) break;
         const arr = await r.json(); if (!Array.isArray(arr) || !arr.length) break;
-        for (const x of arr) { const t = Date.parse(x.time); if (t && t <= now && t >= now - 900000) seen.set('x' + x.trade_id, { t, v: +x.price * +x.size, s: String(x.side).toUpperCase() }); }
-        after = r.headers.get('cb-after'); if (!after || Math.min(...arr.map(x => Date.parse(x.time))) <= now - 900000) break;
+        let oldest = Infinity;
+        for (const x of arr) { const t = Date.parse(x.time); if (t && t < oldest) oldest = t; if (t && t <= now && t >= now - 900000) add('x' + x.trade_id, t, +x.price * +x.size, String(x.side).toUpperCase()); }
+        after = r.headers.get('cb-after'); if (!after || oldest <= now - 900000) break;
         await new Promise(r => setTimeout(r, 110)); }
       const tr = [...seen.values()].filter(x => x.v > 0);
       for (const x of tr) { if (x.s === 'SELL') buy += x.v; else if (x.s === 'BUY') sell += x.v; }
-      if (tr.length) cover = Math.min(1, (now - Math.min(...tr.map(x => x.t))) / 900000); } catch (e) {}
+      if (tr.length) cover = Math.min(1, (now - tr.reduce((m, x) => Math.min(m, x.t), Infinity)) / 900000); } catch (e) {}
     const o = E.OI[sym], f = E.FUND.pred[sym] && E.FUND.pred[sym].HlPerp, mix = st ? 0.2 * st.bands[0].imb + 0.5 * st.bands[1].imb + 0.3 * st.bands[2].imb : null;
     rows.push([new Date(S).toISOString().slice(0, 16) + 'Z', S, sym, new Date().toISOString().slice(0, 19) + 'Z', mix == null ? '' : mix.toFixed(4), st ? st.bands[0].imb.toFixed(4) : '', st ? st.bands[1].imb.toFixed(4) : '', st ? st.bands[2].imb.toFixed(4) : '', st ? st.spread.toFixed(3) : '',
       Math.round(buy), Math.round(sell), buy + sell ? ((buy - sell) / (buy + sell)).toFixed(4) : '', cover.toFixed(2), o ? o.oi : '', o ? o.px : '', f ? f.r8.toFixed(7) : ''].join(','));
@@ -153,7 +157,7 @@ async function main() {
   let sText = ''; try { sText = fs.readFileSync(SCSV, 'utf8'); } catch (e) {}
   if (!sText) fs.writeFileSync(SCSV, 'coin,slot,time_utc,call,method,setup,entry,stop,target,score,low_confidence\n');
   const sHave = new Set(sText.trim().split(/\r?\n/).slice(1).map(l => { const v = l.split(','); return v[0] + '|' + v[1]; }));
-  const sw = E.swLog.filter(x => x.q && !sHave.has(x.sym + '|' + x.slot)).map(x => [x.sym, x.slot, new Date(x.t).toISOString().slice(0, 19) + 'Z', x.side, `"${x.method || ''}"`, `"${String(x.type || '').replace(/"/g, "'")}"`, x.entry, x.stop, x.target, x.score, x.low ? 1 : 0].join(','));
+  const sw = E.swLog.filter(x => x.q && !sHave.has(x.sym + '|' + x.slot)).map(x => [x.sym, x.slot, new Date(x.t).toISOString().slice(0, 19) + 'Z', x.side, `"${String(x.method || '').replace(/"/g, "'")}"`, `"${String(x.type || '').replace(/"/g, "'")}"`, x.entry, x.stop, x.target, x.score, x.low ? 1 : 0].join(','));
   if (sw.length) fs.appendFileSync(SCSV, sw.join('\n') + '\n');
   console.log(`swing calls saved: ${sw.length}`);
 
@@ -186,8 +190,8 @@ async function main() {
       }
     }
     let sent = 0; for (const [t, b, p, g] of msgs) if (await send(t, b, p, g)) sent++;
-    ls.cld_ntfy_last = String(Date.now());
-    console.log(`phone alerts sent: ${sent}`);
+    if (sent === msgs.length) ls.cld_ntfy_last = String(Date.now());
+    console.log(`phone alerts sent: ${sent}${sent < msgs.length ? ` (${msgs.length - sent} failed, will retry next run)` : ''}`);
   }
 
   // append new calls to the CSV (never rewrite old rows)
@@ -196,7 +200,7 @@ async function main() {
   let have = new Set(), text = '';
   try { text = fs.readFileSync(CSV, 'utf8'); for (const l of text.trim().split(/\r?\n/).slice(1)) { const v = l.split(','); have.add(v[0] + '|' + v[1]); } } catch (e) {}
   const rows = E.autoLog.filter(x => !have.has(x.sym + '|' + x.S)).sort((a, b) => a.S - b.S)
-    .map(x => [x.sym, x.S, new Date(x.S).toISOString().slice(0, 16) + 'Z', x.call, `"${x.m}"`, x.mk, x.ok ? 1 : 0, x.conf == null ? '' : x.conf].join(','));
+    .map(x => [x.sym, x.S, new Date(x.S).toISOString().slice(0, 16) + 'Z', x.call, `"${String(x.m || '').replace(/"/g, "'")}"`, x.mk, x.ok ? 1 : 0, x.conf == null ? '' : x.conf].join(','));
   if (!text) fs.writeFileSync(CSV, head + '\n');
   if (rows.length) fs.appendFileSync(CSV, rows.join('\n') + '\n');
 

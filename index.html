@@ -1788,7 +1788,7 @@ function recTick(){
   for(const[id]of COINS){try{methodsUpdate(id)}catch(e){console.error(e)}}try{autoTick();learnSlots()}catch(e){console.error(e)}
   for(const[id,sym]of COINS){const r=cache[id],R=recommend(id);recNow[id]=R;if(!r)continue;
     for(const x of recLog.filter(y=>y.sym===sym&&!y.res&&now>=y.t+900000)){/*graded below*/
-      const win=r.c5.filter(cn=>cn.t+300000>x.t&&cn.t<x.t+900000);if(!win.length||now-(x.t+900000)>3600e3){x.res='skip';continue}
+      const m1=(cache1m[id]&&cache1m[id].c)||[],w1=m1.filter(cn=>cn.t>=x.t&&cn.t<x.t+900000),win=w1.length>=10?w1:r.c5.filter(cn=>cn.t>=x.t&&cn.t<x.t+900000);   // only candles that start after the entryif(!win.length||now-(x.t+900000)>3600e3){x.res='skip';continue}
       // third video: stops fill as market orders (worse than the stop price); costs on both sides; trail the stop to lock in gains
       const dir=x.side==='LONG'?1:-1,rd=x.rd||Math.abs(x.entry-x.stop),cst=x.cost||0,slp=(risk.slip||0)/100,ta=x.atr||rd/1.5;
       let st=x.stop,be=false,best=x.entry,res=null,px=null;
@@ -2013,7 +2013,7 @@ const SYS=`You are the analyst inside the user's crypto dashboard (BTC, ETH, SOL
 async function askClaude(q){
   if(!chKey)return'Add your Anthropic API key in the settings above (or switch to Logic mode, which is free).';
   chHist.push({role:'user',content:`Dashboard snapshot (JSON):\n${JSON.stringify(snapshot())}\n\nQuestion: ${q}`});
-  const msgs=chHist.slice(-10);
+  let msgs=chHist.slice(-11);while(msgs.length&&msgs[0].role!=='user')msgs=msgs.slice(1);
   try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':chKey,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:$('chModel').value||'claude-haiku-5-5',max_tokens:700,system:SYS,messages:msgs})});
     const d=await r.json().catch(()=>({}));
@@ -2024,8 +2024,9 @@ async function askClaude(q){
 }
 function chAdd(who,text){const el=document.createElement('div');el.className='msg '+who;
   el.innerHTML=esc(text).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');$('chMsgs').appendChild(el);$('chMsgs').scrollTop=1e9;return el}
-async function chAsk(q){q=q.trim();if(!q)return;chAdd('u',q);$('chIn').value='';
-  if(chMode==='claude'){const el=chAdd('a','Thinking…');el.innerHTML=esc(await askClaude(q)).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');$('chMsgs').scrollTop=1e9}
+let chBusy=false;
+async function chAsk(q){q=q.trim();if(!q||chBusy)return;chAdd('u',q);$('chIn').value='';
+  if(chMode==='claude'){const el=chAdd('a','Thinking…');chBusy=true;try{el.innerHTML=esc(await askClaude(q)).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}finally{chBusy=false}$('chMsgs').scrollTop=1e9}
   else chAdd('a',logicAgent(q))}
 function setChMode(m){chMode=m;try{localStorage.setItem('cld_cm',m)}catch(e){}document.querySelectorAll('#chMode button').forEach(b=>b.classList.toggle('on',b.dataset.cm===m));$('chSet').classList.toggle('open',m==='claude')}
 function initChat(){

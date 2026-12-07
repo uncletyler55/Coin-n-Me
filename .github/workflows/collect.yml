@@ -5,7 +5,7 @@ name: Collect market data and log 15-minute calls
 # The schedule below is only a backup in case the chain ever stops (GitHub's scheduler has been unreliable for this repo).
 on:
   schedule:
-    - cron: "1,16,31,46 * * * *"
+    - cron: "1 * * * *"   # hourly is enough for a backup; every 15 min queued runs that ended up cancelled
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,8 @@ jobs:
           node-version: "20"
 
       - name: Record every 15 minutes, then hand over to a fresh run
-        run: bash run_loop.sh
+        # run a copy: the loop pulls new commits, and bash would otherwise read an updated run_loop.sh mid-run
+        run: cp run_loop.sh "$RUNNER_TEMP/run_loop.sh" && bash "$RUNNER_TEMP/run_loop.sh"
         env:
           GH_TOKEN: ${{ github.token }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}   # optional: phone alerts via the ntfy app
