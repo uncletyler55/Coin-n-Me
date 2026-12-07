@@ -95,6 +95,21 @@ function bootCI(x, block = 32, reps = 2000) {
   ms.sort((a, b) => a - b); return [ms[Math.floor(0.025 * reps)], ms[Math.floor(0.975 * reps)]];
 }
 
+
+/* ---------- addendum 1: last-hour LONG (registered separately; the original protocol above is unchanged) ---------- */
+const ADD1 = path.join(DIR, 'addendum_1_last_hour_long.json'), ADD1_RULE = 'Last-hour LONG (3-4 PM ET)';
+function etParts(ms) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(ms)).map(x => [x.type, x.value])); return { wd: p.weekday, h: +p.hour % 24, m: +p.minute }; }
+function addendum1() {
+  if (fs.existsSync(ADD1)) return JSON.parse(fs.readFileSync(ADD1, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-06T21:00:00.000Z',
+    rule: 'Every weekday (Mon-Fri, US Eastern time), go LONG BTC, ETH and SOL at the 3:00 PM ET slot.',
+    trade: 'prediction written ~3:00:20 PM ET, before 3:01; enter at the open of the 3:01 PM minute, exit at the close of the 4:00 PM minute (60-minute hold). 1/3 of capital per coin.',
+    why: 'Last hour of the US stock session averaged +5.6 bps (Apr-Sep) and +11.2 bps (Oct-Dec) per coin-trade before fees, up 54-56% of the time; found by looking at both periods, so this test decides.',
+    costs_bps_round_trip: [0, 4, 12.5],
+    success_rule: 'at end_utc, counts as working only if the lower end of the 95% CI of the mean daily net return (average of the 3 coins, per weekday) is above 0 at the given fee. About 60 weekdays; nothing changes early.' };
+  fs.writeFileSync(ADD1, JSON.stringify(a, null, 1)); return a;
+}
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -121,6 +136,9 @@ function bootCI(x, block = 32, reps = 2000) {
       for (const [rule, pos] of Object.entries(out)) { if (pos == null || have.has(Sms + '|' + c + '|' + rule)) continue;
         rows.push([su, Sms, c, rule, pos, made, rule === 'Walk-forward pick' ? (pick === 'cash' ? 'cash' : `L${pick.L}/T${pick.T}/tau${pick.tau * 100}%`) : ''].join(',')); }
     }
+    { const A1 = addendum1(), e = etParts(Sms);
+      if (Sms >= Date.parse(A1.start_utc) - SLOT && Sms < Date.parse(A1.end_utc) && e.h === 15 && e.m === 0 && !['Sat', 'Sun'].includes(e.wd))
+        for (const c of COINS) if (!have.has(Sms + '|' + c + '|' + ADD1_RULE)) rows.push([su, Sms, c, ADD1_RULE, 1, made, 'hold 60 min'].join(',')); }
     if (rows.length) fs.appendFileSync(PRED, rows.join('\n') + '\n');
     preds = readPred();
   }
@@ -145,6 +163,14 @@ function bootCI(x, block = 32, reps = 2000) {
   const pk = fs.existsSync(path.join(DIR, 'picks.json')) ? JSON.parse(fs.readFileSync(path.join(DIR, 'picks.json'), 'utf8')) : {};
   const out = { updated_utc: new Date().toISOString(), start_utc: P.start_utc, end_utc: P.end_utc, finished: now >= end + 16 * MIN,
     scored_slots: slots.length, protocol_sha256: crypto.createHash('sha256').update(fs.readFileSync(PROTO)).digest('hex'), today_pick: pk[new Date().toISOString().slice(0, 10)] || null, results: summary };
+  { const A1 = addendum1(), byDay = new Map(); let n = 0, wins = 0;
+    for (const p of preds) { if (p.rule !== ADD1_RULE || p.S / MIN + 61 > nowMin) continue; const R = ret(cd[p.coin], p.S / MIN + 1, p.S / MIN + 60); if (R == null) continue;
+      n++; if (R > 0) wins++; const d = byDay.get(p.S) || []; d.push(R); byDay.set(p.S, d); }
+    const days = [...byDay.values()].map(v => v.reduce((a, b) => a + b, 0) / v.length * 1e4), res = {};
+    for (const fee of A1.costs_bps_round_trip) { const x = days.map(v => v - fee), m = x.length ? x.reduce((a, b) => a + b, 0) / x.length : null;
+      const sd = x.length > 1 ? Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1)) : null, se = sd != null ? sd / Math.sqrt(x.length) : null;
+      res[fee + ' bps'] = { mean_daily_net_bps: m == null ? null : +m.toFixed(2), ci95: se == null ? [null, null] : [+(m - 1.96 * se).toFixed(2), +(m + 1.96 * se).toFixed(2)], working_so_far: se != null && m - 1.96 * se > 0 }; }
+    out.addenda = { [ADD1_RULE]: { registered_utc: A1.registered_utc, end_utc: A1.end_utc, weekdays_scored: days.length, trades: n, up_pct: n ? +(100 * wins / n).toFixed(1) : null, results: res } }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

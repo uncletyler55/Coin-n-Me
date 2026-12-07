@@ -721,3 +721,8 @@ These planted patterns are far cleaner than real markets.
 - First hour of the US stock session (9:30–10:30 ET, weekdays) vs last hour (3–4 PM ET): first hour −2.9 / −19.9 bps (t −0.3 / −1.0); last hour +5.7 / +15.0 bps, up on 55.0% / 61.7% of weekdays (t 1.45 / 2.03). Same direction in both periods but weak; needs a forward test.
 - Volume predicts move size (Spearman 0.23–0.35) but not direction; one-sided volume leans slightly the other way next (the same reversal pattern).
 - Dashboard: "Volume, minute by minute (last 60 min)" panel added.
+
+## Forward test addendum 1: last-hour LONG (registered 2026-12-07 14:54 UTC)
+- Weekdays only: LONG BTC, ETH and SOL, with the prediction written at the 3:00 PM ET slot; enter at the 3:01 PM open, exit at the 4:00 PM close. 1/3 of capital per coin.
+- Scored at 0, 4 and 12.5 bps fees as the mean daily net (average of the 3 coins); runs to 2027-03-06 (~60 weekdays). Passes only if the lower 95% CI bound is above 0 at a given fee.
+- File: data/forward/addendum_1_last_hour_long.json. The original forward-test protocol is unchanged.

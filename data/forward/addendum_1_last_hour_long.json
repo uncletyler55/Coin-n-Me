@@ -1,0 +1,14 @@
+{
+ "registered_utc": "2026-12-07T14:54:13.809Z",
+ "start_utc": "2026-12-07T14:54:13.809Z",
+ "end_utc": "2027-03-06T21:00:00.000Z",
+ "rule": "Every weekday (Mon-Fri, US Eastern time), go LONG BTC, ETH and SOL at the 3:00 PM ET slot.",
+ "trade": "prediction written ~3:00:20 PM ET, before 3:01; enter at the open of the 3:01 PM minute, exit at the close of the 4:00 PM minute (60-minute hold). 1/3 of capital per coin.",
+ "why": "Last hour of the US stock session averaged +5.6 bps (Apr-Sep) and +11.2 bps (Oct-Dec) per coin-trade before fees, up 54-56% of the time; found by looking at both periods, so this test decides.",
+ "costs_bps_round_trip": [
+  0,
+  4,
+  12.5
+ ],
+ "success_rule": "at end_utc, counts as working only if the lower end of the 95% CI of the mean daily net return (average of the 3 coins, per weekday) is above 0 at the given fee. About 60 weekdays; nothing changes early."
+}
