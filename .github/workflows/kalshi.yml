@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       limit: { description: "Max windows this run (0 = all)", required: true, default: "0" }
+      raw: { description: "Save raw candles (debug)", required: false, default: "" }
 
 permissions:
   contents: write
@@ -22,6 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: node tools/fetch_kalshi.js "${{ inputs.limit }}"
+        env:
+          KALSHI_RAW: ${{ inputs.raw }}
       - name: Save to the repo
         if: always()
         run: |
