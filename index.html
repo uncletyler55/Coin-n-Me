@@ -142,6 +142,11 @@ body:not(.swing) [data-swing]{display:none!important}
     <p class="mute" style="font-size:13px;margin:0"><b>CVD</b>: dollars of aggressive buying minus aggressive selling on Coinbase (who is hitting the market). <b>Open interest</b>: money in open futures positions; with price it shows new positions vs closing. <b>Liquidations</b>: positions force-closed; a big flush of one side often marks a short-term turn. All three are signals in the 15-minute calls, and readings are saved before each slot so the self-grading learns whether they help.</p>
     <div class="bkc" id="ofCards"></div>
   </div>
+  <div class="card" style="display:grid;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Volume, minute by minute (last 60 min)</h2><span class="mute" style="font-size:12px" id="vmWhen"></span></div>
+    <p class="mute" style="font-size:13px;margin:0">Each bar is one minute of Coinbase dollar volume: green = the minute closed up, red = closed down. "Buy share" counts up-minute volume as buying (candles don't record who traded). Normal patterns from 8 months of data: volume jumps at :00 (about 1.3× an average minute) and :30 (1.2×), stays high for the first ~6 minutes of each hour, and is lowest at :56–:58. Volume tells you how big moves will be, not which way.</p>
+    <div class="bkc" id="vmCards"></div>
+  </div>
 </div>
 <style>.bkc{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.bkc .card{padding:12px;display:grid;gap:6px;font-size:13px}.bkbar{position:relative;height:8px;border-radius:4px;background:#2a1517;overflow:hidden}.bkbar i{position:absolute;left:0;top:0;bottom:0;background:#2fd17a}</style>
 
@@ -1303,6 +1308,23 @@ function moveLine(id){const m=expMove(id);if(m==null)return'';const big=m>=2*FEE
   return`<div style="font-size:13px;margin-top:4px">Expected move next 15 min: <b>~${m.toFixed(0)} bps</b> (${(m/100).toFixed(2)}%) · fees ${FEE_RT_BPS} bps round trip · ${big?'<b class="up">big enough to trade</b>':ok?'<b style="color:#f0d68a">thin: fees take most of it</b>':'<b class="dn">too quiet: skip</b>'}${t?` <span class="mute">· ${t}</span>`:''}</div>`}
 function oneBetLine(){const s=COINS.map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
   return`<div class="mute" style="font-size:12px;margin-top:2px">All three calls are ${s[0]}: the coins move together ~72% of the time, so this is close to one bet, not three.</div>`}
+/* ---- live 1-minute volume panel (from the 1-minute candles the page already loads) ---- */
+function renderVolMin(){if(!$('vmCards'))return;const now=Date.now();let any=false;
+  $('vmCards').innerHTML=COINS.map(([id,sym])=>{const C=cache1m[id];if(!C||!C.c||!C.c.length)return`<div class="card"><b>${sym}</b><span class="mute">loading…</span></div>`;
+    const done=C.c.filter(x=>x.t+60000<=now),last=done.slice(-60);if(last.length<15)return`<div class="card"><b>${sym}</b><span class="mute">not enough minutes yet</span></div>`;any=true;
+    const usd=x=>x.v*x.c,vs=last.map(usd),mx=Math.max(...vs)||1,sorted=[...vs].sort((a,b)=>a-b),med=sorted[sorted.length>>1]||1;
+    const day=done.slice(-1440),q=[];for(let i=day.length-15;i>=0;i-=15)q.push(day.slice(i,i+15).reduce((a,x)=>a+usd(x),0));q.sort((a,b)=>a-b);const typ15=q.length?q[q.length>>1]:null;
+    const l15=last.slice(-15),v15=l15.reduce((a,x)=>a+usd(x),0),upv=l15.filter(x=>x.c>x.o).reduce((a,x)=>a+usd(x),0),dnv=l15.filter(x=>x.c<x.o).reduce((a,x)=>a+usd(x),0);
+    const bs=upv+dnv?100*upv/(upv+dnv):null,cur=vs[vs.length-1],fm=v=>v>=1e6?'$'+(v/1e6).toFixed(2)+'M':'$'+(v/1e3).toFixed(0)+'k';
+    const W=300,H=56,bw=W/60,bars=last.map((x,i)=>{const h=Math.max(1,usd(x)/mx*H);return`<rect x="${(i+60-last.length)*bw}" y="${H-h}" width="${bw-0.6}" height="${h}" fill="${x.c>x.o?'var(--up)':x.c<x.o?'var(--dn)':'#555'}"/>`}).join('');
+    const tick=last.map((x,i)=>new Date(x.t).getMinutes()%15===0?`<line x1="${(i+60-last.length)*bw}" x2="${(i+60-last.length)*bw}" y1="0" y2="${H}" stroke="#333" stroke-dasharray="2 2"/>`:'').join('');
+    const rel=typ15?v15/typ15:null;
+    return`<div class="card"><div style="display:flex;justify-content:space-between"><b>${sym}</b><span class="mute">last min ${fm(cur)} · ${(cur/med).toFixed(1)}× the hour's median</span></div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px" role="img" aria-label="${sym} one-minute volume, last 60 minutes">${tick}${bars}</svg>
+      <div>Last 15 min: <b>${fm(v15)}</b>${rel?` · <b class="${rel>=1.5?'up':''}">${rel.toFixed(1)}×</b> a typical 15 min`:''}${bs!=null?` · buy share <b class="${bs>=60?'up':bs<=40?'dn':''}">${bs.toFixed(0)}%</b>`:''}</div>
+      <div class="mute" style="font-size:12px">${rel>=1.5?'Busy: bigger moves likely in the next 15 min.':rel&&rel<0.7?'Quiet: small moves likely.':'Normal activity.'}${bs!=null&&(bs>=60||bs<=40)?' One-sided volume has leaned slightly the other way next (about 52%).':''}</div></div>`}).join('');
+  $('vmWhen').textContent=any?'updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';}
+setInterval(()=>{try{renderVolMin()}catch(e){}},20000);setTimeout(()=>{try{renderVolMin()}catch(e){}},4000);
 function call15(id){
   const S0=Math.floor(Date.now()/900000)*900000,L=lock15[id];if(L&&L.S===S0)return L;
   const sym=META[id].sym,o=recLog.find(y=>y.sym===sym&&y.slot===S0/900000),R=recNow[id];if(!R&&!o)return L&&L.S===S0?L:null;

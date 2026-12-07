@@ -713,3 +713,11 @@ These planted patterns are far cleaner than real markets.
 - Time notes: busiest 8–11 AM ET (US open); quietest 2–6 AM ET; weekends smaller.
 - One-bet note when all three official calls point the same way (the coins move together ~72% of slots).
 - The official LONG/SHORT is unchanged, so the forward test's "App official call" rule stays as registered.
+
+## Volume patterns (2026-12-07), Apr–Sep found / Oct–Dec checked
+- Minute of the hour: volume peaks at :00 (1.31× / 1.33× an average minute) and :30 (1.21× / 1.18×), stays high for :01–:06, and is lowest at :56–:58 (~0.85×). Slot-boundary minutes average 1.16× the rest. The profile correlates 0.86 between periods.
+- Hour of day (ET): heaviest 9–11 AM (7–8.6% of the day's volume each hour, US open); lightest overnight (~2.5–3%).
+- Buyer share by hour (up-minute volume proxy) and average move by hour do NOT repeat between periods (correlations −0.31 and −0.39).
+- First hour of the US stock session (9:30–10:30 ET, weekdays) vs last hour (3–4 PM ET): first hour −2.9 / −19.9 bps (t −0.3 / −1.0); last hour +5.7 / +15.0 bps, up on 55.0% / 61.7% of weekdays (t 1.45 / 2.03). Same direction in both periods but weak; needs a forward test.
+- Volume predicts move size (Spearman 0.23–0.35) but not direction; one-sided volume leans slightly the other way next (the same reversal pattern).
+- Dashboard: "Volume, minute by minute (last 60 min)" panel added.
