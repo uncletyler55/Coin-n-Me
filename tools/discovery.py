@@ -27,7 +27,8 @@ def load(dirs):
             c = os.path.basename(f).split('_')[0]
             if c not in rows: continue
             df = pd.read_csv(f, usecols=['time_utc', 'open', 'close'])
-            t = (pd.to_datetime(df['time_utc'].str.slice(0, 19), utc=True).astype('int64') // 60_000_000_000).to_numpy()
+            ts = pd.to_datetime(df['time_utc'].str.slice(0, 19), utc=True)
+            t = ((ts - pd.Timestamp(0, tz='UTC')) // pd.Timedelta(minutes=1)).to_numpy()
             for ti, o, cl in zip(t, df['open'].to_numpy(), df['close'].to_numpy()): rows[c][int(ti)] = (o, cl)
     t0 = min(min(r) for r in rows.values()); t1 = max(max(r) for r in rows.values())
     n = t1 - t0 + 1
