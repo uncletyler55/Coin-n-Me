@@ -1,0 +1,20 @@
+{
+ "registered_utc": "2026-12-08T23:45:21.497Z",
+ "start_utc": "2026-12-08T23:45:21.497Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "coefficients": {
+  "m1": {
+   "c": -0.0371,
+   "m": -0.4145,
+   "z": -0.0655
+  },
+  "m3": {
+   "c": -0.0484,
+   "m": -0.8414,
+   "z": -0.0481
+  }
+ },
+ "rule": "For every slot S at or after start_utc with an 'App official call' (pos = +1 LONG / -1 SHORT): sd1 = sd of 1-minute returns (close/open-1) over minutes S-1440..S-1 (>= 600 values); z = 30-min stretch score as in addendum 4 (|z| capped at 6); mk = pos*(close(S+k-1)/open(S)-1)/(sd1*sqrt(k)), capped at +/-6, for k=1 and k=3; risk_k = 1/(1+exp(-(c + m*mk + z*|z|))) with the frozen coefficients. Swing = pos * (close(S+14)/open(S)-1) < 0; windows with no move are dropped.",
+ "backtest": "Oct-Dec 2026 hold-out (model fit Apr-Sep): minute-1 AUC 0.630, Brier 0.2377 vs 0.2499 flat; minute-3 AUC 0.719, Brier 0.2144. Before the window: AUC 0.514 (no skill).",
+ "success_rule": "At end_utc: the minute-3 risk counts as working if the Brier improvement over a flat 48% forecast (flat minus model) has a 95% lower bound above 0, resampling whole ET days with all coins together. Minute 1 is judged the same way, separately. Nothing changes early."
+}
