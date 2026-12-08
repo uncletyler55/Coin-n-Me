@@ -939,3 +939,17 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Buying only after price kept moving the spike's way makes contracts cheaper, but the hit rate falls about as fast as the price. The window settles against its opening price, so the bounce has to get all the way back above it.
 - Minute 2 after a further move: +2.40c ±2.7 / +3.69c ±4.3. That is within noise and one of 13 variants tried.
 - Verdict: Kalshi prices the in-window move accurately. Earliest is best; no in-window entry beat minute 1.
+
+## Swings: when the official call misses (2026-12-08)
+- Swing = the benchmark (the market's actual direction) was right and the official call was wrong. Data: official calls rebuilt Apr–Dec, 70,354 slots.
+- About 48% of official calls are swings: a median 135 (Apr–Sep) / 140 (Oct–Dec) a day across 3 coins. Single days ranged 36–61%.
+- Fewer swings:
+  - key moments: 45.0% / 45.2%, vs 48.1% / 48.9% for routine calls;
+  - bigger 30-min moves: |z| > 3 gives 45%, |z| < 0.5 gives 49%;
+  - price near its 24-hour high (46.4% / 45.7%) or low (45.3% / 48.1%);
+  - price more than 0.3% off the 15-min VWAP (43.5–47%).
+- Time of day: small effects only. Noon–6 PM ET runs 46.5–48%; 6–9 AM and 6 PM–midnight in Oct–Dec run 50%.
+- Volume before the slot: weak (46–49%).
+- Volume DURING the window: the strongest link. More than 4× normal gives 56% swings; under 1× gives 45%. Surging volume means the move continues, and the fade misses. It is only known afterwards; the S+60 flow log may show it early.
+- Swings do not cluster. After a swing, the next slot (same coin) is a swing 46.3% / 47.6% of the time, vs 49.4% / 49.7% after a hit.
+- Page: the call log now shows swings today as X of N official calls, per coin and by 3-hour block, plus a Swings column in the 14-day table.
