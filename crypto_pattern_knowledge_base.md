@@ -889,3 +889,14 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
   - weekends trade about half the weekday volume (0.54x vs 1.08x).
   - Dec 4 (rout + jobs report): BTC −13.7% on 4.8x volume, ETH −10.9% on 3.0x, SOL −15.5% on 3.5x. Dec 5: 2.1–2.9x. Jul 8 (Iran deal "over" comment): BTC/ETH 0.9x, SOL 1.5x, barely a volume event.
 - Implication: global/economic shocks show up as volume and volatility bursts (bigger moves, wider swings), not as a steady sell-volume bias. Key-moment calls were less reliable in high-volatility (fear) stretches (~50–53% vs 55–60% in calm).
+
+## Swings: benchmark right, official call wrong (2026-12-08)
+- Dashboard: in the official call log, every slot where the market's own call (benchmark) was right and the official call was wrong is marked SWING (amber), showing the benchmark direction; the day's swing count is shown. The log is visible in focus view.
+- Swing rate: real official log 49.0% (2,771 calls, Nov 29–Dec 8); the current rule replayed 47.9% (Apr–Sep, 49,654) / 48.5% (Oct–Dec, 17,544).
+- What came before swings (minutes before the slot; Apr–Sep replay / Oct–Dec replay / real log):
+  - Fair value = 15-minute VWAP. Calls pointing AWAY from fair value (e.g. LONG while price is already above VWAP) were swings 50.0% / 51.7% / 52.1%; calls pointing back TOWARD fair value 47.4% / 47.7% / 45.8% (p 1.7e-6 / 9.4e-6 / 0.0012). The old official logic made 51% of its calls away from fair value; the current rule ~20%.
+  - Volume: 2–4x normal → fewer swings (46.1% / 47.5% / 46.6%); under 0.5x → more (48.8% / 49.7% / 51.0%).
+  - Unfilled 1-minute fair value gap on the call's side → more swings (49.1% / 50.8% / 52.1%); gap against the call → fewer (47.5% / 48.0% / 45.5%).
+  - Key moments (|z| ≥ 2) → fewer swings (44.3% / 44.9% / 48.3%).
+  - Best mix (toward fair value, no gap on the call's side, volume ≥ 1x; ~27–38% of calls): swings 46.9% / 46.9% / 42.8%.
+- Kalshi check (settled on Kalshi's own result, 4,877 matched windows): the fair-value pattern did NOT carry over. Key moments toward fair value were right 53.2% vs 54.4% away; routine windows 49.8% toward vs 54.6% away (284 calls; not significant). The pattern is real on exchange prices but unproven for prediction-market settlement, so it isn't used to skip calls.
