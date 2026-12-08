@@ -1021,3 +1021,13 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
   - for comparison, the first 5 a day overall: 56.9% / 58.0%.
 - This was the best of 6 slices tested, so it is likely somewhat overstated.
 - Now forward-test addendum 8. It must clear a 55.75% lower 95% bound. The card shows an "UP on a down day" tag.
+
+## Backtest of the new findings combined (2026-12-08)
+- Method: Coinbase window direction, Apr–Sep / Oct–Dec. EV per contract assumes a 2-point settlement gap, a 52¢ price and Kalshi's taker fee.
+- Current rule, first 5 a day: 56.9% / 58.0%, +1.1¢ / +2.3¢ per contract; above 55.75% in 5 of 9 months.
+- UP on a down day, all key moments: 59.5% / 55.2%, +3.8¢ / −0.5¢; 7/9 months.
+- Fear-market key moments: 62.1% (n=66) / 69.0% (n=142), +6.4¢ / +13.3¢; 3/4 months.
+- UP on a down day OR fear market: 59.8% / 56.9%, +4.1¢ / +1.1¢, about 4–9 bets a day; 8/9 months.
+- First 5 a day, UP on a down day only: 61.2% / 61.5%, +5.4¢ / +5.8¢, about 1.1–1.4 bets a day; 7/9 months.
+- Key moments that are NEITHER: 53.1% / 52.8%, −2.6¢ / −2.9¢ per contract; 3/9 months. They lose money after fees.
+- Caveat: "UP on a down day" was found in this same data. Treat it as a hypothesis until forward-test addenda 7 and 8 confirm it.
