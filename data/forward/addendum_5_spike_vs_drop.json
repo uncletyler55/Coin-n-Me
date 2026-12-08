@@ -1,0 +1,8 @@
+{
+ "registered_utc": "2026-12-08T22:00:22.275Z",
+ "start_utc": "2026-12-08T22:00:22.275Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "rule": "Take addendum 4's key-moment calls made at or after start_utc. Group A: the 30-min move before the slot was UP, so the call is DOWN. Group B: the move was DOWN, so the call is UP. Score each call on the 15-minute window's direction (open of minute S to close of minute S+14, as Coinbase Predictions settles). Reported for all key moments and for the first 5 a day (one per slot, most stretched coin, US Eastern day).",
+ "backtest": "Kalshi results, key moments (calm+busy subset), Oct-Dec: after spike up 63.8% (n=199), after drop 53.1% (n=307). Apr-Sep (same subset): 48.9% vs 57.6%, the opposite, so this is unconfirmed.",
+ "success_rule": "At end_utc, Group A counts as better only if its right-% minus Group B right-% has a 95% interval (normal approximation for two proportions) entirely above 0, for all key moments. A group counts as beating a 52c price only if the lower end of its own 95% Wilson interval is above 52%. Nothing changes early."
+}
