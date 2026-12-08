@@ -211,7 +211,7 @@ body:not(.swing) [data-swing]{display:none!important}
     <div style="font-size:13px" id="tuneNow"></div>
     <details><summary>Adjustment log</summary><div id="tuneLog" style="font-size:13px;display:grid;gap:6px;margin-top:8px"></div></details>
   </div>
-  <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:12px">
+  <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Official call log: today</h2><span class="mute" style="font-size:13px" id="dlDay"></span></div>
     <p class="mute" style="font-size:13px;margin:0">One LONG/SHORT call per coin for every 15-minute slot since midnight, filled in back to midnight even for times the page was closed (each call uses only data from before its slot). Each is checked against the market's own direction for that slot. The log starts fresh every 24 hours at midnight; the day before is summarized below.</p>
     <div class="kv" id="dlToday" style="font-size:14px;gap:8px 12px"></div>
@@ -1670,11 +1670,13 @@ function renderDaily(){
   const today=autoLog.filter(x=>x.S>=d0),yest=autoLog.filter(x=>x.S>=yd0&&x.S<d0),hr=h=>{const d=new Date(2000,0,1,h);return d.toLocaleTimeString([],{hour:'numeric'})};
   $('dlDay').textContent=new Date(now).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})+` · resets at midnight (in ${Math.floor((d0+86400e3-now)/3600e3)}h ${Math.floor((d0+86400e3-now)%3600e3/60000)}m)`;
   const T=daySummary(today);
-  $('dlToday').innerHTML=T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}${p.n?` <span class="mute" style="font-weight:400">· longest losing streak ${p.lstreak}</span>`:''}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
+  const swN=today.filter(x=>!x.ok).length;
+  $('dlToday').innerHTML=`<span>Swings today (benchmark right, official wrong)</span><b style="color:#f0b85a">${swN}</b>`+T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}${p.n?` <span class="mute" style="font-weight:400">· longest losing streak ${p.lstreak}</span>`:''}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
   // newest slot first; the slot in progress shows the live call, not yet checked
   const slots=[];for(let S=Math.floor(now/900000)*900000;S>=d0;S-=900000)slots.push(S);
   const cell=(sym,S,id)=>{const x=today.find(y=>y.sym===sym&&y.S===S);
-    if(x)return`<td><b class="${x.call==='LONG'?'up':'dn'}">${x.call==='LONG'?'▲ LONG':'▼ SHORT'}</b> <span class="mute">market ${x.mk==='LONG'?'up':'down'}</span> ${x.ok?'<b class="up">✓</b>':'<b class="dn">✗</b>'}</td>`;
+    if(x)return x.ok?`<td><b class="${x.call==='LONG'?'up':'dn'}">${x.call==='LONG'?'▲ LONG':'▼ SHORT'}</b> <span class="mute">market ${x.mk==='LONG'?'up':'down'}</span> <b class="up">✓</b></td>`
+      :`<td style="background:rgba(255,190,90,.10);box-shadow:inset 3px 0 0 #f0b85a"><span class="tag" style="border-color:#f0b85a;color:#f0b85a">SWING</span> benchmark <b class="${x.mk==='LONG'?'up':'dn'}">${x.mk==='LONG'?'▲ up':'▼ down'}</b> ✓ · official <span class="mute">${x.call==='LONG'?'▲ LONG':'▼ SHORT'}</span> <b class="dn">✗</b></td>`;
     if(S+900000>now){const R=recNow[id];return R?`<td><b class="${R.side==='LONG'?'up':'dn'}">${R.side==='LONG'?'▲ LONG':'▼ SHORT'}</b> <span class="mute">in progress</span></td>`:'<td class="mute">…</td>'}
     return`<td class="mute">${S+900000>now-60000?'checking…':'no call (flat or no data)'}</td>`};
   $('dlTable').innerHTML=`<thead><tr><th>Slot</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${slots.map(S=>`<tr><td>${hm(S)}–${hm(S+900000)}</td>${COINS.map(([id,sym])=>cell(sym,S,id)).join('')}</tr>`).join('')}</tbody>`;
