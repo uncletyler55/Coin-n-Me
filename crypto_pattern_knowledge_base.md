@@ -916,3 +916,8 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 | 95–100¢ | 98.4¢ | 98.4% | −0.08¢ |
 - Prices are close to fair at every level; cheap contracts win slightly less often than their price implies (a mild longshot bias). Buying at the ask at any price lost money after the taker fee. "Undervalued 5¢ shares" (Videos 7 and 10) are not undervalued on average.
 - Kalshi notes weekly scheduled maintenance 3–5 AM ET with trading paused; key moments in that window can't be traded.
+
+## The user bets on Coinbase Predictions (2026-12-08)
+- Coinbase's prediction markets are Kalshi's markets (same contracts, prices and settlement), routed through Coinbase Financial Markets. All Kalshi tests here apply directly.
+- Cost: Coinbase adds its own broker markup on top of Kalshi's fee; no published schedule, so the order preview shows the total. The break-even price for a ~53% call is therefore below the ~51¢ worked out for Kalshi's fee alone. Cards now say "worth buying only up to ~51¢ including all fees" and point to the order preview.
+- Reviews list no API or historical-data access for Coinbase predictions; consistent with the public product list showing no prediction products.
