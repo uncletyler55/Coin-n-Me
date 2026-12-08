@@ -240,6 +240,18 @@ function fearRatio(m, S) { const B = Math.floor(S / 360) * 360, cl = [];
   const sd = a => { const v = a.filter(x => x != null); if (v.length < 2) return null; const mu = v.reduce((p, q) => p + q, 0) / v.length; return { sd: Math.sqrt(v.reduce((p, q) => p + (q - mu) ** 2, 0) / (v.length - 1)), n: v.length }; };
   const s7 = sd(r.slice(0, 28)), sL = sd(r.slice(0, 300)); if (!s7 || s7.n < 20 || !sL || sL.n < 120 || !(sL.sd > 0)) return null; return s7.sd / sL.sd; }
 
+/* ---------- addendum 8: key moments that call UP on a down day (registered separately; uses addendum 4's key-moment calls, no new predictions).
+   Down day = the coin's return from the open of minute S-1440 to the close of minute S-1 is below -1%. ---------- */
+const ADD8 = path.join(DIR, 'addendum_8_up_on_down_day.json'), ADD8_RULE = 'Key moments: UP call on a down day';
+function addendum8() {
+  if (fs.existsSync(ADD8)) return JSON.parse(fs.readFileSync(ADD8, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
+    rule: "Take addendum 4's key-moment calls made at or after start_utc. Group A: the call is UP (a 30-minute drop being faded) and the coin's 24-hour return R(S-1440, S-1) is below -1%. Group B: all other key moments. Score each on the 15-minute window direction (open of minute S to close of minute S+14). Reported for all key moments and for the first 5 a day (one per slot, most stretched coin, ET day).",
+    backtest: 'Coinbase direction: UP call on a down day right 59.5% (n=689, Apr-Sep) / 55.2% (n=467, Oct-Dec) for all key moments; 61.2% (n=188) / 61.5% (n=91) for the first 5 a day. Found as the best of 6 trend-by-side slices, so likely somewhat overstated.',
+    success_rule: 'At end_utc, Group A counts as working if the lower end of its 95% Wilson interval is above 55.75% (53.75% break-even at a 52c price after Kalshi fee, plus the ~2-point gap by which Coinbase direction has run above settlement), judged on all key moments and separately on the first 5 a day. Group A minus Group B is reported with its own 95% interval. Nothing changes early.' };
+  fs.writeFileSync(ADD8, JSON.stringify(a, null, 1)); return a;
+}
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -401,6 +413,20 @@ function fearRatio(m, S) { const B = Math.floor(S / 360) * 360, cl = [];
       by_day: byDay, by_3h_block_et: byBlock, by_24h_trend: byTrend, by_coin: byCoin };
     const LD = path.join(ROOT, 'data', 'learning'); fs.mkdirSync(LD, { recursive: true }); fs.writeFileSync(path.join(LD, 'call_log_labels.json'), JSON.stringify(lab, null, 1));
     out.call_log_labels = { by_day: byDay }; }
+  { const A8 = addendum8(), st = Date.parse(A8.start_utc), en = Date.parse(A8.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < en);
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const seen = {}, f5 = new Set(); for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); seen[dd] = (seen[dd] || 0) + 1; if (seen[dd] <= 5) f5.add(p); }
+    const G = { all: { A: [0, 0], B: [0, 0], unknown: 0 }, first5: { A: [0, 0], B: [0, 0], unknown: 0 } };
+    for (const p of kp) { if (p.S / MIN + 16 > nowMin) continue; const S = p.S / MIN, m = cd[p.coin], R = ret(m, S, S + 14); if (R == null || R === 0) continue;
+      const r24 = ret(m, S - 1440, S - 1), win = p.pos * R > 0 ? 1 : 0;
+      for (const [g, inG] of [['all', true], ['first5', f5.has(p)]]) { if (!inG) continue; if (r24 == null) { G[g].unknown++; continue; } const k = p.pos > 0 && r24 < -0.01 ? 'A' : 'B'; G[g][k][1]++; G[g][k][0] += win; } }
+    const fmt = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n), beats_break_even: n ? wilson(k, n)[0] > 55.75 : false });
+    const res = {}; for (const [g, v] of Object.entries(G)) { const [ka, na] = v.A, [kb, nb] = v.B; let diff = null;
+      if (na && nb) { const pa = ka / na, pb = kb / nb, se = Math.sqrt(pa * (1 - pa) / na + pb * (1 - pb) / nb), dd = 100 * (pa - pb); diff = { pts: +dd.toFixed(1), ci95: [+(dd - 196 * se).toFixed(1), +(dd + 196 * se).toFixed(1)] }; }
+      res[g === 'all' ? 'all key moments' : 'first 5 a day'] = { 'UP call on a down day': fmt(v.A), 'other key moments': fmt(v.B), difference: diff, no_24h_data: v.unknown }; }
+    out.addenda = out.addenda || {};
+    out.addenda[ADD8_RULE] = { registered_utc: A8.registered_utc, end_utc: A8.end_utc, groups: res }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

@@ -989,3 +989,35 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
   - The 90-day definition gave 46.9% in Apr–Sep, so the result depends on the definition.
 - |z| ≥ 3: 54.9% / 54.9%, no gain. Noon–6 PM ET: 56.2% / 64.4%, inconsistent.
 - Minute-3 confirmation (price already moving with the call): 73–75%. The contract price at minute 3 already reflects this, so it gives no edge.
+
+## Call-log labels vs an always-UP benchmark (2026-12-08)
+- Labels:
+  - Freeze: official UP and the market went up (both right).
+  - Jump: official DOWN and the market went down (official right, benchmark wrong).
+  - Swing: official DOWN and the market went up (benchmark right, official wrong).
+  - Both wrong: official UP and the market went down.
+- This replaces the earlier meaning of "swing", which counted every official miss.
+- Backtest shares (Apr–Sep / Oct–Dec): Freeze 26.0 / 25.6%, Jump 26.1 / 25.7%, Swing 23.9 / 23.1%, Both wrong 24.0 / 25.6%. Per day across 3 coins: about 74 Freeze, 74 Jump, 66 Swing, 68–72 Both wrong.
+- Trend 1, consistent in both periods: after a 24-hour rise of more than 1%, Jump goes up to 28.5 / 29.0%. Official DOWN calls were right 53.3 / 55.8%, UP calls only 50.7 / 47.8%.
+- Trend 2: after a 24-hour drop of more than 1%, Freeze goes up to 27.8 / 27.1%.
+- Key moments: Freeze 28.5 / 30.4%. In Oct–Dec, Swing fell to 18.9%.
+- Time of day, volume before the slot and weekday vs weekend: small or inconsistent differences.
+- Recorded for future learning: the forward test rebuilds data/learning/call_log_labels.json every slot, with counts by day, 3-hour ET block, 24-hour trend and coin.
+
+## Forward-test addendum 7, bet journal, Kalshi capture off (2026-12-08)
+- Addendum 7: key moments in fear markets.
+  - Fear = the 6-hour volatility ratio, 7-day vs 75-day, is at least 1.5.
+  - Success: the 95% Wilson lower bound is above 55.75% (break-even plus the Coinbase-vs-settlement gap).
+- Bet journal on the page: stored only in the browser. It records the real all-in cost per contract and compares the hit rate with the price paid.
+- Kalshi quotes switched off in the S+60 log because of Kalshi's Developer Agreement.
+  - 15 rows had been captured. Their Kalshi fields were stripped from the current file; older commits still hold them.
+  - The forward test strips any Kalshi fields from S+60 files until the listener hands over to the new code.
+
+## 24-hour trend x key moments: "UP on a down day" (2026-12-08)
+- Key moments, "skip UP calls after a 24-hour rise": flips between periods. In Oct–Dec the skipped calls were 75% right (n=12). Not usable.
+- UP call on a down day (key moment calls UP, coin down more than 1% over 24 hours), Coinbase direction:
+  - all key moments: 59.5% (n=689) / 55.2% (n=467);
+  - first 5 a day: 61.2% (n=188) / 61.5% (n=91);
+  - for comparison, the first 5 a day overall: 56.9% / 58.0%.
+- This was the best of 6 slices tested, so it is likely somewhat overstated.
+- Now forward-test addendum 8. It must clear a 55.75% lower 95% bound. The card shows an "UP on a down day" tag.
