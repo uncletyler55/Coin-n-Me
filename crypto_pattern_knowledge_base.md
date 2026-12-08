@@ -900,3 +900,19 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
   - Key moments (|z| ≥ 2) → fewer swings (44.3% / 44.9% / 48.3%).
   - Best mix (toward fair value, no gap on the call's side, volume ≥ 1x; ~27–38% of calls): swings 46.9% / 46.9% / 42.8%.
 - Kalshi check (settled on Kalshi's own result, 4,877 matched windows): the fair-value pattern did NOT carry over. Key moments toward fair value were right 53.2% vs 54.4% away; routine windows 49.8% toward vs 54.6% away (284 calls; not significant). The pattern is real on exchange prices but unproven for prediction-market settlement, so it isn't used to skip calls.
+
+## Are Kalshi 15-minute prices fair? (2026-12-08; all minute 2–14 prices in 5,124 windows, both sides)
+| Price band | Avg price | Won | Per contract after taker fee |
+|---|---|---|---|
+| ≤5¢ | 1.6¢ | 1.2% | −0.49¢ |
+| 5–10¢ | 7.5¢ | 6.4% | −1.63¢ |
+| 10–20¢ | 15.5¢ | 14.3% | −2.05¢ |
+| 20–35¢ | 28.1¢ | 27.3% | −2.18¢ |
+| 35–50¢ | 43.0¢ | 42.9% | −1.90¢ |
+| 50–65¢ | 58.0¢ | 56.4% | −3.31¢ |
+| 65–80¢ | 72.9¢ | 72.1% | −2.22¢ |
+| 80–90¢ | 85.5¢ | 84.9% | −1.47¢ |
+| 90–95¢ | 92.8¢ | 92.9% | −0.36¢ |
+| 95–100¢ | 98.4¢ | 98.4% | −0.08¢ |
+- Prices are close to fair at every level; cheap contracts win slightly less often than their price implies (a mild longshot bias). Buying at the ask at any price lost money after the taker fee. "Undervalued 5¢ shares" (Videos 7 and 10) are not undervalued on average.
+- Kalshi notes weekly scheduled maintenance 3–5 AM ET with trading paused; key moments in that window can't be traded.
