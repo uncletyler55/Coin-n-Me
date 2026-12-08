@@ -921,3 +921,12 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Coinbase's prediction markets are Kalshi's markets (same contracts, prices and settlement), routed through Coinbase Financial Markets. All Kalshi tests here apply directly.
 - Cost: Coinbase adds its own broker markup on top of Kalshi's fee; no published schedule, so the order preview shows the total. The break-even price for a ~53% call is therefore below the ~51¢ worked out for Kalshi's fee alone. Cards now say "worth buying only up to ~51¢ including all fees" and point to the order preview.
 - Reviews list no API or historical-data access for Coinbase predictions; consistent with the public product list showing no prediction products.
+
+## Calm + busy tag: tested and dropped (2026-12-08)
+- Kalshi key-moment results, 6-hour volatility measure (7-day vs 75-day) and volume ≥ 2× normal.
+- Among windows the page can label: "calm + busy" right 53.2% (Apr–Sep) / 57.3% (Oct–Dec); the rest right 55.4% / 59.2%.
+- The earlier "rest ≈ 49%" figure came from windows with no volatility data, not from "Weaker" ones.
+- Fear-market key moments: 60.5% (n=76) / 64.6% (n=82). Too few to rely on, but they are not worse.
+- Selling pressure in "Weaker" moments was not higher. Share of volume on falling minutes: 50% (Apr–Sep), 47% (Oct–Dec), against 50% / 54% for "Best".
+- In Oct–Dec, Weaker moments followed rises more often than drops (43% drops). Moves were bigger: 1.84% over 30 minutes vs 1.66%.
+- Result: tag removed from the card.

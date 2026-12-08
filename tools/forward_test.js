@@ -177,6 +177,19 @@ function keySignal(m, S) { const r30 = ret(m, S - 30, S - 1); if (r30 == null) r
   if (xs.length < 96) return null; const mu = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1));
   const z = r30 / sd; return Math.abs(z) >= 2 ? { pos: z > 0 ? -1 : 1, z } : null; }
 
+/* ---------- addendum 5: key moments split by the direction of the stretch (registered separately; uses addendum 4's calls, no new predictions).
+   Hypothesis from Kalshi results Oct-Dec: fading a spike UP (call DOWN) is right more often than fading a DROP (call UP). ---------- */
+const ADD5 = path.join(DIR, 'addendum_5_spike_vs_drop.json'), ADD5_RULE = 'Key moments: after a spike up vs after a drop';
+function addendum5() {
+  if (fs.existsSync(ADD5)) return JSON.parse(fs.readFileSync(ADD5, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
+    rule: "Take addendum 4's key-moment calls made at or after start_utc. Group A: the 30-min move before the slot was UP, so the call is DOWN. Group B: the move was DOWN, so the call is UP. Score each call on the 15-minute window's direction (open of minute S to close of minute S+14, as Coinbase Predictions settles). Reported for all key moments and for the first 5 a day (one per slot, most stretched coin, US Eastern day).",
+    backtest: 'Kalshi results, key moments (calm+busy subset), Oct-Dec: after spike up 63.8% (n=199), after drop 53.1% (n=307). Apr-Sep (same subset): 48.9% vs 57.6%, the opposite, so this is unconfirmed.',
+    success_rule: 'At end_utc, Group A counts as better only if its right-% minus Group B right-% has a 95% interval (normal approximation for two proportions) entirely above 0, for all key moments. A group counts as beating a 52c price only if the lower end of its own 95% Wilson interval is above 52%. Nothing changes early.' };
+  fs.writeFileSync(ADD5, JSON.stringify(a, null, 1)); return a;
+}
+function wilson(k, n) { if (!n) return [null, null]; const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [+(100 * (c - h)).toFixed(1), +(100 * (c + h)).toFixed(1)]; }
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -276,6 +289,19 @@ function keySignal(m, S) { const r30 = ret(m, S - 30, S - 1); if (r30 == null) r
     const pending = preds.filter(p => p.rule === ADD4_RULE && p.S / MIN + 241 > nowMin).length;
     out.addenda = out.addenda || {};
     out.addenda[ADD4_RULE + 's only'] = { registered_utc: A4.registered_utc, end_utc: A4.end_utc, calls: preds.filter(p => p.rule === ADD4_RULE).length, still_open_4h: pending, by_hold: byHold }; }
+  { const A5 = addendum5(), st = Date.parse(A5.start_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < Date.parse(A5.end_utc));
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const seen = {}, f5 = []; for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); seen[dd] = (seen[dd] || 0) + 1; if (seen[dd] <= 5) f5.push(p); }
+    const split = {};
+    for (const [lab, set] of [['all key moments', kp], ['first 5 a day', f5]]) { const g = { A: [0, 0], B: [0, 0] };
+      for (const p of set) { if (p.S / MIN + 16 > nowMin) continue; const R = ret(cd[p.coin], p.S / MIN, p.S / MIN + 14); if (R == null || R === 0) continue; const k = p.pos < 0 ? 'A' : 'B'; g[k][1]++; if (p.pos * R > 0) g[k][0]++; }
+      const r = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n), beats_52c: n ? wilson(k, n)[0] > 52 : false });
+      const [ka, na] = g.A, [kb, nb] = g.B; let diff = null;
+      if (na && nb) { const pa = ka / na, pb = kb / nb, se = Math.sqrt(pa * (1 - pa) / na + pb * (1 - pb) / nb), dd = 100 * (pa - pb); diff = { pts: +dd.toFixed(1), ci95: [+(dd - 196 * se).toFixed(1), +(dd + 196 * se).toFixed(1)], spike_up_better: dd - 196 * se > 0 }; }
+      split[lab] = { 'after a spike up (call DOWN)': r(g.A), 'after a drop (call UP)': r(g.B), difference: diff }; }
+    out.addenda = out.addenda || {};
+    out.addenda[ADD5_RULE] = { registered_utc: A5.registered_utc, end_utc: A5.end_utc, split }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();
