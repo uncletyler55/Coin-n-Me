@@ -976,3 +976,16 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Caveat: the market price moves with this too. The first-minute move did not beat the Kalshi minute-1 price, so this is a warning, not an extra edge.
 - Live use: the card shows "Swing risk" from minute 1 and says "don't chase" at 55%+.
 - Forward-test addendum 6 scores the frozen formula on every official call after registration. Success rule: the Brier improvement over a flat 48% guess must have a 95% lower bound above 0, resampling by day.
+
+## Combined backtest of all rules, Coinbase window direction (2026-12-08)
+- Data: Apr–Sep / Oct–Dec, with day-bootstrap 95% ranges. Coinbase direction runs about 2 points above Kalshi settlement for key moments.
+- Every official call: 52.1% / 51.3%. All key moments: 55.0% / 54.8%.
+- Main rule, first 5 key moments a day: 56.9% / 58.0%. First 8 a day: 56.7% / 59.1%.
+- Key moments ranked 6th or later in the day: 54.0% / 52.3%. Earlier key moments do better in both periods.
+- Strategy D: 56.4% / 54.6%, no better than the main rule in Oct–Dec.
+- After a spike up vs after a drop: 51.7% vs 58.5% in Apr–Sep, flipped to 56.3% vs 53.7% in Oct–Dec. Unstable.
+- Fear-market key moments (6-hour vol ratio ≥ 1.5): 65.6% (n=64) / 70.9% (n=127). Kalshi showed 60.5% / 64.6%.
+  - Both data sets and both periods agree, but the samples are small.
+  - The 90-day definition gave 46.9% in Apr–Sep, so the result depends on the definition.
+- |z| ≥ 3: 54.9% / 54.9%, no gain. Noon–6 PM ET: 56.2% / 64.4%, inconsistent.
+- Minute-3 confirmation (price already moving with the call): 73–75%. The contract price at minute 3 already reflects this, so it gives no edge.

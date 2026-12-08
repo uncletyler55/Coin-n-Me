@@ -214,6 +214,32 @@ function swingRiskAt(m, S, pos, k, z, sd1) { const o = m.get(S), c = m.get(S + k
   const mk = Math.max(-6, Math.min(6, pos * (c[1] / o[0] - 1) / (sd1 * Math.sqrt(k)))), b = k === 3 ? SWR.m3 : SWR.m1, az = Math.min(6, Math.abs(z || 0));
   return 1 / (1 + Math.exp(-(b.c + b.m * mk + b.z * az))); }
 
+// Strip any Kalshi fields from the S+60 research files before the recorder commits (Kalshi capture was switched off 2026-12-08;
+// a listener still running older code could write them until its run hands over). Keeps only the Coinbase flow fields.
+function sanitizeS60() { const d = path.join(ROOT, 'data', 'stream'); if (!fs.existsSync(d)) return;
+  const keep = ['S', 'sym', 'captured_ms', 'taker_buy_usd', 'taker_sell_usd', 'trades', 'F', 'flow_complete', 'px'];
+  for (const f of fs.readdirSync(d).filter(f => /^s60_.*\.json$/.test(f))) { try { const p = path.join(d, f), j = JSON.parse(fs.readFileSync(p, 'utf8'));
+    if (!(j.rows || []).some(r => Object.keys(r).some(k => !keep.includes(k)))) continue;
+    j.rows = j.rows.map(r => Object.fromEntries(keep.map(k => [k, r[k] ?? null]))); fs.writeFileSync(p, JSON.stringify(j)); } catch (e) {} } }
+try { sanitizeS60(); } catch (e) {}
+
+/* ---------- addendum 7: key moments in fear markets (registered separately; uses addendum 4's key-moment calls, no new predictions).
+   Fear market = the coin's 6-hour realized volatility over the last 7 days is at least 1.5x its level over the last 75 days. ---------- */
+const ADD7 = path.join(DIR, 'addendum_7_fear_market.json'), ADD7_RULE = 'Key moments in fear markets';
+function addendum7() {
+  if (fs.existsSync(ADD7)) return JSON.parse(fs.readFileSync(ADD7, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
+    rule: "Take addendum 4's key-moment calls made at or after start_utc. For the call's coin, build 6-hour closes at UTC 00:00/06:00/12:00/18:00 boundaries (close of the minute before each boundary), using only boundaries before the slot. ratio = sd of the last 28 six-hour returns / sd of the last 300 (at least 120). Fear market = ratio >= 1.5. Score each call on the 15-minute window direction (open of minute S to close of minute S+14). Report fear and calm groups, for all key moments and for the first 5 a day (one per slot, most stretched coin, ET day).",
+    backtest: 'Coinbase direction: fear-market key moments right 65.6% (n=64, Apr-Sep) and 70.9% (n=127, Oct-Dec); calm 55.4% / 52.7%. Kalshi settlement: 60.5% (n=76) / 64.6% (n=82). An earlier 90-day definition gave 46.9% in Apr-Sep, so the result depends on the definition.',
+    success_rule: 'At end_utc, fear-market key moments count as working if the lower end of their 95% Wilson interval is above 55.75% (53.75% break-even at a 52c price after Kalshi fee, plus the ~2-point gap by which Coinbase direction has run above settlement). Fear minus calm is reported with its own 95% interval. Nothing changes early.' };
+  fs.writeFileSync(ADD7, JSON.stringify(a, null, 1)); return a;
+}
+function fearRatio(m, S) { const B = Math.floor(S / 360) * 360, cl = [];
+  for (let j = 0; j <= 301; j++) { const x = m.get(B - 360 * j - 1); cl.push(x ? x[1] : null); }
+  const r = []; for (let j = 0; j < 301; j++) if (cl[j] != null && cl[j + 1] != null && cl[j + 1] > 0) r.push(cl[j] / cl[j + 1] - 1); else r.push(null);
+  const sd = a => { const v = a.filter(x => x != null); if (v.length < 2) return null; const mu = v.reduce((p, q) => p + q, 0) / v.length; return { sd: Math.sqrt(v.reduce((p, q) => p + (q - mu) ** 2, 0) / (v.length - 1)), n: v.length }; };
+  const s7 = sd(r.slice(0, 28)), sL = sd(r.slice(0, 300)); if (!s7 || s7.n < 20 || !sL || sL.n < 120 || !(sL.sd > 0)) return null; return s7.sd / sL.sd; }
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -346,6 +372,35 @@ function swingRiskAt(m, S, pos, k, z, sd1) { const o = m.get(S), c = m.get(S + k
         by_risk: { 'under 35%': bucket(0, 0.35), '35-50%': bucket(0.35, 0.5), '50-65%': bucket(0.5, 0.65), '65% and up': bucket(0.65, 1.01) } }; }
     out.addenda = out.addenda || {};
     out.addenda[ADD6_RULE] = { registered_utc: A6.registered_utc, end_utc: A6.end_utc, swing_risk: res }; }
+  { const A7 = addendum7(), st = Date.parse(A7.start_utc), en = Date.parse(A7.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < en);
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const seen = {}, f5 = new Set(); for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); seen[dd] = (seen[dd] || 0) + 1; if (seen[dd] <= 5) f5.add(p); }
+    const groups = { all: { fear: [0, 0], calm: [0, 0], unknown: 0 }, first5: { fear: [0, 0], calm: [0, 0], unknown: 0 } };
+    for (const p of kp) { if (p.S / MIN + 16 > nowMin) continue; const S = p.S / MIN, R = ret(cd[p.coin], S, S + 14); if (R == null || R === 0) continue;
+      const fr = fearRatio(cd[p.coin], S), win = p.pos * R > 0 ? 1 : 0;
+      for (const [g, inG] of [['all', true], ['first5', f5.has(p)]]) { if (!inG) continue; if (fr == null) { groups[g].unknown++; continue; } const k = fr >= 1.5 ? 'fear' : 'calm'; groups[g][k][1]++; groups[g][k][0] += win; } }
+    const fmt = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n), beats_break_even: n ? wilson(k, n)[0] > 55.75 : false });
+    const res = {}; for (const [g, v] of Object.entries(groups)) { const [kf, nf] = v.fear, [kc, nc] = v.calm; let diff = null;
+      if (nf && nc) { const pf = kf / nf, pc = kc / nc, se = Math.sqrt(pf * (1 - pf) / nf + pc * (1 - pc) / nc), dd = 100 * (pf - pc); diff = { pts: +dd.toFixed(1), ci95: [+(dd - 196 * se).toFixed(1), +(dd + 196 * se).toFixed(1)] }; }
+      res[g === 'all' ? 'all key moments' : 'first 5 a day'] = { fear: fmt(v.fear), calm: fmt(v.calm), fear_minus_calm: diff, no_volatility_data: v.unknown }; }
+    out.addenda = out.addenda || {};
+    out.addenda[ADD7_RULE] = { registered_utc: A7.registered_utc, end_utc: A7.end_utc, fear: res }; }
+  { // Call-log labels for future learning (benchmark = always UP): Freeze = both right, Jump = official right & benchmark wrong,
+    // Swing = benchmark right & official wrong, Both wrong. Rebuilt every run from the app's locked official calls; scored on window direction.
+    const etP = ms => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+    const LAB = ['Freeze', 'Jump', 'Swing', 'Both wrong'], z0 = () => Object.fromEntries([...LAB.map(l => [l, 0]), ['calls', 0]]);
+    const byDay = {}, byBlock = {}, byTrend = {}, byCoin = {};
+    for (const p of preds) { if (p.rule !== 'App official call' || !p.pos || p.S / MIN + 16 > nowMin) continue;
+      const m = cd[p.coin], S = p.S / MIN, R = ret(m, S, S + 14); if (R == null || R === 0) continue;
+      const up = R > 0, lab = p.pos > 0 ? (up ? 'Freeze' : 'Both wrong') : (up ? 'Swing' : 'Jump'), e = etP(p.S), day = `${e.year}-${e.month}-${e.day}`, h = (+e.hour % 24);
+      const blk = `${Math.floor(h / 3) * 3}`.padStart(2, '0') + ':00', r24 = ret(m, S - 1440, S - 1), tr = r24 == null ? 'unknown' : r24 > 0.01 ? '24h up >1%' : r24 < -0.01 ? '24h down >1%' : '24h flat';
+      for (const [M, k] of [[byDay, day], [byBlock, blk], [byTrend, tr], [byCoin, p.coin]]) { const o = M[k] ||= z0(); o[lab]++; o.calls++; } }
+    const lab = { updated_utc: new Date().toISOString(), benchmark: 'always UP', definitions: { Freeze: 'official UP, market up (both right)', Jump: 'official DOWN, market down (official right, benchmark wrong)', Swing: 'official DOWN, market up (benchmark right, official wrong)', 'Both wrong': 'official UP, market down' },
+      backtest_shares_pct: { 'Apr-Sep': { Freeze: 26.0, Jump: 26.1, Swing: 23.9, 'Both wrong': 24.0 }, 'Oct-Dec': { Freeze: 25.6, Jump: 25.7, Swing: 23.1, 'Both wrong': 25.6 } },
+      by_day: byDay, by_3h_block_et: byBlock, by_24h_trend: byTrend, by_coin: byCoin };
+    const LD = path.join(ROOT, 'data', 'learning'); fs.mkdirSync(LD, { recursive: true }); fs.writeFileSync(path.join(LD, 'call_log_labels.json'), JSON.stringify(lab, null, 1));
+    out.call_log_labels = { by_day: byDay }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

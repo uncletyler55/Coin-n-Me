@@ -202,6 +202,9 @@ body:not(.swing) [data-swing]{display:none!important}
   .chip.ok{border-color:rgba(47,209,122,.5)}.chip.no{border-color:rgba(255,77,77,.6);color:var(--dn)}
   .size{background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;display:grid;gap:4px}
   .size b{font-family:"Space Grotesk"}
+  #bjCard input,#bjCard select{font:14px Inter,sans-serif;color:var(--ink);background:#141418;border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-height:38px;margin-top:3px}
+  #bjCard table select{min-height:30px;padding:2px 6px;font-size:12px}
+  #bjCard table button{min-height:30px;padding:2px 8px}
   </style>
 
   <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:12px">
@@ -213,12 +216,29 @@ body:not(.swing) [data-swing]{display:none!important}
   </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Official call log: today</h2><span class="mute" style="font-size:13px" id="dlDay"></span></div>
-    <p class="mute" style="font-size:13px;margin:0">One LONG/SHORT call per coin for every 15-minute slot since midnight, filled in back to midnight even for times the page was closed (each call uses only data from before its slot). Each is checked against the market's own direction for that slot. The log starts fresh every 24 hours at midnight; the day before is summarized below.</p>
+    <p class="mute" style="font-size:13px;margin:0">One LONG/SHORT call per coin for every 15-minute slot since midnight, filled in back to midnight even for times the page was closed (each call uses only data from before its slot). Each is checked against the market's own direction for that slot, next to a benchmark that always calls UP. <b style="color:#8fc7ff">Freeze</b> = both right · <b style="color:var(--mint)">Jump</b> = official right, benchmark wrong · <b style="color:#f0b85a">Swing</b> = benchmark right, official wrong · <b style="color:#ff8f8f">Both wrong</b>. The log starts fresh every 24 hours at midnight; the day before is summarized below.</p>
     <div class="kv" id="dlToday" style="font-size:14px;gap:8px 12px"></div>
     <div class="scroll" style="max-height:360px;overflow:auto"><table class="ia" id="dlTable"></table></div>
     <h3 style="margin:6px 0 0;font-size:15px" id="dlYT">Yesterday's summary</h3>
     <div id="dlYest" style="font-size:13px;display:grid;gap:6px"></div>
     <details><summary>Daily summaries, last 14 days</summary><div class="scroll"><table class="ia" id="dlDays"></table></div></details>
+  </div>
+  <div class="card" style="margin-bottom:16px;display:grid;gap:12px" id="bjCard">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Bet journal</h2><span class="mute" style="font-size:13px">kept only in this browser · never sent to the cloud or GitHub</span></div>
+    <p class="mute" style="font-size:13px;margin:0">Log each real bet with what Coinbase actually charged, all fees and markup included (the total from the order preview). This is the only way to know whether the edge survives Coinbase's costs. The result fills in from Coinbase's 15-minute candle when the window closes. Kalshi settles on a different index, so set the result yourself if your payout disagrees.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;font-size:13px">
+      <label>Coin<br><select id="bjCoin"><option>BTC</option><option>ETH</option><option>SOL</option></select></label>
+      <label>Window start<br><input id="bjTime" type="datetime-local" step="900"></label>
+      <label>Side<br><select id="bjSide"><option value="UP">▲ UP</option><option value="DOWN">▼ DOWN</option></select></label>
+      <label>Contracts<br><input id="bjQty" type="number" min="1" step="1" value="1" style="width:70px"></label>
+      <label>Total paid ($, all costs)<br><input id="bjCost" type="number" min="0" step="0.01" style="width:100px"></label>
+      <label>Why<br><select id="bjWhy"><option>Key moment</option><option>Strategy D</option><option>Other</option></select></label>
+      <label>Note<br><input id="bjNote" type="text" maxlength="80" style="width:140px"></label>
+      <button id="bjAdd" class="btn">Add bet</button>
+    </div>
+    <div class="kv" id="bjStats" style="font-size:14px;gap:8px 12px"></div>
+    <div class="scroll" style="max-height:320px;overflow:auto"><table class="ia" id="bjTable"></table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="bjCsv" class="btn">Download CSV</button></div>
   </div>
   <div data-extra class="card" style="margin-bottom:16px;display:grid;gap:10px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Weekly simulation: which theories predict the next call?</h2><span class="mute" style="font-size:13px" id="simWhen"></span></div>
@@ -1367,9 +1387,44 @@ function swingRisk(id,side,S){const C=cache1m[id];if(!C||!C.c||!side)return null
   const n=use===3?3:Math.min(k,2),m=Math.max(-6,Math.min(6,dir*(last.c/inW[0].o-1)/(sd*Math.sqrt(n)))),b=use===3?SWR.m3:SWR.m1;
   return{k:use===3?3:n,p:1/(1+Math.exp(-(b.c+b.m*m+b.z*az))),m}}
 function swingRiskLine(id,side,S){const r=swingRisk(id,side,S);if(!r)return'';
-  if(!r.k)return`<div class="mute" style="font-size:12px;margin-top:2px">Swing risk: about 48% (nothing predicts a swing before the window opens; first read after minute 1)</div>`;
+  if(!r.k)return`<div class="mute" style="font-size:12px;margin-top:2px">Wrong-call risk: about 48% (nothing predicts it before the window opens; first read after minute 1)</div>`;
   const p=Math.round(r.p*100),col=p>=55?'#f0b85a':p<=40?'var(--mint)':'var(--ink)';
-  return`<div style="font-size:13px;margin-top:4px">Swing risk <b style="color:${col}">${p}%</b> <span class="mute">· after ${r.k} min, price is ${Math.abs(r.m).toFixed(1)}× a normal minute's move ${r.m>=0?'with':'against'} the call${p>=55?' · <b style="color:#f0b85a">swing likely</b>: if you haven\'t bet yet, don\'t chase it':''} · the market price moves with this too, so it's a warning, not an extra edge</span></div>`}
+  return`<div style="font-size:13px;margin-top:4px">Wrong-call risk <b style="color:${col}">${p}%</b> <span class="mute">· after ${r.k} min, price is ${Math.abs(r.m).toFixed(1)}× a normal minute's move ${r.m>=0?'with':'against'} the call${p>=55?' · <b style="color:#f0b85a">official call likely wrong</b>: if you haven\'t bet yet, don\'t chase it':''} · the market price moves with this too, so it's a warning, not an extra edge</span></div>`}
+/* ---- Bet journal: the user's own bets on Coinbase Predictions, with the real all-in cost. Stored only in this browser (localStorage). ---- */
+const BJ_KEY='cnm_bet_journal_v1';let BJ=[];try{BJ=JSON.parse(localStorage.getItem(BJ_KEY)||'[]')}catch(e){BJ=[]}
+const bjSave=()=>{try{localStorage.setItem(BJ_KEY,JSON.stringify(BJ))}catch(e){}};
+const BJ_ID={BTC:'bitcoin',ETH:'ethereum',SOL:'solana'};
+function bjAuto(b){if(b.manual)return b.manual;const id=COINS.find(c=>c[1]===b.sym);if(!id)return null;const r=cache[id[0]];if(!r||b.S+900000>Date.now())return null;
+  const m=mktCall(r.c5,b.S);if(!m||!m.done||m.call==='FLAT')return null;return (m.call==='LONG')===(b.side==='UP')?'won':'lost'}
+function bjDefaultTime(){const el=$('bjTime');if(!el||el.value)return;const S=Math.floor(Date.now()/900000)*900000,d=new Date(S),p=n=>String(n).padStart(2,'0');
+  el.value=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
+function renderJournal(){if(!$('bjTable'))return;bjDefaultTime();let changed=false;
+  for(const b of BJ){if(!b.manual){const r=bjAuto(b);if(r&&b.result!==r){b.result=r;changed=true}}}if(changed)bjSave();
+  const done=BJ.filter(b=>b.result==='won'||b.result==='lost'),won=done.filter(b=>b.result==='won');
+  const qty=done.reduce((a,b)=>a+b.qty,0),paid=done.reduce((a,b)=>a+b.cost,0),ret=won.reduce((a,b)=>a+b.qty,0),net=ret-paid,avgP=qty?paid/qty:null;
+  const wq=won.reduce((a,b)=>a+b.qty,0),hit=qty?wq/qty:null,m$=v=>(v<0?'−$':'$')+Math.abs(v).toFixed(2);
+  $('bjStats').innerHTML=!BJ.length?'<span class="mute">No bets logged yet.</span>':
+    `<span>Bets settled</span><b>${done.length}${BJ.length>done.length?` <span class="mute" style="font-weight:400">· ${BJ.length-done.length} open</span>`:''}</b>`
+    +`<span>Won</span><b>${won.length}/${done.length}${done.length?` (${Math.round(won.length/done.length*100)}%)`:''}</b>`
+    +`<span>Average all-in cost per contract</span><b>${avgP==null?'—':(avgP*100).toFixed(1)+'¢'} <span class="mute" style="font-weight:400">· break-even hit rate = that price; the backtest's key moments ran ~53% on Kalshi</span></b>`
+    +`<span>Paid / returned / net</span><b>${m$(paid)} / ${m$(ret)} / <span class="${net>=0?'up':'dn'}">${m$(net)}</span>${hit!=null&&avgP!=null?` <span class="mute" style="font-weight:400">· your hit rate per contract ${(hit*100).toFixed(1)}% vs ${(avgP*100).toFixed(1)}% needed</span>`:''}</b>`
+    +(done.length&&done.length<100?`<span></span><span class="mute" style="font-size:12px">With fewer than ~100 bets, luck dominates: a 53% edge looks like anything from 43% to 63% over 100 bets.</span>`:'');
+  $('bjTable').innerHTML=`<thead><tr><th>Window</th><th>Coin</th><th>Side</th><th>Contracts</th><th>Paid</th><th>Per contract</th><th>Why</th><th>Result</th><th>Net</th><th></th></tr></thead><tbody>${BJ.slice().sort((a,b)=>b.S-a.S).map(b=>{const pc=b.qty?b.cost/b.qty:0,res=b.result,nt=res==='won'?b.qty-b.cost:res==='lost'?-b.cost:null;
+    return`<tr><td>${new Date(b.S).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td>${esc(b.sym)}</td><td class="${b.side==='UP'?'up':'dn'}">${b.side==='UP'?'▲ UP':'▼ DOWN'}</td><td>${b.qty}</td><td>$${b.cost.toFixed(2)}</td><td>${(pc*100).toFixed(1)}¢</td><td>${esc(b.why||'')}${b.note?` <span class="mute">· ${esc(b.note)}</span>`:''}</td>
+      <td><select data-bjres="${b.id}"><option value="" ${!b.manual?'selected':''}>${res?`auto: ${res}`:'auto (pending)'}</option><option value="won" ${b.manual==='won'?'selected':''}>won</option><option value="lost" ${b.manual==='lost'?'selected':''}>lost</option></select></td>
+      <td class="${nt==null?'':nt>=0?'up':'dn'}">${nt==null?'—':m$(nt)}</td><td><button class="btn" data-bjdel="${b.id}" title="delete">✕</button></td></tr>`}).join('')||'<tr><td colspan="10" class="mute">Your bets will show here.</td></tr>'}</tbody>`}
+document.addEventListener('click',e=>{
+  if(e.target.id==='bjAdd'){const t=$('bjTime').value,S=t?Math.floor(new Date(t).getTime()/900000)*900000:NaN,qty=Math.max(1,Math.round(+$('bjQty').value||0)),cost=+$('bjCost').value;
+    if(!Number.isFinite(S)||!(cost>0)){alertMsg('Enter the window time and the total you paid.');return}
+    if(cost/qty>=1){alertMsg('That is $1 or more per contract, which can never profit. Check the total.');return}
+    BJ.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),S,sym:$('bjCoin').value,side:$('bjSide').value,qty,cost:+cost.toFixed(2),why:$('bjWhy').value,note:$('bjNote').value.trim(),result:null,manual:null,added:Date.now()});
+    bjSave();$('bjCost').value='';$('bjNote').value='';renderJournal()}
+  const d=e.target.closest&&e.target.closest('[data-bjdel]');if(d){BJ=BJ.filter(b=>b.id!==d.dataset.bjdel);bjSave();renderJournal()}
+  if(e.target.id==='bjCsv'){const rows=[['window_start_local','coin','side','contracts','total_paid_usd','per_contract_usd','why','note','result','net_usd']].concat(BJ.slice().sort((a,b)=>a.S-b.S).map(b=>{const r=b.manual||b.result||'';return[new Date(b.S).toISOString(),b.sym,b.side,b.qty,b.cost.toFixed(2),(b.cost/b.qty).toFixed(4),b.why||'',(b.note||'').replace(/[",\n]/g,' '),r,r==='won'?(b.qty-b.cost).toFixed(2):r==='lost'?(-b.cost).toFixed(2):'']}));
+    const blob=new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bet-journal.csv';a.click()}});
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-bjres]');if(!s)return;const b=BJ.find(x=>x.id===s.dataset.bjres);if(!b)return;b.manual=s.value||null;if(b.manual)b.result=b.manual;bjSave();renderJournal()});
+function alertMsg(m){const el=$('bjStats');if(el)el.insertAdjacentHTML('afterbegin',`<span class="dn" style="grid-column:1/-1">${esc(m)}</span>`)}
+setInterval(()=>{try{renderJournal()}catch(e){}},30000);setTimeout(()=>{try{renderJournal()}catch(e){}},3000);
 function pmLine(h){const tk=pmMaxPrice(h,0.07),mk=pmMaxPrice(h,0),ev=h-0.5-0.07*0.25;
   return`<div style="font-size:13px;margin-top:4px">Coinbase Predictions: worth buying only up to <b>${Math.floor(tk*100)}¢ including all fees</b> <span class="mute">· check the fee on Coinbase's order preview: Coinbase adds its own markup on top of Kalshi's base fee (up to 1.75¢ per contract at 50¢), so if price + fee per contract is above ${Math.floor(mk*100)}¢, skip · on Kalshi's settlements (which Coinbase uses) key moments were right ~53% and our side usually cost 51–52¢ a minute into the window: about break-even</span></div>`}
 function oneBetLine(){const s=COINS.map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
@@ -1703,24 +1758,31 @@ function renderDaily(){
   const today=autoLog.filter(x=>x.S>=d0),yest=autoLog.filter(x=>x.S>=yd0&&x.S<d0),hr=h=>{const d=new Date(2000,0,1,h);return d.toLocaleTimeString([],{hour:'numeric'})};
   $('dlDay').textContent=new Date(now).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})+` · resets at midnight (in ${Math.floor((d0+86400e3-now)/3600e3)}h ${Math.floor((d0+86400e3-now)%3600e3/60000)}m)`;
   const T=daySummary(today);
-  const swN=today.filter(x=>!x.ok).length,swPct=today.length?Math.round(swN/today.length*100):0;
-  const blk=[0,3,6,9,12,15,18,21].map(h=>{const r=today.filter(x=>{const hh=new Date(x.S).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false})%24;return hh>=h&&hh<h+3});return{h,n:r.length,s:r.filter(x=>!x.ok).length}}).filter(b=>b.n);
+  // labels vs the benchmark (always UP): Freeze = both right, Jump = official right & benchmark wrong, Swing = benchmark right & official wrong, Both wrong
+  const LBL={Freeze:{c:'#8fc7ff',bg:'rgba(143,199,255,.10)'},Jump:{c:'var(--mint)',bg:'rgba(184,245,208,.10)'},Swing:{c:'#f0b85a',bg:'rgba(255,190,90,.10)'},'Both wrong':{c:'#ff8f8f',bg:'rgba(255,120,120,.10)'}};
+  const lab=x=>x.call==='LONG'?(x.mk==='LONG'?'Freeze':'Both wrong'):(x.mk==='LONG'?'Swing':'Jump');
+  const cnt=r=>{const o={Freeze:0,Jump:0,Swing:0,'Both wrong':0};for(const x of r)o[lab(x)]++;return o};
+  const tag=l=>`<span class="tag" style="border-color:${LBL[l].c};color:${LBL[l].c}">${l==='Both wrong'?'BOTH WRONG':l.toUpperCase()}</span>`;
+  const C0=cnt(today),bRight=today.filter(x=>x.mk==='LONG').length,oRight=today.filter(x=>x.ok).length;
+  const blk=[0,3,6,9,12,15,18,21].map(h=>{const r=today.filter(x=>{const hh=new Date(x.S).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false})%24;return hh>=h&&hh<h+3});return{h,n:r.length,c:cnt(r)}}).filter(b=>b.n);
   const hl=h=>(h%12||12)+(h<12?' AM':' PM');
-  $('dlToday').innerHTML=`<span>Swings today (benchmark right, official wrong)</span><b style="color:#f0b85a">${swN} of ${today.length} official calls${today.length?` (${swPct}%)`:''} <span class="mute" style="font-weight:400">· ${COINS.map(([,sym])=>{const r=today.filter(x=>x.sym===sym);return`${sym} ${r.filter(x=>!x.ok).length}/${r.length}`}).join(' · ')}</span></b>`
-    +`<span>Swings by time today (ET)</span><b style="font-weight:400">${blk.length?blk.map(b=>`${hl(b.h)}–${hl((b.h+3)%24)} <b style="color:${b.s/b.n>0.5?'#f0b85a':'var(--ink)'}">${b.s}/${b.n}</b>`).join(' · '):'<span class="mute">none yet</span>'}</b>`
-    +`<span>What swings look like (Apr–Dec backtest)</span><span class="mute" style="font-size:12px">about 48% of official calls end as swings, ~135–140 a day across 3 coins. Fewer after big 30-min moves (key moments 45%) and near the 24-hour high or low; more when volume surges during the window (56% at 4× normal). Swings don't cluster: after one, the next slot is slightly less likely to be one.</span>`+T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}${p.n?` <span class="mute" style="font-weight:400">· longest losing streak ${p.lstreak}</span>`:''}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
+  $('dlToday').innerHTML=`<span>Today's labels (benchmark = always UP)</span><b>${Object.entries(C0).map(([l,v])=>`${tag(l)} ${v}`).join(' &nbsp;')}</b>`
+    +`<span>Official vs benchmark today</span><b>official right ${f(oRight,today.length)} · benchmark (always UP) right ${f(bRight,today.length)} <span class="mute" style="font-weight:400">· ${COINS.map(([,sym])=>{const r=today.filter(x=>x.sym===sym),c=cnt(r);return`${sym} F${c.Freeze} J${c.Jump} S${c.Swing} B${c['Both wrong']}`}).join(' · ')}</span></b>`
+    +`<span>By time today (ET)</span><b style="font-weight:400">${blk.length?blk.map(b=>`${hl(b.h)}–${hl((b.h+3)%24)}: <span style="color:${LBL.Freeze.c}">F${b.c.Freeze}</span> <span style="color:${LBL.Jump.c}">J${b.c.Jump}</span> <span style="color:${LBL.Swing.c}">S${b.c.Swing}</span> <span style="color:${LBL['Both wrong'].c}">B${b.c['Both wrong']}</span>`).join(' · '):'<span class="mute">none yet</span>'}</b>`
+    +`<span>Trend snapshot (Apr–Dec backtest)</span><span class="mute" style="font-size:12px">Each label is about a quarter of calls (Freeze 26%, Jump 26%, Swing 23–24%, Both wrong 24–26%). After the coin rose more than 1% over 24 hours, Jump rises to 28.5–29%: official DOWN calls were right 53–56%, UP calls only 48–51%. After a 24-hour drop of more than 1%, Freeze rises to 27–28%. Key moments have more Freeze (28.5–30%). Time of day and volume before the slot make little difference. Daily counts are saved for learning in data/learning/call_log_labels.json.</span>`
+    +T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}${p.n?` <span class="mute" style="font-weight:400">· longest losing streak ${p.lstreak}</span>`:''}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
   // newest slot first; the slot in progress shows the live call, not yet checked
   const slots=[];for(let S=Math.floor(now/900000)*900000;S>=d0;S-=900000)slots.push(S);
   const cell=(sym,S,id)=>{const x=today.find(y=>y.sym===sym&&y.S===S);
-    if(x)return x.ok?`<td><b class="${x.call==='LONG'?'up':'dn'}">${x.call==='LONG'?'▲ LONG':'▼ SHORT'}</b> <span class="mute">market ${x.mk==='LONG'?'up':'down'}</span> <b class="up">✓</b></td>`
-      :`<td style="background:rgba(255,190,90,.10);box-shadow:inset 3px 0 0 #f0b85a"><span class="tag" style="border-color:#f0b85a;color:#f0b85a">SWING</span> benchmark <b class="${x.mk==='LONG'?'up':'dn'}">${x.mk==='LONG'?'▲ up':'▼ down'}</b> ✓ · official <span class="mute">${x.call==='LONG'?'▲ LONG':'▼ SHORT'}</span> <b class="dn">✗</b></td>`;
+    if(x){const l=lab(x),bOk=x.mk==='LONG',oOk=x.ok;
+      return`<td style="background:${LBL[l].bg};box-shadow:inset 3px 0 0 ${LBL[l].c}">${tag(l)} <span class="mute">benchmark</span> ▲ UP ${bOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} · <span class="mute">official</span> <b class="${x.call==='LONG'?'up':'dn'}">${x.call==='LONG'?'▲ UP':'▼ DOWN'}</b> ${oOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} <span class="mute">· market ${x.mk==='LONG'?'up':'down'}</span></td>`}
     if(S+900000>now){const R=recNow[id];return R?`<td><b class="${R.side==='LONG'?'up':'dn'}">${R.side==='LONG'?'▲ LONG':'▼ SHORT'}</b> <span class="mute">in progress</span></td>`:'<td class="mute">…</td>'}
     return`<td class="mute">${S+900000>now-60000?'checking…':'no call (flat or no data)'}</td>`};
   $('dlTable').innerHTML=`<thead><tr><th>Slot</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${slots.map(S=>`<tr><td>${hm(S)}–${hm(S+900000)}</td>${COINS.map(([id,sym])=>cell(sym,S,id)).join('')}</tr>`).join('')}</tbody>`;
   const Y=daySummary(yest);$('dlYT').textContent=`Yesterday's summary · ${new Date(yd0).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}`;
   $('dlYest').innerHTML=Y.n?`<div><b>All coins: ${f(Y.w,Y.n)}</b> right vs the market's direction for each slot (target ${SC_TARGET}%).</div>`+Y.per.map(p=>p.n?`<div><b>${p.sym}</b>: ${f(p.w,p.n)} · LONG calls right ${f(...p.L)}, SHORT calls right ${f(...p.S)} · market went up in ${p.up} slots, down in ${p.down} · longest run of right calls ${p.streak} · <b>longest losing streak ${p.lstreak}</b>${p.lstreak&&p.lEnd?` <span class="mute">(${hm(p.lEnd-(p.lstreak-1)*900000)}–${hm(p.lEnd+900000)})</span>`:''}${p.bestH?` · best hour ${hr(p.bestH.h)} (${p.bestH.w}/${p.bestH.n})`:''}${p.worstH&&p.worstH!==p.bestH?`, worst ${hr(p.worstH.h)} (${p.worstH.w}/${p.worstH.n})`:''}${p.method?` · mostly ${esc(p.method)}`:''}</div>`:`<div><b>${p.sym}</b>: no calls</div>`).join(''):'<span class="mute">No calls logged for yesterday (the page and the cloud engine only reach back about 25 hours; tomorrow this will show today’s full day).</span>';
-  const days=[];for(let k=1;k<=14;k++){const a=dayStartOf(d0-k*86400e3+12*3600e3),b=k===1?d0:dayStartOf(d0-(k-1)*86400e3+12*3600e3),r=autoLog.filter(x=>x.S>=a&&x.S<b);if(r.length)days.push({a,Y:daySummary(r)})}
-  $('dlDays').innerHTML=`<thead><tr><th>Day</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th><th>Swings</th><th>Longest losing streak</th></tr></thead><tbody>${days.map(({a,Y})=>`<tr><td>${new Date(a).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</td>${Y.per.map(p=>`<td>${f(p.w,p.n)}</td>`).join('')}<td><b>${f(Y.w,Y.n)}</b></td><td style="color:#f0b85a">${Y.n-Y.w} of ${Y.n}</td><td>${Y.per.filter(p=>p.n).map(p=>`${p.sym} ${p.lstreak}`).join(' · ')}</td></tr>`).join('')||'<tr><td colspan="7" class="mute">Builds up one day at a time.</td></tr>'}</tbody>`}
+  const days=[];for(let k=1;k<=14;k++){const a=dayStartOf(d0-k*86400e3+12*3600e3),b=k===1?d0:dayStartOf(d0-(k-1)*86400e3+12*3600e3),r=autoLog.filter(x=>x.S>=a&&x.S<b);if(r.length)days.push({a,Y:daySummary(r),r})}
+  $('dlDays').innerHTML=`<thead><tr><th>Day</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th><th>Freeze · Jump · Swing · Both wrong</th><th>Longest losing streak</th></tr></thead><tbody>${days.map(({a,Y,r})=>{const c=cnt(r);return`<tr><td>${new Date(a).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</td>${Y.per.map(p=>`<td>${f(p.w,p.n)}</td>`).join('')}<td><b>${f(Y.w,Y.n)}</b></td><td><span style="color:${LBL.Freeze.c}">${c.Freeze}</span> · <span style="color:${LBL.Jump.c}">${c.Jump}</span> · <span style="color:${LBL.Swing.c}">${c.Swing}</span> · <span style="color:${LBL['Both wrong'].c}">${c['Both wrong']}</span></td><td>${Y.per.filter(p=>p.n).map(p=>`${p.sym} ${p.lstreak}`).join(' · ')}</td></tr>`}).join('')||'<tr><td colspan="7" class="mute">Builds up one day at a time.</td></tr>'}</tbody>`}
 function renderPlan(){
   const el=$('plan90');if(!el)return;const f=(w,n)=>n?`${w}/${n} (${Math.round(w/n*100)}%)`:'—';
   const A=autoAcc(null,288),per=COINS.map(([id,sym])=>{const a=autoAcc(sym,96);return{sym,a,m:methSel[id]||OFFICIAL_METHOD,st:methStats[id]}});

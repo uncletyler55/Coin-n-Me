@@ -3,7 +3,7 @@
 // OKX liquidations) are captured 24/7 without the page being open.
 // Every minute it saves the last reading taken before each 15-minute slot to data/stream/readings_YYYY-MM-DD.json
 // (same fields as the page's data/page files). The page and the cloud engine load both folders.
-// Also logs, at S+60 s, taker flow over [S, S+60 s) and the Kalshi quote for research (data/stream/s60_*.json).
+// Also logs, at S+60 s, Coinbase taker flow over [S, S+60 s) for research (data/stream/s60_*.json).
 // Needs Node 22+ (built-in WebSocket). Usage: node tools/live_listener.js <data dir> <seconds to run>
 'use strict';
 process.env.TZ = process.env.TZ || 'America/New_York';
@@ -65,40 +65,17 @@ function save() {
 }
 setInterval(() => { try { save(); } catch (e) { console.error('save failed', e.message); } }, 60000);
 // --- research log at S+60 s (decision time of the "revised logic" challenger; paper only, no bets) ---
-// For every coin and every slot: aggressive (taker) buy/sell USD volume on Coinbase in [S, S+60 s), the trade price at S+60 s,
-// and the Kalshi 15-minute market's best bid/ask with sizes at that moment. Saved to data/stream/s60_YYYY-MM-DD.json.
-// Key-moment flags come from data/forward/predictions.csv (rule "Key moment") and are joined at analysis time.
-const KBASE = 'https://api.elections.kalshi.com/trade-api/v2', KSER = { BTC: 'KXBTC15M', ETH: 'KXETH15M', SOL: 'KXSOL15M' };
-const KMON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-function kEvent(sym, closeMs) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: '2-digit', month: 'numeric', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(closeMs)).map(x => [x.type, x.value]));
-  return `${KSER[sym]}-${p.year}${KMON[+p.month - 1]}${p.day}${String(+p.hour % 24).padStart(2, '0')}${p.minute}`; }
-async function kGet(u) { try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 8000); const r = await realFetch(u, { headers: { Accept: 'application/json' }, signal: ac.signal }); clearTimeout(t); return r.ok ? await r.json() : { _status: r.status }; } catch (e) { return { _err: e.message }; } }
-const dol = x => { if (x == null || x === '') return null; const v = +x; return Number.isFinite(v) ? v : null; };   // already in dollars
-const cen = x => { const v = dol(x); return v == null ? null : v / 100; };                                          // cents -> dollars
-function bestLevels(ob) {   // Kalshi order book: bids on YES and on NO; YES ask = 1 - best NO bid. Prefers the *_dollars arrays.
-  if (!ob) return {}; const useD = !!(ob.yes_dollars || ob.no_dollars), y = (useD ? ob.yes_dollars : ob.yes) || [], n = (useD ? ob.no_dollars : ob.no) || [], cv = useD ? dol : cen;
-  const top = a => a.reduce((b, l) => { const p = cv(l[0]); return p != null && (!b || p > b.p) ? { p, q: +l[1] } : b; }, null);
-  const by = top(y), bn = top(n);
-  return { yes_bid: by ? by.p : null, yes_bid_size: by ? by.q : null, yes_ask: bn ? +(1 - bn.p).toFixed(4) : null, yes_ask_size: bn ? bn.q : null };
-}
+// For every coin and every slot: aggressive (taker) buy/sell USD volume on Coinbase in [S, S+60 s) and the trade price at S+60 s.
+// Saved to data/stream/s60_YYYY-MM-DD.json. Kalshi quotes are NOT fetched (Kalshi's Developer Agreement limits storing and sharing
+// API data to members' own trading; switched off 2026-12-08 before any capture ran). Key moments are joined from data/forward/predictions.csv.
 const s60done = new Set();
 async function captureS60(S) {
   const at = Date.now(), rows = [];
   for (const [id, sym] of L.COINS) {
-    if (!KSER[sym]) continue;
     const a = L.CVD[id] || [], b = a.find(x => x.t === S) || null, buy = b ? b.buy : 0, sell = b ? b.sell : 0;
-    const r = { S, sym, captured_ms: at, taker_buy_usd: +buy.toFixed(2), taker_sell_usd: +sell.toFixed(2), trades: b ? b.n : 0,
+    rows.push({ S, sym, captured_ms: at, taker_buy_usd: +buy.toFixed(2), taker_sell_usd: +sell.toFixed(2), trades: b ? b.n : 0,
       F: buy + sell > 0 ? +((buy - sell) / (buy + sell)).toFixed(4) : null, flow_complete: !!(b && b.n > 0 && L.srcLog['Coinbase live stream'] && L.srcLog['Coinbase live stream'].ok),
-      px: (() => { try { return L.nowPx(id); } catch (e) { return null; } })(), kalshi_event: kEvent(sym, S + 900000) };
-    const m = await kGet(`${KBASE}/markets?event_ticker=${r.kalshi_event}`), mk = m && m.markets && m.markets[0];
-    if (mk) { r.kalshi_ticker = mk.ticker; r.floor_strike = mk.floor_strike != null ? +mk.floor_strike : null; r.status = mk.status;
-      r.mk_yes_bid = mk.yes_bid_dollars != null ? dol(mk.yes_bid_dollars) : cen(mk.yes_bid); r.mk_yes_ask = mk.yes_ask_dollars != null ? dol(mk.yes_ask_dollars) : cen(mk.yes_ask);
-      const o = await kGet(`${KBASE}/markets/${mk.ticker}/orderbook?depth=5`); Object.assign(r, bestLevels(o && (o.orderbook_fp || o.orderbook)));
-      r.kalshi_ms = Date.now(); }
-    else r.kalshi_error = m && (m._err || m._status) || 'no market';
-    if (r.yes_bid == null && r.mk_yes_bid != null) { r.yes_bid = r.mk_yes_bid; r.yes_ask = r.mk_yes_ask; }
-    r.quote_ok = r.yes_bid != null && r.yes_ask != null && r.yes_bid > 0 && r.yes_ask < 1 && r.yes_bid < r.yes_ask && (r.kalshi_ms || 0) - (S + 60000) < 20000;
-    rows.push(r);
+      px: (() => { try { return L.nowPx(id); } catch (e) { return null; } })() });
   }
   const f = path.join(OUT, `s60_${new Date(S).toISOString().slice(0, 10)}.json`); let cur = { rows: [] };
   try { cur = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {}
