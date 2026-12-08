@@ -117,7 +117,7 @@ async function snapshot(E) {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,pmMaxPrice,PM_KEY_HIT,swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
@@ -183,7 +183,8 @@ async function main() {
   // Default: alerts, setups and key moments only. NTFY_MODE=calls also sends every slot's three calls in one message.
   const topic = (process.env.NTFY_TOPIC || '').trim();
   if (topic) {
-    const send = async (title, body, prio, tags) => { try { const r = await realFetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', headers: { Title: title, Priority: String(prio), Tags: tags }, body }); return r.ok; } catch (e) { return false; } };
+    const send = async (title, body, prio, tags, click) => { try { const q = new URLSearchParams({ title, priority: String(prio), tags }); if (click) q.set('click', click);   // query params, so titles with ▲ ▼ · are safe (HTTP headers must be Latin-1)
+      const r = await realFetch('https://ntfy.sh/' + encodeURIComponent(topic) + '?' + q, { method: 'POST', body }); return r.ok; } catch (e) { return false; } };
     const last = +(ls.cld_ntfy_last || 0), S0 = Math.floor(Date.now() / 900000) * 900000, msgs = [];
     for (const a of E.alog.filter(a => a.t > last && Date.now() - a.t < 30 * 60000)) msgs.push(['Alert: ' + a.sym, a.msg, 4, 'rotating_light']);
     const setups = [];
@@ -193,17 +194,24 @@ async function main() {
     if (S0 > last) {
       if (setups.length) msgs.push(['Setup ready', setups.join('\n'), 4, 'dart']);
       // key moments (the priority calls): a slot that opens after a 30-min move >= 2 sd; sent whenever one happens
-      { const S1 = Math.floor(Date.now() / 900000) * 900000, Q = E.keyQueue(S1), km = [];   // only the first KEY_CAP key moments of the day (ET)
-        Q.forEach((x, i) => { if (x.S !== S1 || i >= E.KEY_CAP) return; const C1 = E.cache1m[x.id]; const q = E.swingSignal(C1.c, S1);
-          km.push(`${x.sym} ${x.dir > 0 ? 'UP' : 'DOWN'} (call ${i + 1} of ${E.KEY_CAP} today): last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}x normal), fading it`); });
-        if (km.length) msgs.push(['Key moment', km.join('\n'), 4, 'dart']); }
+      { const S1 = Math.floor(Date.now() / 900000) * 900000, Q = E.keyQueue(S1);   // only the first KEY_CAP key moments of the day (ET); one message each, ready to act on
+        const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+        const NAME = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana' }, late = Math.floor((Date.now() - S1) / 60000);
+        Q.forEach((x, i) => { if (x.S !== S1 || i >= E.KEY_CAP) return; const q = E.swingSignal(E.cache1m[x.id].c, S1), side = x.dir > 0 ? 'UP' : 'DOWN';
+          msgs.push([`${x.sym} ${x.dir > 0 ? '▲' : '▼'} ${side} · key moment ${i + 1} of ${E.KEY_CAP}`,
+            [`Window ${hm(S1)}–${hm(S1 + 900000)} ET.`,
+             `Coinbase app → Predictions → ${NAME[x.sym] || x.sym} → 15 min → buy ${side}.`,
+             `Worth it only up to ${Math.floor(100 * E.pmMaxPrice(E.PM_KEY_HIT, 0.07))}¢ per contract, all fees included (check the order preview). Higher than that: skip.`,
+             late >= 3 ? `This alert is ${late} min late: skip it unless the price is still under that limit.` : `Bet now: every minute you wait costs about 0.3¢ per contract.`,
+             `Why: last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}× normal); fading it. Key moments were right about 53% on Kalshi results. Roughly break-even, so keep bets small.`].join('\n'),
+            5, x.dir > 0 ? 'arrow_up' : 'arrow_down', 'https://uncletyler55.github.io/Coin-n-Me/']); }); }
       if ((process.env.NTFY_MODE || 'keys') === 'calls') {
         const lines = E.COINS.map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });
         const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
         msgs.push([`15-min calls ${hm(S0)}–${hm(S0 + 900000)} ET`, lines.join('\n'), 2, 'chart_with_upwards_trend']);
       }
     }
-    let sent = 0; for (const [t, b, p, g] of msgs) if (await send(t, b, p, g)) sent++;
+    let sent = 0; for (const [t, b, p, g, k] of msgs) if (await send(t, b, p, g, k)) sent++;
     if (sent === msgs.length) ls.cld_ntfy_last = String(Date.now());
     console.log(`phone alerts sent: ${sent}${sent < msgs.length ? ` (${msgs.length - sent} failed, will retry next run)` : ''}`);
   }

@@ -185,9 +185,10 @@ function addendum5() {
   const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
     rule: "Take addendum 4's key-moment calls made at or after start_utc. Group A: the 30-min move before the slot was UP, so the call is DOWN. Group B: the move was DOWN, so the call is UP. Score each call on the 15-minute window's direction (open of minute S to close of minute S+14, as Coinbase Predictions settles). Reported for all key moments and for the first 5 a day (one per slot, most stretched coin, US Eastern day).",
     backtest: 'Kalshi results, key moments (calm+busy subset), Oct-Dec: after spike up 63.8% (n=199), after drop 53.1% (n=307). Apr-Sep (same subset): 48.9% vs 57.6%, the opposite, so this is unconfirmed.',
-    success_rule: 'At end_utc, Group A counts as better only if its right-% minus Group B right-% has a 95% interval (normal approximation for two proportions) entirely above 0, for all key moments. A group counts as beating a 52c price only if the lower end of its own 95% Wilson interval is above 52%. Nothing changes early.' };
+    success_rule: 'At end_utc, Group A counts as better only if its right-% minus Group B right-% has a 95% interval (normal approximation for two proportions) entirely above 0, for all key moments. A group counts as beating a 52c price only if the lower end of its own 95% Wilson interval is above 53.75% (52c plus Kalshis 1.75c taker fee). Nothing changes early.' };
   fs.writeFileSync(ADD5, JSON.stringify(a, null, 1)); return a;
 }
+const BE52 = 100 * (0.52 + 0.07 * 0.52 * 0.48);   // 53.75%: break-even hit rate at a 52c price after Kalshi's taker fee (amended 2026-12-08)
 function wilson(k, n) { if (!n) return [null, null]; const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [+(100 * (c - h)).toFixed(1), +(100 * (c + h)).toFixed(1)]; }
 
 (async () => {
@@ -296,7 +297,7 @@ function wilson(k, n) { if (!n) return [null, null]; const z = 1.96, p = k / n, 
     const split = {};
     for (const [lab, set] of [['all key moments', kp], ['first 5 a day', f5]]) { const g = { A: [0, 0], B: [0, 0] };
       for (const p of set) { if (p.S / MIN + 16 > nowMin) continue; const R = ret(cd[p.coin], p.S / MIN, p.S / MIN + 14); if (R == null || R === 0) continue; const k = p.pos < 0 ? 'A' : 'B'; g[k][1]++; if (p.pos * R > 0) g[k][0]++; }
-      const r = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n), beats_52c: n ? wilson(k, n)[0] > 52 : false });
+      const r = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n), beats_52c: n ? wilson(k, n)[0] > BE52 : false });
       const [ka, na] = g.A, [kb, nb] = g.B; let diff = null;
       if (na && nb) { const pa = ka / na, pb = kb / nb, se = Math.sqrt(pa * (1 - pa) / na + pb * (1 - pb) / nb), dd = 100 * (pa - pb); diff = { pts: +dd.toFixed(1), ci95: [+(dd - 196 * se).toFixed(1), +(dd + 196 * se).toFixed(1)], spike_up_better: dd - 196 * se > 0 }; }
       split[lab] = { 'after a spike up (call DOWN)': r(g.A), 'after a drop (call UP)': r(g.B), difference: diff }; }
