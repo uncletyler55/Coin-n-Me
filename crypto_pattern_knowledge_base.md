@@ -930,3 +930,12 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Selling pressure in "Weaker" moments was not higher. Share of volume on falling minutes: 50% (Apr–Sep), 47% (Oct–Dec), against 50% / 54% for "Best".
 - In Oct–Dec, Weaker moments followed rises more often than drops (43% drops). Moves were bigger: 1.84% over 30 minutes vs 1.66%.
 - Result: tag removed from the card.
+
+## Buying key moments later in the window: tested on Kalshi prices (2026-12-08)
+- Idea: since the low/high after a key-moment spike usually comes 20+ minutes in, wait and buy later at a better price.
+- Data: 3,649 key-moment windows; taker fee included.
+- Buying our side at minute 1: right 53.3% / 53.1%, paid 50.8c / 51.8c, +0.87c / -0.40c per contract (Apr–Sep / Oct–Dec).
+- Waiting makes it worse. At minute 5: paid 52.4c / 54.4c, -0.40c / -2.65c. At minute 10: -1.84c / -2.17c.
+- Buying only after price kept moving the spike's way makes contracts cheaper, but the hit rate falls about as fast as the price. The window settles against its opening price, so the bounce has to get all the way back above it.
+- Minute 2 after a further move: +2.40c ±2.7 / +3.69c ±4.3. That is within noise and one of 13 variants tried.
+- Verdict: Kalshi prices the in-window move accurately. Earliest is best; no in-window entry beat minute 1.
