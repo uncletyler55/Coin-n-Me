@@ -881,3 +881,11 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - One call per 15-minute slot: when several coins hit a key moment in the same slot, only the most stretched one (largest |z|) is the call (the coins move together ~72% of the time).
 - Cards show "call N of 5 today"; after 5, "Daily limit reached (5/5): skip"; other coins in a taken slot say "Skip: X is this slot's call". No-key cards show the day's count.
 - Phone alerts (if set) follow the same cap. The forward test adds a derived "first 5 a day" line (window direction right %) under the key-moments test.
+
+## Macro backdrop and volume (2026-12-08)
+- Context (news, Dec 2026): crypto rout on AI/quantum encryption fears (BTC below $42,000 on Dec 5; >$2B of long liquidations in an hour); US lost 6,000 jobs in November with a Fed hike expected Dec 9; US–Iran war since Feb 28, 2026 (oil shock, Strait of Hormuz); Russia–Ukraine war in its fifth year. Reports in 2026 of foreign official sellers (central banks, Gulf states) cutting US Treasury holdings to defend currencies/pay for oil, though other analyses found overall foreign holdings still near records.
+- Our data (Apr 16 – Dec 7, daily, BTC/ETH/SOL; volume relative to its 30-day median):
+  - volume rises with the size of the day's move (Spearman 0.39), in either direction: down >5% days 2.27x median volume, up >5% days 2.22x, flat days 0.87x. Big down days are NOT heavier than big up days (ratio 1.02, p 0.79).
+  - weekends trade about half the weekday volume (0.54x vs 1.08x).
+  - Dec 4 (rout + jobs report): BTC −13.7% on 4.8x volume, ETH −10.9% on 3.0x, SOL −15.5% on 3.5x. Dec 5: 2.1–2.9x. Jul 8 (Iran deal "over" comment): BTC/ETH 0.9x, SOL 1.5x, barely a volume event.
+- Implication: global/economic shocks show up as volume and volatility bursts (bigger moves, wider swings), not as a steady sell-volume bias. Key-moment calls were less reliable in high-volatility (fear) stretches (~50–53% vs 55–60% in calm).
