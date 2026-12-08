@@ -953,3 +953,26 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Volume DURING the window: the strongest link. More than 4× normal gives 56% swings; under 1× gives 45%. Surging volume means the move continues, and the fade misses. It is only known afterwards; the S+60 flow log may show it early.
 - Swings do not cluster. After a swing, the next slot (same coin) is a swing 46.3% / 47.6% of the time, vs 49.4% / 49.7% after a hit.
 - Page: the call log now shows swings today as X of N official calls, per coin and by 3-hour block, plus a Swings column in the 14-day table.
+
+## Strategy D added to the card (2026-12-08)
+- Rule: bet every key moment with no daily limit and no one-per-slot limit, but only when the price is at an extreme:
+  - bottom or top 10% of its 24-hour range, or
+  - more than 0.3% from its 15-min VWAP.
+- Buy only up to 51¢. The call direction is the same fade as the key moment.
+- Backtest on Kalshi prices, minute-1 ask, taker fee:
+  - Apr–Sep: 672 bets, +2.17¢/bet, +$14.57 at 1 contract;
+  - Oct–Dec: 264 bets, +4.23¢/bet, +$11.15.
+  - Both 95% ranges include a loss.
+  - The 5-a-day version of the same filter flipped to −$7.39 in Oct–Dec.
+- The card shows a "Strategy D" line on key moments, including ones the main rule skips because of the daily limit or another coin taking the slot.
+
+## Swing risk: can a swing be seen coming? (2026-12-08)
+- Data: Coinbase 1-minute candles only. Trained on Apr–Sep, tested on Oct–Dec (19,525 slots).
+- Before the window opens, nothing predicts a swing. The tested features were stretch, key moment, 24-hour extreme, VWAP gap, prior volume and hour. Result: AUC 0.514, where 0.5 means no skill.
+- From minute 1, the move so far relative to the call predicts it:
+  - minute 1: AUC 0.630; calls given 65%+ risk swung 70.5%;
+  - minute 3: AUC 0.719; 65%+ risk swung 76.0%; under 35% risk swung 24.1%.
+- Volume in the first minutes adds almost nothing once the move is known.
+- Caveat: the market price moves with this too. The first-minute move did not beat the Kalshi minute-1 price, so this is a warning, not an extra edge.
+- Live use: the card shows "Swing risk" from minute 1 and says "don't chase" at 55%+.
+- Forward-test addendum 6 scores the frozen formula on every official call after registration. Success rule: the Brier improvement over a flat 48% guess must have a 95% lower bound above 0, resampling by day.

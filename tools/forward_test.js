@@ -191,6 +191,29 @@ function addendum5() {
 const BE52 = 100 * (0.52 + 0.07 * 0.52 * 0.48);   // 53.75%: break-even hit rate at a 52c price after Kalshi's taker fee (amended 2026-12-08)
 function wilson(k, n) { if (!n) return [null, null]; const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [+(100 * (c - h)).toFixed(1), +(100 * (c + h)).toFixed(1)]; }
 
+/* ---------- addendum 6: swing risk (registered separately; scores a fixed formula against the app's official call, no new predictions).
+   Swing = the official call for the window ends wrong. Risk is computed from candles up to minute 1 / minute 3 of the window with
+   coefficients frozen at registration (fit on Apr-Dec 2026 Coinbase 1-minute data). ---------- */
+const ADD6 = path.join(DIR, 'addendum_6_swing_risk.json'), ADD6_RULE = 'Swing risk (minute 1 and minute 3)';
+const SWR = { m1: { c: -0.0371, m: -0.4145, z: -0.0655 }, m3: { c: -0.0484, m: -0.8414, z: -0.0481 } };
+function addendum6() {
+  if (fs.existsSync(ADD6)) return JSON.parse(fs.readFileSync(ADD6, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z', coefficients: SWR,
+    rule: "For every slot S at or after start_utc with an 'App official call' (pos = +1 LONG / -1 SHORT): sd1 = sd of 1-minute returns (close/open-1) over minutes S-1440..S-1 (>= 600 values); z = 30-min stretch score as in addendum 4 (|z| capped at 6); mk = pos*(close(S+k-1)/open(S)-1)/(sd1*sqrt(k)), capped at +/-6, for k=1 and k=3; risk_k = 1/(1+exp(-(c + m*mk + z*|z|))) with the frozen coefficients. Swing = pos * (close(S+14)/open(S)-1) < 0; windows with no move are dropped.",
+    backtest: 'Oct-Dec 2026 hold-out (model fit Apr-Sep): minute-1 AUC 0.630, Brier 0.2377 vs 0.2499 flat; minute-3 AUC 0.719, Brier 0.2144. Before the window: AUC 0.514 (no skill).',
+    success_rule: 'At end_utc: the minute-3 risk counts as working if the Brier improvement over a flat 48% forecast (flat minus model) has a 95% lower bound above 0, resampling whole ET days with all coins together. Minute 1 is judged the same way, separately. Nothing changes early.' };
+  fs.writeFileSync(ADD6, JSON.stringify(a, null, 1)); return a;
+}
+function zFull(m, S) { const r30 = ret(m, S - 30, S - 1); if (r30 == null) return null; const xs = [];
+  for (let k = 1; k <= 672; k++) { const v = ret(m, S - 15 * k - 30, S - 15 * k - 1); if (v != null) xs.push(v); }
+  if (xs.length < 96) return null; const mu = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1));
+  return sd > 0 ? r30 / sd : null; }
+function sd1Before(m, S) { const xs = []; for (let t = S - 1440; t < S; t++) { const x = m.get(t); if (x && x[0] > 0) xs.push(x[1] / x[0] - 1); }
+  if (xs.length < 600) return null; const mu = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1)); }
+function swingRiskAt(m, S, pos, k, z, sd1) { const o = m.get(S), c = m.get(S + k - 1); if (!o || !c || !(sd1 > 0)) return null;
+  const mk = Math.max(-6, Math.min(6, pos * (c[1] / o[0] - 1) / (sd1 * Math.sqrt(k)))), b = k === 3 ? SWR.m3 : SWR.m1, az = Math.min(6, Math.abs(z || 0));
+  return 1 / (1 + Math.exp(-(b.c + b.m * mk + b.z * az))); }
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -303,6 +326,26 @@ function wilson(k, n) { if (!n) return [null, null]; const z = 1.96, p = k / n, 
       split[lab] = { 'after a spike up (call DOWN)': r(g.A), 'after a drop (call UP)': r(g.B), difference: diff }; }
     out.addenda = out.addenda || {};
     out.addenda[ADD5_RULE] = { registered_utc: A5.registered_utc, end_utc: A5.end_utc, split }; }
+  { const A6 = addendum6(), st = Date.parse(A6.start_utc), en = Date.parse(A6.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const rows = [];
+    for (const p of preds) { if (p.rule !== 'App official call' || !p.pos || p.S < st - SLOT || p.S >= en || p.S / MIN + 16 > nowMin) continue;
+      const m = cd[p.coin], S = p.S / MIN, R = ret(m, S, S + 14); if (R == null || R === 0) continue;
+      const sd1 = sd1Before(m, S), z = zFull(m, S); if (sd1 == null) continue;
+      const r1 = swingRiskAt(m, S, p.pos, 1, z, sd1), r3 = swingRiskAt(m, S, p.pos, 3, z, sd1); if (r1 == null || r3 == null) continue;
+      rows.push({ day: etDay(p.S), y: p.pos * R < 0 ? 1 : 0, r1, r3 }); }
+    const brier = (k, set) => set.reduce((a, r) => a + (r[k] - r.y) ** 2, 0) / set.length, flat = set => set.reduce((a, r) => a + (0.48 - r.y) ** 2, 0) / set.length;
+    const res = { scored: rows.length, swing_pct: rows.length ? +(100 * rows.reduce((a, r) => a + r.y, 0) / rows.length).toFixed(1) : null };
+    for (const k of ['r1', 'r3']) { if (!rows.length) { res[k === 'r1' ? 'minute 1' : 'minute 3'] = null; continue; }
+      const imp = set => flat(set) - brier(k, set), days = [...new Set(rows.map(r => r.day))], byDay = Object.fromEntries(days.map(d => [d, rows.filter(r => r.day === d)]));
+      const bs = []; let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+      for (let i = 0; i < 1000 && days.length > 1; i++) { const smp = []; for (let j = 0; j < days.length; j++) smp.push(...byDay[days[Math.floor(rnd() * days.length)]]); bs.push(imp(smp)); }
+      bs.sort((a, b) => a - b);
+      const bucket = (lo, hi) => { const g = rows.filter(r => r[k] >= lo && r[k] < hi); return { calls: g.length, actual_swing_pct: g.length ? +(100 * g.reduce((a, r) => a + r.y, 0) / g.length).toFixed(1) : null }; };
+      res[k === 'r1' ? 'minute 1' : 'minute 3'] = { brier: +brier(k, rows).toFixed(4), brier_flat_48: +flat(rows).toFixed(4), improvement: +imp(rows).toFixed(4),
+        ci95: bs.length ? [+bs[24].toFixed(4), +bs[974].toFixed(4)] : [null, null], working_so_far: bs.length ? bs[24] > 0 : false,
+        by_risk: { 'under 35%': bucket(0, 0.35), '35-50%': bucket(0.35, 0.5), '50-65%': bucket(0.5, 0.65), '65% and up': bucket(0.65, 1.01) } }; }
+    out.addenda = out.addenda || {};
+    out.addenda[ADD6_RULE] = { registered_utc: A6.registered_utc, end_utc: A6.end_utc, swing_risk: res }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();
