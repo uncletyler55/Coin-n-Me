@@ -1,0 +1,13 @@
+{
+ "registered_utc": "2026-12-09T14:30:22.586Z",
+ "start_utc": "2026-12-09T14:30:22.586Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "coins": [
+  "BTC",
+  "ETH",
+  "SOL"
+ ],
+ "rule": "RSI(7) with Wilder smoothing on 5-minute closes C_k = close of minute S-1-5k (k = 120..0, oldest first); value at S. Predict at S: RSI > 90 -> DOWN, RSI < 10 -> UP (main); RSI > 85 / < 15 (wide). Score on R(S, S+14); flat windows dropped.",
+ "backtest": "Apr 30 - Dec 8 2026, BTC/ETH/SOL: >90/<10 62.3% (n=408, 1.8/day); >85/<15 59.1% (n=1412); >93/<7 54.0% (n=139); >80/<20 57.4%. Overlaps key moments (297 of 408). In-sample, about 10 RSI variants tried. Same-sample check on archived Kalshi windows (295 matched): Coinbase 59.3% vs Kalshi settlement 52.5%, -1.4c a bet at the minute-1 price.",
+ "success_rule": "At end_utc: the main rule counts as confirmed only if at least 150 calls and the lower 95% Wilson bound of its Coinbase-direction hit rate is above 58% (51c all-in plus the ~7-point Coinbase-to-Kalshi gap measured for these calls). Otherwise not confirmed. Nothing changes early."
+}
