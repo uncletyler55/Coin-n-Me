@@ -1101,3 +1101,32 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - New minus old total: −$14.80 (95% −$38.70 to +$9.56).
 - So Rule 5 makes less money only if fills really happen at 51¢ all-in. It doubles the edge per bet and survives about 4¢ more of price or markup.
 - On Kalshi, minute-1 asks averaged 50.8–51.8¢; with the fee that is about 52.6–53.6¢ all-in before Coinbase's markup. That is roughly where the dropped calls stop paying.
+
+## Equation review applied (2026-12-08)
+- Rank effect (C4) withdrawn.
+  - Busy days (reached rank 6): ranks 1–5 were 55.2% / 52.0%, ranks 6–8 were 55.4% / 62.4%.
+  - Quiet days (≤ 5 key slots): 61.5% (n=174) / 68.4% (n=98). Busy days: 52–55%.
+  - Rule 5 was 73.2% on quiet days (n=82) and 56.7% on busy days (n=201).
+  - Whether a day is quiet is only known at its end. It needs a decision-time proxy, registered prospectively.
+- Day-boundary sensitivity: counting the day from UTC midnight gives Rule 5 58.4% (n=286) vs 61.5% (n=283) from ET midnight, with 205 calls overlapping. ET stays frozen.
+- Contiguous block bootstrap (1, 7, 14 and 28 days): hit rate 56–67%. Modeled net at 51¢ all-in with a 2-point haircut has a lower bound of +3.0¢ to +4.5¢ (in-sample).
+- Dropping any single fear episode leaves Rule 5 at 60.4–62.2%.
+- Shadow rule with A measured on the 24h move before the trigger (r_pre = O(S−30)/O(S−1440) − 1): 59.8% (n=204) vs Rule 5 61.5%. The 79 calls only Rule 5 takes were 65.8%. Logged as forward-test addendum 13, descriptive.
+- C3, non-key calls only: 51.5% (n=59,395).
+- C5/C11: "neither" across all one-per-slot key moments is 53.8% (n=1,158). The first-5 calls Rule 5 drops are 55.2% (n=639).
+- C9, exact Rule 5 union on Oct–Dec: 68/106 = 64.2%.
+- Flat key-moment windows: 13 of 3,336, dropped from scoring.
+- Bet journal now records placed vs skipped signals (skipped for price, missed, other). It reports the price gate's pass rate and how the skipped-for-price calls turned out. P&L counts placed bets only.
+
+## Quiet-day effect is mostly outcome leakage; first-of-day key moments (2026-12-08)
+- Hit rate by key moments AFTER the call:
+  - none for the rest of the ET day: 71.5% / 68.3%; 6 or more: 51.9% / 51.7%;
+  - none in the next 2 hours: 72.0% / 73.4%; 4 or more: 43.6% / 43.2%.
+- Mechanism: fades that win are followed by fewer key moments (1.53 in the next 2h) than fades that lose (2.17). A "quiet day" is partly the result of the call, so the quiet-day effect (Rule 5 73% vs 57%) cannot be used. C4's replacement hypothesis is withdrawn too.
+- Decision-time proxies tested: key moments in the previous 24h, previous 6h, and yesterday. No clean gradient; none reproduces the hindsight effect.
+- Usable and consistent: the first key moment of the ET day was 61.2% (n=147) / 60.3% (n=63), vs 55.8% / 55.0% for all key moments.
+- Inside Rule 5, first-of-day and isolated calls do NOT help (54.8%, 57.1%).
+- First-of-day calls that are not Rule 5 calls: 65.2% (n=112) / 58.3% (n=36).
+- Rule 5 + first-of-day add-on: 62.2% (431 bets; 61.9% / 62.7%), +9.18¢/bet at 51¢ all-in with a 2-point haircut, vs Rule 5 +8.48¢ (283 bets).
+- The add-on was found after looking at this data. It is a candidate for prospective registration only.
+- Registered 2026-12-08 as forward-test addendum 14 (descriptive). It counts as worth adding only if the add-on's own lower 95% bound of modeled net is above 0 with at least 100 calls, by Dec 8, 2027.

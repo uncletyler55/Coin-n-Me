@@ -232,7 +232,8 @@ body:not(.swing) [data-swing]{display:none!important}
       <label>Side<br><select id="bjSide"><option value="UP">▲ UP</option><option value="DOWN">▼ DOWN</option></select></label>
       <label>Contracts<br><input id="bjQty" type="number" min="1" step="1" value="1" style="width:70px"></label>
       <label>Total paid ($, all costs)<br><input id="bjCost" type="number" min="0" step="0.01" style="width:100px"></label>
-      <label>Why<br><select id="bjWhy"><option>Key moment</option><option>Strategy D</option><option>Other</option></select></label>
+      <label>Why<br><select id="bjWhy"><option>Rule 5 BET</option><option>Key moment</option><option>Strategy D</option><option>Other</option></select></label>
+      <label>Status<br><select id="bjStatus"><option value="placed">Placed</option><option value="skip_price">Skipped: price above 51¢ all-in</option><option value="skip_missed">Skipped: missed it</option><option value="skip_other">Skipped: other</option></select></label>
       <label>Note<br><input id="bjNote" type="text" maxlength="80" style="width:140px"></label>
       <button id="bjAdd" class="btn">Add bet</button>
     </div>
@@ -1435,12 +1436,12 @@ function bjDefaultTime(){const el=$('bjTime');if(!el||el.value)return;const S=Ma
 // 5% kept a 50%+ drop to 12-21% of paths. The helper suggests 1-5% and warns above that. Settings stay in this browser.
 const BJS_KEY='cnm_bet_sizer_v1';let BJS={start:null,pct:2,price:51};try{Object.assign(BJS,JSON.parse(localStorage.getItem(BJS_KEY)||'{}'))}catch(e){}
 const bjsSave=()=>{try{localStorage.setItem(BJS_KEY,JSON.stringify(BJS))}catch(e){}};
-function bjBalance(){if(!(BJS.start>0))return null;let net=0;for(const b of BJ){const r=b.manual||b.result;if(r==='won')net+=b.qty-b.cost;else if(r==='lost')net-=b.cost}
-  const open=BJ.filter(b=>!(b.manual||b.result)).reduce((a,b)=>a+b.cost,0);return{bal:BJS.start+net,net,open}}
+function bjBalance(){if(!(BJS.start>0))return null;let net=0;for(const b of BJ){if(b.status&&b.status!=='placed')continue;const r=b.manual||b.result;if(r==='won')net+=b.qty-b.cost;else if(r==='lost')net-=b.cost}
+  const open=BJ.filter(b=>(!b.status||b.status==='placed')&&!(b.manual||b.result)).reduce((a,b)=>a+b.cost,0);return{bal:BJS.start+net,net,open}}
 function renderSizer(){const out=$('bjSizeOut');if(!out)return;
   const st=$('bjStart'),pc=$('bjPct'),pr=$('bjPrice');if(st&&document.activeElement!==st&&BJS.start>0)st.value=BJS.start;if(pc&&document.activeElement!==pc)pc.value=String(BJS.pct);if(pr&&document.activeElement!==pr)pr.value=BJS.price;
   const B=bjBalance();if(!B){out.innerHTML='<span class="mute">Enter your starting balance to get a suggested stake. Your settled journal bets are added and subtracted automatically.</span>';return}
-  const c=BJS.price/100,avail=Math.max(0,B.bal-B.open),stake=avail*BJS.pct/100,qty=Math.floor(stake/c),cost=qty*c,settled=BJ.filter(b=>b.manual||b.result).length;
+  const c=BJS.price/100,avail=Math.max(0,B.bal-B.open),stake=avail*BJS.pct/100,qty=Math.floor(stake/c),cost=qty*c,settled=BJ.filter(b=>(!b.status||b.status==='placed')&&(b.manual||b.result)).length;
   const q=0.595,kelly=c<1?(q-c)/(1-c):0,m$=v=>'$'+v.toFixed(2);
   const warn=[];
   if(BJS.price>Math.round(PM_ALLIN_CAP*100))warn.push(`<b class="dn">Price is above the ${Math.round(PM_ALLIN_CAP*100)}¢ all-in limit: skip this bet.</b>`);
@@ -1455,11 +1456,13 @@ document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='bj
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='bjPct'){BJS.pct=+e.target.value;bjsSave();renderSizer()}});
 function renderJournal(){if(!$('bjTable'))return;bjDefaultTime();try{renderSizer()}catch(e){}let changed=false;
   for(const b of BJ){if(!b.manual){const r=bjAuto(b);if(r&&b.result!==r){b.result=r;changed=true}}}if(changed)bjSave();
-  const done=BJ.filter(b=>b.result==='won'||b.result==='lost'),won=done.filter(b=>b.result==='won');
+  const placed=BJ.filter(b=>!b.status||b.status==='placed'),skipP=BJ.filter(b=>b.status==='skip_price'),skipO=BJ.filter(b=>b.status&&b.status!=='placed'&&b.status!=='skip_price');
+  const done=placed.filter(b=>b.result==='won'||b.result==='lost'),won=done.filter(b=>b.result==='won');
   const qty=done.reduce((a,b)=>a+b.qty,0),paid=done.reduce((a,b)=>a+b.cost,0),ret=won.reduce((a,b)=>a+b.qty,0),net=ret-paid,avgP=qty?paid/qty:null;
   const wq=won.reduce((a,b)=>a+b.qty,0),hit=qty?wq/qty:null,m$=v=>(v<0?'−$':'$')+Math.abs(v).toFixed(2);
   $('bjStats').innerHTML=!BJ.length?'<span class="mute">No bets logged yet.</span>':
-    `<span>Bets settled</span><b>${done.length}${BJ.length>done.length?` <span class="mute" style="font-weight:400">· ${BJ.length-done.length} open</span>`:''}</b>`
+    `<span>Bets settled</span><b>${done.length}${placed.length>done.length?` <span class="mute" style="font-weight:400">· ${placed.length-done.length} open</span>`:''}</b>`
+    +(skipP.length||skipO.length?`<span>Signals skipped</span><b>${skipP.length} for price, ${skipO.length} other <span class="mute" style="font-weight:400">· price gate passed ${placed.length}/${placed.length+skipP.length} quoted signals${(()=>{const s=skipP.filter(b=>b.result==='won'||b.result==='lost');return s.length?` · skipped-for-price calls were right ${s.filter(b=>b.result==='won').length}/${s.length}`:''})()}</span></b>`:'')
     +`<span>Won</span><b>${won.length}/${done.length}${done.length?` (${Math.round(won.length/done.length*100)}%)`:''}</b>`
     +`<span>Average all-in cost per contract</span><b>${avgP==null?'—':(avgP*100).toFixed(1)+'¢'} <span class="mute" style="font-weight:400">· break-even hit rate = that price; the backtest's key moments ran ~53% on Kalshi</span></b>`
     +`<span>Paid / returned / net</span><b>${m$(paid)} / ${m$(ret)} / <span class="${net>=0?'up':'dn'}">${m$(net)}</span>${hit!=null&&avgP!=null?` <span class="mute" style="font-weight:400">· your hit rate per contract ${(hit*100).toFixed(1)}% vs ${(avgP*100).toFixed(1)}% needed</span>`:''}</b>`
@@ -1467,16 +1470,17 @@ function renderJournal(){if(!$('bjTable'))return;bjDefaultTime();try{renderSizer
   $('bjTable').innerHTML=`<thead><tr><th>Window</th><th>Coin</th><th>Side</th><th>Contracts</th><th>Paid</th><th>Per contract</th><th>Why</th><th>Result</th><th>Net</th><th></th></tr></thead><tbody>${BJ.slice().sort((a,b)=>b.S-a.S).map(b=>{const pc=b.qty?b.cost/b.qty:0,res=b.result,nt=res==='won'?b.qty-b.cost:res==='lost'?-b.cost:null;
     return`<tr><td>${new Date(b.S).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td>${esc(b.sym)}</td><td class="${b.side==='UP'?'up':'dn'}">${b.side==='UP'?'▲ UP':'▼ DOWN'}</td><td>${b.qty}</td><td>$${b.cost.toFixed(2)}</td><td>${(pc*100).toFixed(1)}¢</td><td>${esc(b.why||'')}${b.note?` <span class="mute">· ${esc(b.note)}</span>`:''}</td>
       <td><select data-bjres="${b.id}"><option value="" ${!b.manual?'selected':''}>${res?`auto: ${res}`:'auto (pending)'}</option><option value="won" ${b.manual==='won'?'selected':''}>won</option><option value="lost" ${b.manual==='lost'?'selected':''}>lost</option></select></td>
-      <td class="${nt==null?'':nt>=0?'up':'dn'}">${nt==null?'—':m$(nt)}</td><td><button class="btn" data-bjdel="${b.id}" title="delete">✕</button></td></tr>`}).join('')||'<tr><td colspan="10" class="mute">Your bets will show here.</td></tr>'}</tbody>`}
+      <td class="${b.status&&b.status!=='placed'?'mute':nt==null?'':nt>=0?'up':'dn'}">${b.status&&b.status!=='placed'?({skip_price:'skipped (price)',skip_missed:'skipped (missed)',skip_other:'skipped'})[b.status]:nt==null?'—':m$(nt)}</td><td><button class="btn" data-bjdel="${b.id}" title="delete">✕</button></td></tr>`}).join('')||'<tr><td colspan="10" class="mute">Your bets will show here.</td></tr>'}</tbody>`}
 document.addEventListener('click',e=>{
   if(e.target.id==='bjAdd'){const t=$('bjTime').value,S=t?Math.floor(new Date(t).getTime()/900000)*900000:NaN,qty=Math.max(1,Math.round(+$('bjQty').value||0)),cost=+$('bjCost').value;
-    if(!Number.isFinite(S)||!(cost>0)){alertMsg('Enter the window time and the total you paid.');return}
+    const status=$('bjStatus')?$('bjStatus').value:'placed';
+    if(!Number.isFinite(S)||!(cost>0)){alertMsg(status==='placed'?'Enter the window time and the total you paid.':'Enter the window time and the all-in total you were quoted (the price you skipped).');return}
     if(cost/qty>=1){alertMsg('That is $1 or more per contract, which can never profit. Check the total.');return}
-    {const B=bjBalance();if(B&&B.bal>0&&cost>B.bal*0.05)setTimeout(()=>alertMsg(`Logged, but this bet used ${(cost/B.bal*100).toFixed(0)}% of your balance. The helper suggests 1–5%.`),0)}
-    BJ.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),S,sym:$('bjCoin').value,side:$('bjSide').value,qty,cost:+cost.toFixed(2),why:$('bjWhy').value,note:$('bjNote').value.trim(),result:null,manual:null,added:Date.now()});
+    {const B=bjBalance();if(status==='placed'&&B&&B.bal>0&&cost>B.bal*0.05)setTimeout(()=>alertMsg(`Logged, but this bet used ${(cost/B.bal*100).toFixed(0)}% of your balance. The helper suggests 1–5%.`),0)}
+    BJ.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),S,sym:$('bjCoin').value,side:$('bjSide').value,qty,cost:+cost.toFixed(2),why:$('bjWhy').value,note:$('bjNote').value.trim(),result:null,manual:null,added:Date.now(),status});
     bjSave();$('bjCost').value='';$('bjNote').value='';renderJournal()}
   const d=e.target.closest&&e.target.closest('[data-bjdel]');if(d){BJ=BJ.filter(b=>b.id!==d.dataset.bjdel);bjSave();renderJournal()}
-  if(e.target.id==='bjCsv'){const rows=[['window_start_local','coin','side','contracts','total_paid_usd','per_contract_usd','why','note','result','net_usd']].concat(BJ.slice().sort((a,b)=>a.S-b.S).map(b=>{const r=b.manual||b.result||'';return[new Date(b.S).toISOString(),b.sym,b.side,b.qty,b.cost.toFixed(2),(b.cost/b.qty).toFixed(4),b.why||'',(b.note||'').replace(/[",\n]/g,' '),r,r==='won'?(b.qty-b.cost).toFixed(2):r==='lost'?(-b.cost).toFixed(2):'']}));
+  if(e.target.id==='bjCsv'){const rows=[['window_start_local','coin','side','contracts','total_paid_or_quoted_usd','per_contract_usd','why','status','note','result','net_usd']].concat(BJ.slice().sort((a,b)=>a.S-b.S).map(b=>{const r=b.manual||b.result||'';const pl=!b.status||b.status==='placed';return[new Date(b.S).toISOString(),b.sym,b.side,b.qty,b.cost.toFixed(2),(b.cost/b.qty).toFixed(4),b.why||'',b.status||'placed',(b.note||'').replace(/[",\n]/g,' '),r,pl&&r==='won'?(b.qty-b.cost).toFixed(2):pl&&r==='lost'?(-b.cost).toFixed(2):'']}));
     const blob=new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bet-journal.csv';a.click()}});
 document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-bjres]');if(!s)return;const b=BJ.find(x=>x.id===s.dataset.bjres);if(!b)return;b.manual=s.value||null;if(b.manual)b.result=b.manual;bjSave();renderJournal()});
 function alertMsg(m){const el=$('bjStats');if(el)el.insertAdjacentHTML('afterbegin',`<span class="dn" style="grid-column:1/-1">${esc(m)}</span>`)}

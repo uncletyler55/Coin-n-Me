@@ -306,6 +306,32 @@ function addendum12() {
   fs.writeFileSync(ADD12, JSON.stringify(a, null, 1)); return a;
 }
 
+/* ---------- addendum 13: shadow rule from the outside equation review (descriptive comparison, no decision attached) ----------
+   Same as Rule 5 but A uses the 24h move BEFORE the triggering 30-minute window: r_pre = O(S-30)/O(S-1440) - 1 < -1%.
+   Backtest (Coinbase direction): shadow 59.8% (122/204) vs Rule 5 61.5% (174/283); the 79 calls only Rule 5 takes were 65.8%. */
+const ADD13 = path.join(DIR, 'addendum_13_shadow_rpre.json'), ADD13_RULE = 'Shadow: Rule 5 with the down day measured before the trigger';
+function addendum13() {
+  if (fs.existsSync(ADD13)) return JSON.parse(fs.readFileSync(ADD13, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-12-08T05:00:00.000Z',
+    rule: "Selection as addendum 12. Shadow keeps a call if (UP call and O(S-30)/O(S-1440)-1 < -1%) or F. Reports Rule 5 and the shadow on identical dates: calls, hit rate, modeled net per call and per calendar day at 51c all-in with a 2-point adjustment, and the calls where they disagree.",
+    backtest: 'Shadow 59.8% (n=204) vs Rule 5 61.5% (n=283); Apr-Sep 55.9% vs 59.9%, Oct-Dec 65.1% vs 64.2%. Calls only Rule 5 takes: 79, 65.8%.',
+    success_rule: 'Descriptive only. Rule 5 stays the betting rule unless a separately registered test says otherwise.' };
+  fs.writeFileSync(ADD13, JSON.stringify(a, null, 1)); return a;
+}
+
+/* ---------- addendum 14: candidate add-on, first key moment of the ET day (descriptive comparison; registered before new data) ----------
+   Found 2026-12-08 after looking at Apr-Dec data: first key moments of the day were right 61.2% / 60.3%; those Rule 5 skips 65.2% (n=112) / 58.3% (n=36).
+   Rule 5 + add-on: 62.2% (431 bets) vs Rule 5 61.5% (283). Candidate only: Rule 5 stays the betting rule. */
+const ADD14 = path.join(DIR, 'addendum_14_first_of_day.json'), ADD14_RULE = 'Candidate: Rule 5 + first key moment of the day';
+function addendum14() {
+  if (fs.existsSync(ADD14)) return JSON.parse(fs.readFileSync(ADD14, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-12-08T05:00:00.000Z',
+    rule: "Selection as addendum 12 (one coin per slot, ET-day ranks, ranks 1-5). Add-on: the rank-1 call of each ET day when it is not a Rule 5 call. Reports Rule 5, the add-on alone and the combination on identical dates: calls, hit rate (Coinbase window direction) and modeled net per call at 51c all-in with a 2-point adjustment.",
+    backtest: 'Add-on alone 63.5% (n=148); combination 62.2% (n=431), +9.18c/bet vs Rule 5 +8.48c (n=283). In-sample discovery.',
+    success_rule: 'At end_utc the add-on counts as worth adding only if its own one-sided 95% lower bound of modeled net per call (whole-day bootstrap) is above 0 with at least 100 add-on calls. Otherwise inconclusive. Nothing changes early.' };
+  fs.writeFileSync(ADD14, JSON.stringify(a, null, 1)); return a;
+}
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -567,6 +593,37 @@ function addendum12() {
       lower95_one_sided_cents: lo == null ? null : +(100 * lo).toFixed(2), total_net_dollars: +nets.reduce((a, b) => a + b, 0).toFixed(2),
       expected_wins_gain_pts: K ? +(100 * (mean(R5) - expK / K)).toFixed(1) : null, missing_data: missing, pending,
       looks, status: finalDone ? (lo != null && lo > 0 ? 'profitable on this model' : 'inconclusive') : `collecting (${R5.length} calls; interim only until ${A12.end_utc.slice(0, 10)})` } }; }
+  { const A13 = addendum13(), st = Date.parse(A13.start_utc), en = Date.parse(A13.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < en);
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const byDay = {}; for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); (byDay[dd] ||= []); if (byDay[dd].length < 5) byDay[dd].push(p); }
+    const g = { r5: [], sh: [], onlyR5: [], onlySh: [] }; let missing = 0;
+    for (const list of Object.values(byDay)) for (const p of list) { if (p.S / MIN + 16 > nowMin) continue; const S = p.S / MIN, m = cd[p.coin], R = ret(m, S, S + 14);
+      const r24 = ret(m, S - 1440, S - 1), a0 = m.get(S - 1440), a1 = m.get(S - 30), fr = fearRatio(m, S);
+      if (R == null || R === 0 || r24 == null || !a0 || !a1 || fr == null) { missing++; continue; }
+      const win = p.pos * R > 0 ? 1 : 0, F = fr >= 1.5, inR5 = (p.pos > 0 && r24 < -0.01) || F, inSh = (p.pos > 0 && a1[0] / a0[0] - 1 < -0.01) || F;
+      if (inR5) g.r5.push(win); if (inSh) g.sh.push(win); if (inR5 && !inSh) g.onlyR5.push(win); if (inSh && !inR5) g.onlySh.push(win); }
+    const days = Math.max(1, (Math.min(Date.now(), en) - st) / DAY), f = a => ({ calls: a.length, right_pct: a.length ? +(100 * a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : null, net_cents_per_call: a.length ? +(100 * a.reduce((x, y) => x + y - 0.53, 0) / a.length).toFixed(2) : null, net_dollars_per_day: +(a.reduce((x, y) => x + y - 0.53, 0) / days).toFixed(3) });
+    out.addenda = out.addenda || {};
+    out.addenda[ADD13_RULE] = { registered_utc: A13.registered_utc, end_utc: A13.end_utc, groups: { 'side by side': { 'Rule 5': f(g.r5), 'shadow (pre-trigger down day)': f(g.sh), 'only Rule 5': f(g.onlyR5), 'only shadow': f(g.onlySh) } }, missing_data: missing, descriptive: true }; }
+  { const A14 = addendum14(), st = Date.parse(A14.start_utc), en = Date.parse(A14.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < en);
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const byDay = {}; for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); (byDay[dd] ||= []); if (byDay[dd].length < 5) byDay[dd].push(p); }
+    const r5 = [], add = [], addDays = []; let missing = 0;
+    for (const [dd, list] of Object.entries(byDay)) { const dayAdd = [];
+      list.forEach((p, i) => { if (p.S / MIN + 16 > nowMin) return; const S = p.S / MIN, m = cd[p.coin], R = ret(m, S, S + 14), r24 = ret(m, S - 1440, S - 1), fr = fearRatio(m, S);
+        if (R == null || R === 0 || r24 == null || fr == null) { missing++; return; }
+        const win = p.pos * R > 0 ? 1 : 0, inR5 = (p.pos > 0 && r24 < -0.01) || fr >= 1.5;
+        if (inR5) r5.push(win); else if (i === 0) { add.push(win); dayAdd.push(win - 0.53); } });
+      if (dayAdd.length) addDays.push(dayAdd); }
+    let lo = null; if (addDays.length > 1) { let seed = 4321; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, bs = [];
+      for (let i = 0; i < 2000; i++) { const smp = []; for (let j = 0; j < addDays.length; j++) smp.push(...addDays[Math.floor(rnd() * addDays.length)]); bs.push(smp.reduce((a, b) => a + b, 0) / smp.length); }
+      bs.sort((a, b) => a - b); lo = bs[Math.floor(0.05 * bs.length)]; }
+    const f = a => ({ calls: a.length, right_pct: a.length ? +(100 * a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : null, net_cents_per_call: a.length ? +(100 * a.reduce((x, y) => x + y - 0.53, 0) / a.length).toFixed(2) : null });
+    out.addenda = out.addenda || {};
+    out.addenda[ADD14_RULE] = { registered_utc: A14.registered_utc, end_utc: A14.end_utc, groups: { 'side by side': { 'Rule 5': f(r5), 'add-on (first of day, not Rule 5)': f(add), 'Rule 5 + add-on': f(r5.concat(add)) } },
+      addon_lower95_cents: lo == null ? null : +(100 * lo).toFixed(2), missing_data: missing, descriptive: true }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();
