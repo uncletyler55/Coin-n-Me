@@ -217,7 +217,8 @@ body:not(.swing) [data-swing]{display:none!important}
   </div>
   <div class="card" style="margin-bottom:16px;display:grid;gap:12px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Official call log: today</h2><span class="mute" style="font-size:13px" id="dlDay"></span></div>
-    <p class="mute" style="font-size:13px;margin:0">One LONG/SHORT call per coin for every 15-minute slot since midnight, filled in back to midnight even for times the page was closed (each call uses only data from before its slot). Each is checked against the market's own direction for that slot, next to a benchmark that always calls UP. <b style="color:#8fc7ff">Freeze</b> = both right · <b style="color:var(--mint)">Jump</b> = official right, benchmark wrong · <b style="color:#f0b85a">Swing</b> = benchmark right, official wrong · <b style="color:#ff8f8f">Both wrong</b>. The log starts fresh every 24 hours at midnight; the day before is summarized below.</p>
+    <p class="mute" style="font-size:13px;margin:0">One UP/DOWN call per coin for every 15-minute slot since midnight ET, filled in back to midnight even for times the page was closed; each call uses only data from before its slot. Each call is checked against the coin's Coinbase price direction for that slot, next to a benchmark that always calls UP. <b style="color:#8fc7ff">Freeze</b> = both right · <b style="color:var(--mint)">Jump</b> = official right, benchmark wrong · <b style="color:#f0b85a">Swing</b> = benchmark right, official wrong · <b style="color:#ff8f8f">Both wrong</b>. Each cell also shows a confidence tier (strong, medium or weak, by how big the move being faded was), and "Both wrong" cells explain why.</p>
+    <p class="mute" style="font-size:13px;margin:0"><b style="color:var(--ink)">Read it as a learning log, not a betting record.</b> Official calls are not bets: they run about 51–52% right, and weak-tier calls (most of them) are a coin flip. Only Rule 5 key moments are bet candidates. Totals count BTC, ETH and SOL; XRP and HYPE are shown but not counted. Real contracts settle on Kalshi's index (CF Benchmarks), which matched Coinbase's direction in about 93.5% of windows, and the misses tend to go against fades: Rule 5 was 62.3% on Coinbase prices but 56.8% on Kalshi's settlement. The log restarts at midnight ET; the day before is summarized below.</p>
     <div class="kv" id="dlToday" style="font-size:14px;gap:8px 12px"></div>
     <div class="scroll" style="max-height:360px;overflow:auto"><table class="ia" id="dlTable"></table></div>
     <h3 style="margin:6px 0 0;font-size:15px" id="dlYT">Yesterday's summary</h3>
@@ -314,6 +315,7 @@ body:not(.swing) [data-swing]{display:none!important}
 .ia th:first-child,.ia td:first-child{text-align:left;white-space:normal;color:var(--mute)}
 .ia td{font-family:"Space Grotesk";font-weight:500}
 .ia tr:last-child td{border:0}
+#dlTable{min-width:calc(96px + 5 * 170px)}#dlTable th,#dlTable td{text-align:left;vertical-align:top;white-space:normal;padding:8px 8px}#dlTable td .dlc{font-size:12px;line-height:1.45}#dlTable td .dlc+.dlc{margin-top:2px}#dlTable td:first-child{font-size:12px}
 .ia th.cur{color:var(--mint)}
 </style>
 <div data-extra data-m15 class="wrap main">
@@ -393,6 +395,8 @@ body:not(.swing) [data-swing]{display:none!important}
 .mini{width:100%;height:90px;display:block}
 .kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:13px}
 .kv span{color:var(--mute)}.kv b{font-family:"Space Grotesk";font-weight:500;text-align:right;white-space:nowrap}
+#dlToday{grid-template-columns:minmax(140px,220px) minmax(0,1fr);align-items:baseline}#dlToday>b,#dlToday>span:nth-child(even){white-space:normal;text-align:left;overflow-wrap:anywhere}
+@media(max-width:640px){#dlToday{grid-template-columns:1fr;gap:2px 0}#dlToday>span:nth-child(odd){margin-top:8px;color:var(--ink);font-weight:500}}
 .disc{font-size:12px;color:var(--mute);margin:0 0 16px}
 .grades{display:grid;gap:8px}
 .grades>div{display:flex;gap:10px;align-items:center;font-size:13px}
@@ -1412,7 +1416,7 @@ function groupLine(id,S,q){const g=keyGroup(id,S,q);if(!g)return'';if(!g.known)r
   return`<div style="font-size:13px;margin-top:6px"><span class="tag" style="border-color:${col};color:${col}">${name}</span> <span class="mute">· 24h ${g.r24>=0?'+':''}${(g.r24*100).toFixed(1)}% · fear ratio ${g.fr.toFixed(2)} (1.5+ = fear) · backtest: ${bt} · Coinbase direction, ~2 pts above settlement · being forward-tested</span></div>`}
 // Rule 5 (candidate, forward-test addendum 10): within the first 5 key moments of the day, bet only groups A or F; skip "neither".
 function rule5Line(id,S,q){const g=keyGroup(id,S,q);if(!g||!g.known)return'';const bet=g.A||g.F;
-  return bet?`<div style="font-size:14px;margin-top:6px"><b class="up">Rule 5: BET</b> <span class="mute">· candidate rule (first 5 a day, ${g.A&&g.F?'UP on a down day + fear':g.F?'fear market':'UP on a down day'}) · backtest 60.7% / 64.2%, out-of-sample 62.5% (88 calls) · being forward-tested; only up to the price limit below</span></div>`
+  return bet?`<div style="font-size:14px;margin-top:6px"><b class="up">Rule 5: BET</b> <span class="mute">· candidate rule (first 5 a day, ${g.A&&g.F?'UP on a down day + fear':g.F?'fear market':'UP on a down day'}) · backtest 60.7% / 64.2% on Coinbase prices, but <b>56.8% on Kalshi's own settlement</b> (273 calls; +3¢ a bet at the minute-1 price) · being forward-tested; only up to the price limit below</span></div>`
     :`<div style="font-size:14px;margin-top:6px"><b class="dn">Rule 5: SKIP</b> <span class="mute">· "neither" key moments were right ~53% and lost money after fees in both periods · candidate rule, being forward-tested</span></div>`}
 function dLine(id,S,q,skipped){const e=dExtreme(id,S);if(!e)return`<div class="mute" style="font-size:12px;margin-top:4px">Strategy D: checking price position…</div>`;
   const side=q.dir>0?'UP':'DOWN',tag=`<span class="tag" style="border-color:rgba(160,190,255,.7);color:#a8c4ff">Strategy D</span>`;
@@ -1444,7 +1448,7 @@ function bjAuto(b){if(b.manual)return b.manual;const id=COINS.find(c=>c[1]===b.s
 function bjDefaultTime(){const el=$('bjTime');if(!el||el.value)return;const S=Math.floor(Date.now()/900000)*900000,d=new Date(S),p=n=>String(n).padStart(2,'0');
   el.value=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
 // Bet size helper. Backtest-based guide only (Rule 5 is unproven): the growth-maximizing ("Kelly") fraction for a $1 contract at all-in
-// price c with win chance q is (q - c) / (1 - c). With q = 59.5% (Rule 5 backtest minus 2 points) that is ~17% at 51c and ~14% at 53c;
+// price c with win chance q is (q - c) / (1 - c). With q = 56.8% (Rule 5 scored on Kalshi's own settlement, same-sample check 2026-12-08; Coinbase direction said 62.3%) that is ~12% at 51c;
 // the old first-5 rule's q = 55.2% gives only 5-9%. Simulations (2026-12-08): 20% per bet halved the account at some point on every path;
 // 5% kept a 50%+ drop to 12-21% of paths. The helper suggests 1-5% and warns above that. Settings stay in this browser.
 const BJS_KEY='cnm_bet_sizer_v1';let BJS={start:null,pct:2,price:51};try{Object.assign(BJS,JSON.parse(localStorage.getItem(BJS_KEY)||'{}'))}catch(e){}
@@ -1464,7 +1468,7 @@ function renderSizer(){const out=$('bjSizeOut');if(!out)return;
   const st=$('bjStart'),pc=$('bjPct'),pr=$('bjPrice');if(st&&document.activeElement!==st&&BJS.start>0)st.value=BJS.start;if(pc&&document.activeElement!==pc)pc.value=String(BJS.pct);if(pr&&document.activeElement!==pr)pr.value=BJS.price;
   const B=bjBalance();if(!B){out.innerHTML='<span class="mute">Enter your starting balance to get a suggested stake. Your settled journal bets are added and subtracted automatically.</span>';return}
   const c=BJS.price/100,avail=Math.max(0,B.bal-B.open),stake=avail*BJS.pct/100,SZ=bjQty(B),qty=SZ.qty,cost=qty*c,settled=SZ.settled;
-  const q=0.595,kelly=c<1?(q-c)/(1-c):0,m$=v=>'$'+v.toFixed(2);
+  const q=0.568,kelly=c<1?(q-c)/(1-c):0,m$=v=>'$'+v.toFixed(2);
   const warn=[];
   if(BJS.price>Math.round(PM_ALLIN_CAP*100))warn.push(`<b class="dn">Price is above the ${Math.round(PM_ALLIN_CAP*100)}¢ all-in limit: skip this bet.</b>`);
   if(BJS.pct>=20)warn.push('<b class="dn">20% per bet is very risky.</b> In simulations every path lost half the account at some point, and with no real edge $1,000 typically ended near $5.');
@@ -1475,7 +1479,7 @@ function renderSizer(){const out=$('bjSizeOut');if(!out)return;
   if(SZ.starter)warn.push(`<span class="mute">Starter phase: ${settled} of 30 bets logged, so the stake is fixed at ${SZ.minQ} contracts (about $1, Coinbase's apparent minimum order) whatever the % above. Sizing by % starts after 30 logged bets.</span>`);
   else if(Math.floor(stake/c)<SZ.minQ)warn.push(`<span class="mute">${BJS.pct}% of the balance is under $1, so the stake is rounded up to ${SZ.minQ} contracts.</span>`);
   if(qty<1)warn.push('<b class="dn">Not enough balance for one order.</b>');
-  {const E={2:['$107–$176','$85–$133'],5:['$113–$406','$59–$203'],10:['$101–$1,193','$29–$321']}[BJS.pct];if(E&&BJS.start>=50&&BJS.start<=200)warn.push(`<span class="mute">Simulated 3 months from $100 at ${BJS.pct}% (10–90% range): ${E[0]} if the backtest's edge is real (59.5% right), ${E[1]} if the true rate is only 53%. These are simulations, not promises.</span>`)}
+  {const E={2:['$97–$157','$85–$133'],5:['$86–$303','$59–$203'],10:['$60–$693','$29–$321']}[BJS.pct];if(E&&BJS.start>=50&&BJS.start<=200)warn.push(`<span class="mute">Simulated 3 months from $100 at ${BJS.pct}% (10–90% range): ${E[0]} if Rule 5 keeps its Kalshi-settled rate (56.8% right), ${E[1]} if the true rate is only 53%. These are simulations, not promises.</span>`)}
   out.innerHTML=`<div>Balance <b>${m$(B.bal)}</b> <span class="mute">(start ${m$(BJS.start)} ${B.net>=0?'+':'−'} ${m$(Math.abs(B.net))} from settled bets${B.open?`, ${m$(B.open)} in open bets`:''})</span> · ${SZ.starter?'starter stake':`${BJS.pct}% = ${m$(stake)}`} → <b>${qty} contract${qty===1?'':'s'}</b> at ${BJS.price}¢ = ${m$(cost)} <span class="mute">· pays ${m$(qty)} if right, loses ${m$(cost)} if wrong</span></div>`+(warn.length?`<div style="display:grid;gap:3px;margin-top:4px;font-size:13px">${warn.map(w=>`<div>${w}</div>`).join('')}</div>`:'');}
 document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='bjStart'){BJS.start=+e.target.value||null;bjsSave();renderSizer()}else if(id==='bjPrice'){const v=Math.round(+e.target.value);if(v>=1&&v<=99){BJS.price=v;bjsSave();renderSizer()}}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='bjPct'){BJS.pct=+e.target.value;bjsSave();renderSizer()}});
@@ -1913,12 +1917,17 @@ function renderDaily(){
     +T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}${p.n?` <span class="mute" style="font-weight:400">· longest losing streak ${p.lstreak}</span>`:''}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
   // newest slot first; the slot in progress shows the live call, not yet checked
   const slots=[];for(let S=Math.floor(now/900000)*900000;S>=d0;S-=900000)slots.push(S);
+  const ck=ok=>ok?'<b class="up">✓</b>':'<b class="dn">✗</b>',arrow=c=>c==='LONG'?'<b class="up">▲ UP</b>':'<b class="dn">▼ DOWN</b>';
   const cell=(sym,S,id)=>{const x=todayAll.find(y=>y.sym===sym&&y.S===S);
-    if(x){const l=lab(x),bOk=x.mk==='LONG',oOk=x.ok;
-      return`<td style="background:${LBL[l].bg};box-shadow:inset 3px 0 0 ${LBL[l].c}">${tag(l)} <span class="mute">benchmark</span> ▲ UP ${bOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} · <span class="mute">official</span> <b class="${x.call==='LONG'?'up':'dn'}">${x.call==='LONG'?'▲ UP':'▼ DOWN'}</b> ${oOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} <span class="mute">· market ${x.mk==='LONG'?'up':'down'}</span>${(()=>{const d=callDiag(id,x.S);return(d?` <span class="tag" style="font-size:10px;opacity:.85">${d.tier}</span>`:'')+(l==='Both wrong'?`<div style="font-size:11px;color:#ffb0b0;margin-top:2px">why: ${bothWrongWhy(d)}</div>`:'')})()}</td>`}
-    if(S+900000>now){const R=recNow[id];return R?`<td><b class="${R.side==='LONG'?'up':'dn'}">${R.side==='LONG'?'▲ LONG':'▼ SHORT'}</b> <span class="mute">in progress</span></td>`:'<td class="mute">…</td>'}
-    return`<td class="mute">${S+900000>now-60000?'checking…':'no call (flat or no data)'}</td>`};
-  $('dlTable').innerHTML=`<thead><tr><th>Slot</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${slots.map(S=>`<tr><td>${hm(S)}–${hm(S+900000)}</td>${COINS.map(([id,sym])=>cell(sym,S,id)).join('')}</tr>`).join('')}</tbody>`;
+    if(x){const l=lab(x),d=callDiag(id,x.S);
+      return`<td style="background:${LBL[l].bg};box-shadow:inset 3px 0 0 ${LBL[l].c}"><div class="dlc">${tag(l)}${d?` <span class="tag" style="font-size:10px;opacity:.85">${d.tier}</span>`:''}</div>`
+        +`<div class="dlc"><span class="mute">Bench</span> ▲ UP ${ck(x.mk==='LONG')} <span class="mute">·</span> <span class="mute">Official</span> ${arrow(x.call)} ${ck(x.ok)}</div>`
+        +`<div class="dlc mute">market went ${x.mk==='LONG'?'up':'down'}</div>`
+        +(l==='Both wrong'?`<div class="dlc" style="color:#ffb0b0">why: ${bothWrongWhy(d)}</div>`:'')+`</td>`}
+    if(S+900000>now){const R=recNow[id];return R?`<td><div class="dlc">${arrow(R.side)} <span class="mute">in progress</span></div></td>`:'<td class="mute">…</td>'}
+    return`<td class="mute"><div class="dlc">${S+900000>now-60000?'checking…':'no call (flat or no data)'}</div></td>`};
+  const shm=t=>hm(t).replace(/\s?[AP]M$/i,'');
+  $('dlTable').innerHTML=`<colgroup><col style="width:96px">${COINS.map(()=>'<col style="min-width:170px">').join('')}</colgroup><thead><tr><th>Slot (ET)</th>${COINS.map(c=>`<th>${c[1]}${CORE_SYM.has(c[1])?'':' <span class="mute" style="font-weight:400">(not counted)</span>'}</th>`).join('')}</tr></thead><tbody>${slots.map(S=>`<tr><td style="white-space:nowrap">${shm(S)}–${hm(S+900000)}</td>${COINS.map(([id,sym])=>cell(sym,S,id)).join('')}</tr>`).join('')}</tbody>`;
   const Y=daySummary(yest);$('dlYT').textContent=`Yesterday's summary · ${new Date(yd0).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}`;
   $('dlYest').innerHTML=Y.n?`<div><b>All coins: ${f(Y.w,Y.n)}</b> right vs the market's direction for each slot (target ${SC_TARGET}%).</div>`+Y.per.map(p=>p.n?`<div><b>${p.sym}</b>: ${f(p.w,p.n)} · LONG calls right ${f(...p.L)}, SHORT calls right ${f(...p.S)} · market went up in ${p.up} slots, down in ${p.down} · longest run of right calls ${p.streak} · <b>longest losing streak ${p.lstreak}</b>${p.lstreak&&p.lEnd?` <span class="mute">(${hm(p.lEnd-(p.lstreak-1)*900000)}–${hm(p.lEnd+900000)})</span>`:''}${p.bestH?` · best hour ${hr(p.bestH.h)} (${p.bestH.w}/${p.bestH.n})`:''}${p.worstH&&p.worstH!==p.bestH?`, worst ${hr(p.worstH.h)} (${p.worstH.w}/${p.worstH.n})`:''}${p.method?` · mostly ${esc(p.method)}`:''}</div>`:`<div><b>${p.sym}</b>: no calls</div>`).join(''):'<span class="mute">No calls logged for yesterday (the page and the cloud engine only reach back about 25 hours; tomorrow this will show today’s full day).</span>';
   const days=[];for(let k=1;k<=14;k++){const a=dayStartOf(d0-k*86400e3+12*3600e3),b=k===1?d0:dayStartOf(d0-(k-1)*86400e3+12*3600e3),r=autoLog.filter(x=>x.S>=a&&x.S<b);if(r.length)days.push({a,Y:daySummary(r),r})}
@@ -2250,7 +2259,7 @@ function renderRecs(){
             return`<div class="mute" style="font-size:12px;letter-spacing:.04em">EXTRA SIGNAL · ${sym} key moment ${v.n} of ${EXTRA_CAP} today · separate from Rule 5</div><div class="call2 ${q.dir>0?'up':'dn'}">${side}</div>`
               +(v.over?`<div style="font-size:14px;margin-top:6px"><b class="dn">Extra: SKIP</b> <span class="mute">· over ${sym}'s limit of ${EXTRA_CAP} today</span></div>`
                :!v.known?`<div class="mute" style="font-size:13px;margin-top:6px">Extra signal: ${gname}</div>`
-               :v.bet?`<div style="font-size:14px;margin-top:6px"><b class="up">Extra: BET</b> <span class="mute">· ${gname} · unproven: backtest about 53.5% right, close to break-even · only up to <b>${cap}¢ all-in</b> (stricter than Rule 5's 51¢) · being forward-tested (addendum 17)</span></div>`
+               :v.bet?`<div style="font-size:14px;margin-top:6px"><b class="up">Extra: BET</b> <span class="mute">· ${gname} · unproven: about 53.5% right on Coinbase prices, and Kalshi's settlement ran about 5 points lower for BTC/ETH/SOL Rule 5, so this is <b>probably below break-even</b> · only up to <b>${cap}¢ all-in</b> (stricter than Rule 5's 51¢) · being forward-tested (addendum 17)</span></div>`
                :`<div style="font-size:14px;margin-top:6px"><b class="dn">Extra: SKIP</b> <span class="mute">· ${gname}: skipped by the same filter as Rule 5</span></div>`)
               +(v.bet?ticketLine(id,S0,q,{cap:EXTRA_ALLIN_CAP,why:'Extra signal (XRP/HYPE)',verdict:'BET'}):'');}
           if(q&&q.key&&kp&&kp.n==null)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · another coin taken this slot</div><div class="call2" style="color:var(--mute);font-size:22px">Skip: ${(keyQueue(S0).find(x=>x.S===S0)||{}).sym||'another coin'} is this slot's call</div><div class="mute" style="font-size:12px">the coins move together, so one call per slot (the most stretched coin)</div>${dLine(id,S0,q,true)}`;

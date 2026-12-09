@@ -1303,3 +1303,64 @@ Summary in my own words.
 - **XRP/HYPE extra signals:** about 53.5% on Coinbase prices. With a ~5-point settlement gap they are likely below break-even. No Kalshi data for those coins.
 - **ChatGPT's adaptive thresholds** (7-day percentiles) were worse: Oct–Dec 55.8%. Keep fixed 90/10 only as a forward-test benchmark.
 - **Compliance:** data/kalshi (stored Kalshi API data, 11.5 MB) is in the public repo, which goes against the Developer Agreement note. Ask about removing it.
+
+### What price does after RSI overbought/oversold (BTC/ETH/SOL, Apr 30 – Dec 8, Coinbase 1-min; tested 2026-12-08)
+- **Small reversals usually, big continuations sometimes.**
+  - After the RSI first enters an extreme, price moves back over the next 30 min 55–59% of the time; the typical (median) move back is +4 to +7 bps.
+  - The rare continuations are huge: the worst 10% average −114 to −157 bps.
+  - So the average move is about zero (−2.7 to +1.1 bps), even though most cases reverse.
+- **How long it lasts:**
+
+| Signal | Entries per day | Extreme spell, median (90th pct) | Back to RSI 50, median |
+|---|---|---|---|
+| 5-min RSI7 90/10 | 3.6 | 5 min (20) | 60 min |
+| 5-min RSI14 70/30 | 21.7 | 10 min (35) | 90 min |
+| 15-min RSI14 70/30 | 7.7 | 30 min (114) | 270 min |
+
+- **The video's warning is confirmed for persistent extremes.**
+  - If 5-min RSI7 has stayed beyond 90/10 for 4+ bars (20+ min), price keeps going: it reverses only 42% in the next 15 min and 38% in the next 60 min (−6 bps).
+  - Measured from bars 1–3 of the spell it still reverses 56–58%.
+  - In hindsight, spells lasting 3+ bars were followed by a −46 to −51 bps continuation over the hour after entry. This uses information not known at entry, so it is description only.
+- **Fade the move against the day's trend, not with it.** An extreme against the 24h trend (e.g. oversold on an up day) reversed better: 62% and +8.9 bps (n=133), against 59% and −0.7 bps with the trend (5-min RSI7). The same direction holds for 15-min RSI14 (+3.1 against vs −3.5 with).
+- **The oversold side worked better than the overbought side** for 5-min RSI7 (fade UP 62%, +6.9 bps; fade DOWN 57%, −5.3 bps). Since Oct the 30-min average is negative (−4.9 bps), so this is not stable.
+- **"Stabilising" means the trend stops, not the noise.**
+  - After an extreme, the 30-min price range shrinks to about 0.6–0.8× the range before (5-min RSI7: 1.03% → 0.63%); random times give 0.98×.
+  - Minute-to-minute volatility barely changes (0.96–1.02×).
+  - The price stops trending and chops around about as much as before.
+- **Ideas to use (untested as rules, all known at the time):**
+  - Skip fades once RSI has stayed extreme 20+ min.
+  - Prefer extremes against the 24h trend.
+  - Expect a sideways next 30 min rather than a clean reversal.
+  - Settlement on Kalshi cuts small reversals (see the same-sample check above).
+
+### The two RSI ideas tested as filters (Apr 30 – Dec 8; Coinbase direction plus Kalshi settlement on the archived windows), 2026-12-08
+- **Rule 1: skip a fade when 5-min RSI7 has been extreme 20+ min on the stretch side.** It almost never applies at a key moment: 29 of 1,787 key moments and 6 of 283 Rule 5 calls.
+  - Key moments it would skip: Kalshi 48.3%, too few to tell.
+  - Rule 5 calls it would skip were right 4 of 6.
+  - Rule 5 with it: 56.6% Kalshi (267), against a 56.8% baseline. **No help; rejected.**
+- **Rule 2: prefer calls that go with the 24h trend** (the stretch is a pullback against the day). This is the opposite of what works for key moments.
+  - Key moments, call with the day: Kalshi 52.4% (536), −0.3¢.
+  - Key moments, call against the day: Kalshi 53.9% (1,198), +1.0¢; at ≤51¢, +3.1¢.
+  - Rule 5 is already almost all against-the-day (269 of 283, through its "UP on a down day" group). The 14 with-the-day calls were 10/14, too few to use.
+  - The RSI-spell pattern (n=133) does not carry over to 30-min key moments. **Rejected.**
+- **Conclusion:** neither rule improves Rule 5. Keep Rule 5 as it is. Keep RSI as descriptive context only.
+
+## Overnight recorder review (Dec 8 11 PM – Dec 9 9 AM ET)
+- **Recorder:** every 15-minute slot was saved, with no gaps. Forward-test addenda 7–17 are all registered.
+- **Steady rally, no key moments.**
+  - 24h moves: BTC +4.2%, ETH +2.0%, SOL +3.7%, HYPE +7.9%.
+  - The rally came as a slow grind, so no BTC/ETH/SOL slot reached |z| ≥ 2. The largest were 1.7–1.8, and the 7-day sd of 30-min moves is high (~1%) after a volatile week.
+  - Result: no Rule 5 calls and no alerts since Dec 8 1:15 PM ET.
+  - Lesson: trend days without sharp spikes give no bets, and that is correct behavior, not a fault.
+- **Official calls vs always-UP:**
+  - Dec 8: official 142/243 (58.4%), benchmark 118/243 (48.6%).
+  - Dec 9 so far, a rally: official 51/104 (49%), benchmark 59/104 (56.7%).
+  - The fade-style official calls fall behind always-UP on grind-up days.
+- **Addendum 15 (first ~120 calls):**
+  - Weak tier 50.9% (110); strong 2/2; medium 3/7.
+  - Flagged weak-UP-in-a-rising-hour calls 37.5% (16) against other UP calls 67.5% (40). Same direction as the backtest; tiny sample.
+- **Addendum 6 (swing risk):** working so far. With 134 scored, the minute-1 Brier score beats a flat 48% guess (CI above zero). The 50–65% risk bucket swung 55.9% and the under-35% bucket 33%.
+- **XRP/HYPE:**
+  - Official calls: XRP 46.2% (39), HYPE 42.5% (40).
+  - HYPE had 3 watch key moments (all DOWN, during its +7.9% day): 2 scored, both right. The extra-signal filter skipped them ("neither" group).
+- **Key moments only (addendum 4):** 2 of 2 right so far (Dec 8 ETH and SOL). Far too few to judge.

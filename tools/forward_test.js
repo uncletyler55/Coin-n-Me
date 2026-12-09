@@ -375,6 +375,23 @@ function addendum17() {
   fs.writeFileSync(ADD17, JSON.stringify(a, null, 1)); return a;
 }
 
+/* ---------- addendum 18: 5-minute RSI(7) extreme fade (found 2026-12-08 testing an RSI course; in-sample, ~10 variants tried) ----------
+   RSI(7, Wilder) on 5-minute closes (each close = the 1-minute close at S-1-5k), value at slot start S. Fade: RSI > 90 -> DOWN, RSI < 10 -> UP.
+   Backtest Apr 30 - Dec 8, BTC/ETH/SOL, Coinbase direction: 62.3% (n=408; Apr-Sep 62.3%, Oct-Dec 62.1%); 85/15 59.1% (n=1412); 93/7 54.0% (n=139). */
+const ADD18 = path.join(DIR, 'addendum_18_rsi7_5m.json'), ADD18_RULE = 'Candidate: 5-min RSI(7) extreme fade (>90 DOWN, <10 UP)', ADD18_WIDE = 'Candidate: 5-min RSI(7) wide fade (>85 DOWN, <15 UP)';
+function addendum18() {
+  if (fs.existsSync(ADD18)) return JSON.parse(fs.readFileSync(ADD18, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z', coins: COINS,
+    rule: "RSI(7) with Wilder smoothing on 5-minute closes C_k = close of minute S-1-5k (k = 120..0, oldest first); value at S. Predict at S: RSI > 90 -> DOWN, RSI < 10 -> UP (main); RSI > 85 / < 15 (wide). Score on R(S, S+14); flat windows dropped.",
+    backtest: 'Apr 30 - Dec 8 2026, BTC/ETH/SOL: >90/<10 62.3% (n=408, 1.8/day); >85/<15 59.1% (n=1412); >93/<7 54.0% (n=139); >80/<20 57.4%. Overlaps key moments (297 of 408). In-sample, about 10 RSI variants tried. Same-sample check on archived Kalshi windows (295 matched): Coinbase 59.3% vs Kalshi settlement 52.5%, -1.4c a bet at the minute-1 price.',
+    success_rule: 'At end_utc: the main rule counts as confirmed only if at least 150 calls and the lower 95% Wilson bound of its Coinbase-direction hit rate is above 58% (51c all-in plus the ~7-point Coinbase-to-Kalshi gap measured for these calls). Otherwise not confirmed. Nothing changes early.' };
+  fs.writeFileSync(ADD18, JSON.stringify(a, null, 1)); return a;
+}
+function rsi7_5m(m, S) { const cl = []; for (let k = 120; k >= 0; k--) { const x = m.get(S - 1 - 5 * k); if (!x) return null; cl.push(x[1]); }
+  const al = 1 / 7; let up = null, dn = null;
+  for (let i = 1; i < cl.length; i++) { const d = cl[i] - cl[i - 1], u = Math.max(d, 0), v = Math.max(-d, 0); up = up == null ? u : up + al * (u - up); dn = dn == null ? v : dn + al * (v - dn); }
+  return dn === 0 ? 100 : 100 - 100 / (1 + up / dn); }
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -421,6 +438,10 @@ function addendum17() {
           if (appW[c] && !have.has(Sms + '|' + c + '|' + ADD16_RULES[0])) rows.push([su, Sms, c, ADD16_RULES[0], appW[c], made, ''].join(','));
           let k = null; try { k = keySignal(m, S); } catch (e) {}
           if (k && !have.has(Sms + '|' + c + '|' + ADD16_RULES[1])) rows.push([su, Sms, c, ADD16_RULES[1], k.pos, made, `z ${k.z.toFixed(2)}`].join(',')); } } }
+    { const A18 = addendum18();
+      if (Sms >= Date.parse(A18.start_utc) - SLOT && Sms < Date.parse(A18.end_utc))
+        for (const c of COINS) { let v = null; try { v = rsi7_5m(cd[c], S); } catch (e) {} if (v == null) continue;
+          for (const [rule, hi] of [[ADD18_RULE, 90], [ADD18_WIDE, 85]]) { if (have.has(Sms + '|' + c + '|' + rule)) continue; const pos = v > hi ? -1 : v < 100 - hi ? 1 : 0; if (pos) rows.push([su, Sms, c, rule, pos, made, `rsi ${v.toFixed(1)}`].join(',')); } } }
     if (rows.length) fs.appendFileSync(PRED, rows.join('\n') + '\n');
     preds = readPred();
   }
@@ -705,6 +726,13 @@ function addendum17() {
         skipped: { calls: skipN, right_pct: skipN ? +(100 * skipK / skipN).toFixed(1) : null, ci95: wilson(skipK, skipN) }, no_data: unknown }; }
     out.addenda = out.addenda || {};
     out.addenda[ADD17_NAME] = { registered_utc: A17.registered_utc, end_utc: A17.end_utc, groups: res }; }
+  { const A18 = addendum18(), G = {};
+    for (const p of preds) { if ((p.rule !== ADD18_RULE && p.rule !== ADD18_WIDE) || !p.pos || p.S / MIN + 16 > nowMin) continue; const m = cd[p.coin]; if (!m) continue;
+      const R = ret(m, p.S / MIN, p.S / MIN + 14); if (R == null || R === 0) continue; const g = ((G[p.rule] ||= {})[p.coin] ||= [0, 0]); g[1]++; g[0] += p.pos * R > 0 ? 1 : 0; }
+    const fmt = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n) }), grp = {};
+    for (const r of [ADD18_RULE, ADD18_WIDE]) { const t = [0, 0]; grp[r] = {}; for (const c of COINS) { const v = (G[r] || {})[c] || [0, 0]; grp[r][c] = fmt(v); t[0] += v[0]; t[1] += v[1]; } grp[r].all = fmt(t); }
+    out.addenda = out.addenda || {};
+    out.addenda['5-min RSI(7) extreme fade (candidate)'] = { registered_utc: A18.registered_utc, end_utc: A18.end_utc, groups: grp }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();
