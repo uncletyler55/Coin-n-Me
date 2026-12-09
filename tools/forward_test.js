@@ -401,7 +401,7 @@ function rsi7_5m(m, S) { const cl = []; for (let k = 120; k >= 0; k--) { const x
 
   // 1) predict the current slot (only if its outcome cannot be known yet and it is inside the test window)
   const Sms = Math.floor(now / SLOT) * SLOT, S = Sms / MIN, rows = [];
-  if (Sms >= start && Sms < end && now < Sms + 55 * 1000) {   // must be written before minute S+1 opens (S+60 s)
+  if (Sms >= start && Sms < end && Date.now() < Sms + 55 * 1000) {   // must be written before minute S+1 opens (S+60 s); checked after the candle download, not before
     const day = Math.floor(Sms / DAY) * DAY; const pickPath = path.join(DIR, 'picks.json');
     const picks = fs.existsSync(pickPath) ? JSON.parse(fs.readFileSync(pickPath, 'utf8')) : {};
     const dk = new Date(day).toISOString().slice(0, 10);

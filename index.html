@@ -673,7 +673,7 @@ async function loadCandles(){
     ...COINS.map(([id])=>fetch1m(id).then(async r=>{if(!r)return;const old=cache1m[id];let c=mergeC(old&&old.c,r.c),hAt=old&&old.histAt;
       if(!hAt||Date.now()-hAt>3600e3){const h=await fetch1mHist(id);if(h.length){c=mergeC(c,h);hAt=Date.now()}}
       const H=hist1m[id];if(H&&H.length)c=mergeC(H,c,(HIST_DAYS+1)*86400e3);   // saved history first, live data wins on overlap
-      cache1m[id]={c,src:r.src,at:Date.now(),histAt:hAt}}))]);
+      c._id=id;cache1m[id]={c,src:r.src,at:Date.now(),histAt:hAt}}))]);
   const r=cache[sel];
   if(r&&Date.now()-r.at<TICK*2000){c5=r.c5;src=r.src;candOK=true}else candOK=false;
 }
@@ -2028,7 +2028,8 @@ function bothWrongWhy(d){if(!d)return'checking…';const pct=v=>(v>=0?'+':'')+(v
 function swingSignal(c1,S){if(!c1||c1.length<60)return null;
   const at=t=>{const i=firstAt(c1,t);return c1[i]&&c1[i].t===t?c1[i]:null},mv=(a,b)=>{const x=at(a),y=at(b);return x&&y&&x.o?y.c/x.o-1:null};
   const r30=mv(S-1800000,S-60000),r15=mv(S-900000,S-60000);if(r15==null)return null;
-  const ck=(c1._id||'')+'|'+S;let sd=swSd[ck];
+  const ids=swingSignal.ids||(swingSignal.ids=new WeakMap());if(!c1._id&&!ids.has(c1)){ids.n=(ids.n||0)+1;ids.set(c1,'a'+ids.n)}   // per coin: an untagged array must never share another coin's volatility
+  const ck=(c1._id||ids.get(c1))+'|'+S;let sd=swSd[ck];
   if(sd===undefined){const xs=[];for(let k=1;k<=672;k++){const B=S-k*900000;if(B-1800000<c1[0].t)break;const v=mv(B-1800000,B-60000);if(v!=null)xs.push(v)}
     if(xs.length>=96){const m=xs.reduce((a,b)=>a+b,0)/xs.length;sd=Math.sqrt(xs.reduce((a,b)=>a+(b-m)**2,0)/(xs.length-1))}else sd=null;swSd[ck]=sd;
     const ks=Object.keys(swSd);if(ks.length>6000)for(const k of ks.slice(0,3000))delete swSd[k]}
