@@ -1031,3 +1031,14 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - First 5 a day, UP on a down day only: 61.2% / 61.5%, +5.4¢ / +5.8¢, about 1.1–1.4 bets a day; 7/9 months.
 - Key moments that are NEITHER: 53.1% / 52.8%, −2.6¢ / −2.9¢ per contract; 3/9 months. They lose money after fees.
 - Caveat: "UP on a down day" was found in this same data. Treat it as a hypothesis until forward-test addenda 7 and 8 confirm it.
+
+## Four key-moment groups and cautious price limits (2026-12-08)
+- Groups (each key moment in exactly one), Coinbase direction, all key moments, Apr–Sep / Oct–Dec:
+  - A and F: n=6 / 71.9% (n=64);
+  - A only: 59.6% (n=683) / 52.6% (n=403);
+  - F only: 63.3% (n=60) / 66.7% (n=78);
+  - neither: 53.1% (n=1901) / 52.8% (n=564).
+- A's strong Oct–Dec result came mostly from its overlap with fear markets. On its own it was 52.6% in Oct–Dec.
+- Cautious hit rate (lower 95% day-bootstrap bound, minus 2 points, worse period): 45–49% for every group except A and F (59%, one period only).
+- A fixed cautious price limit was rejected. A contract that is cheap at minute 1 is cheap because the market expects it to lose: Kalshi contracts at 50¢ or less won 41–44%.
+- The 51¢ limit stays. The card shows the group with its backtest rates. Forward-test addendum 9 logs all four groups, descriptive only.

@@ -252,6 +252,18 @@ function addendum8() {
   fs.writeFileSync(ADD8, JSON.stringify(a, null, 1)); return a;
 }
 
+/* ---------- addendum 9: key moments by group (descriptive; uses addendum 4's calls and the definitions of addenda 7 and 8; no decision attached).
+   A = UP call while the coin's 24h return < -1%; F = 6-hour volatility ratio >= 1.5. Groups: A and F, A only, F only, neither. ---------- */
+const ADD9 = path.join(DIR, 'addendum_9_four_groups.json'), ADD9_RULE = 'Key moments by group (A = UP on a down day, F = fear market)';
+function addendum9() {
+  if (fs.existsSync(ADD9)) return JSON.parse(fs.readFileSync(ADD9, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
+    rule: "Take addendum 4's key-moment calls made at or after start_utc. A: the call is UP and R(S-1440, S-1) < -1% (as addendum 8). F: 6-hour volatility ratio >= 1.5 (as addendum 7). Each call goes in exactly one group: A and F, A only, F only, neither. Score on the 15-minute window direction. Reported for all key moments and for the first 5 a day.",
+    backtest: 'Coinbase direction, all key moments, Apr-Sep / Oct-Dec: A and F n=6 / 71.9% (n=64); A only 59.6% (n=683) / 52.6% (n=403); F only 63.3% (n=60) / 66.7% (n=78); neither 53.1% (n=1901) / 52.8% (n=564).',
+    success_rule: 'Descriptive only: no pass/fail decision. Used to see whether the strength of addenda 7 and 8 comes from their overlap.' };
+  fs.writeFileSync(ADD9, JSON.stringify(a, null, 1)); return a;
+}
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -427,6 +439,19 @@ function addendum8() {
       res[g === 'all' ? 'all key moments' : 'first 5 a day'] = { 'UP call on a down day': fmt(v.A), 'other key moments': fmt(v.B), difference: diff, no_24h_data: v.unknown }; }
     out.addenda = out.addenda || {};
     out.addenda[ADD8_RULE] = { registered_utc: A8.registered_utc, end_utc: A8.end_utc, groups: res }; }
+  { const A9 = addendum9(), st = Date.parse(A9.start_utc), en = Date.parse(A9.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < en);
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const seen = {}, f5 = new Set(); for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); seen[dd] = (seen[dd] || 0) + 1; if (seen[dd] <= 5) f5.add(p); }
+    const names = ['A and F', 'A only', 'F only', 'neither'], mk = () => ({ ...Object.fromEntries(names.map(x => [x, [0, 0]])), unknown: 0 }), G = { all: mk(), first5: mk() };
+    for (const p of kp) { if (p.S / MIN + 16 > nowMin) continue; const S = p.S / MIN, m = cd[p.coin], R = ret(m, S, S + 14); if (R == null || R === 0) continue;
+      const r24 = ret(m, S - 1440, S - 1), fr = fearRatio(m, S), win = p.pos * R > 0 ? 1 : 0;
+      for (const [g, inG] of [['all', true], ['first5', f5.has(p)]]) { if (!inG) continue; if (r24 == null || fr == null) { G[g].unknown++; continue; }
+        const a = p.pos > 0 && r24 < -0.01, f = fr >= 1.5, k = a && f ? 'A and F' : a ? 'A only' : f ? 'F only' : 'neither'; G[g][k][1]++; G[g][k][0] += win; } }
+    const fmt = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n) });
+    const res = {}; for (const [g, v] of Object.entries(G)) res[g === 'all' ? 'all key moments' : 'first 5 a day'] = { ...Object.fromEntries(names.map(x => [x, fmt(v[x])])), no_data: v.unknown };
+    out.addenda = out.addenda || {};
+    out.addenda[ADD9_RULE] = { registered_utc: A9.registered_utc, end_utc: A9.end_utc, groups: res, descriptive: true }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();
