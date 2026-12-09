@@ -277,6 +277,16 @@ function addendum10() {
     success_rule: 'At end_utc: if Rule 5 has fewer than 200 scored calls, the result is inconclusive. Otherwise Rule 5 counts as working only if (a) the paired whole-day bootstrap lower 95% bound of (Rule 5 hit rate - benchmark hit rate) is above 0 and (b) the whole-day bootstrap lower 95% bound of its modeled net per bet is above 0. Nothing changes early.' };
   fs.writeFileSync(ADD10, JSON.stringify(a, null, 1)); return a;
 }
+const ADD11 = path.join(DIR, 'addendum_11_rule5_cap8.json'), ADD11_RULE = 'Rule 5 variant: first 8 a day, skip "neither"';
+function addendum11() {
+  if (fs.existsSync(ADD11)) return JSON.parse(fs.readFileSync(ADD11, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
+    rule: "From addendum 4's key-moment calls at or after start_utc: per slot keep the coin with the largest |z|; rank slots in time order within the ET day; keep ranks 1-8 (a slot counts toward the eight even if it is later skipped). Rule 5 keeps the call if A (UP call and R(S-1440,S-1) < -1%) or F (6-hour volatility ratio >= 1.5); otherwise it skips. Benchmark: for each ET day, draw the same number of calls as Rule 5 kept from that day's ranks 1-8 uniformly at random without replacement, seeded by the date string (deterministic). Score both on the 15-minute window direction (open of minute S to close of minute S+14).",
+    modeled_net: 'Per bet: (win - 0.02) - 0.52 - 0.07*0.52*0.48, i.e. a 52c contract, Kalshi taker fee and a 2-point settlement adjustment. A model only: real all-in prices come from the bet journal.',
+    backtest: 'Coinbase direction: first 8 skip neither 61.0% (n=236, Apr-Sep) / 63.8% (n=149, Oct-Dec); vs same-count random first-8 +4.2 pts (95% -1.3 to +10.3) / +3.4 pts (-3.2 to +10.6). Registered as a variant of addendum 10.',
+    success_rule: 'At end_utc: if Rule 5 has fewer than 200 scored calls, the result is inconclusive. Otherwise Rule 5 counts as working only if (a) the paired whole-day bootstrap lower 95% bound of (Rule 5 hit rate - benchmark hit rate) is above 0 and (b) the whole-day bootstrap lower 95% bound of its modeled net per bet is above 0. Nothing changes early.' };
+  fs.writeFileSync(ADD11, JSON.stringify(a, null, 1)); return a;
+}
 function seededShuffle(arr, seedStr) { let h = 2166136261; for (const ch of seedStr) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
   const rnd = () => { h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x6D2B79F5) >>> 0; return h / 4294967296; };
   const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -488,6 +498,30 @@ function seededShuffle(arr, seedStr) { let h = 2166136261; for (const ch of seed
     gain.sort((a, b) => a - b); net.sort((a, b) => a - b); const q = (a, i) => a.length ? +(100 * a[i]).toFixed(2) : null;
     out.addenda = out.addenda || {};
     out.addenda[ADD10_RULE] = { registered_utc: A10.registered_utc, end_utc: A10.end_utc, rule5: {
+      rule5: { calls: R5.length, right_pct: R5.length ? +(100 * mean(R5)).toFixed(1) : null, ci95: wilson(R5.reduce((a, b) => a + b, 0), R5.length) },
+      benchmark_same_count: { calls: BM.length, right_pct: BM.length ? +(100 * mean(BM)).toFixed(1) : null, ci95: wilson(BM.reduce((a, b) => a + b, 0), BM.length) },
+      first5_all: { calls: F5.length, right_pct: F5.length ? +(100 * mean(F5)).toFixed(1) : null },
+      gain_pts_ci95: [q(gain, 24), q(gain, 974)], modeled_net_cents_per_bet: R5.length ? +(100 * mean(R5.map(NET))).toFixed(2) : null, modeled_net_ci95: [q(net, 24), q(net, 974)],
+      no_data: unknown, status: R5.length < 200 ? `collecting (${R5.length} of 200 calls)` : (gain.length && gain[24] > 0 && net[24] > 0 ? 'working so far' : 'not shown yet') } }; }
+  { const A11 = addendum11(), st = Date.parse(A11.start_utc), en = Date.parse(A11.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < en);
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const byDay = {}; for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); (byDay[dd] ||= []); if (byDay[dd].length < 8) byDay[dd].push(p); }
+    const NET = w => (w - 0.02) - 0.52 - 0.07 * 0.52 * 0.48, days = []; let unknown = 0;
+    for (const [dd, list] of Object.entries(byDay)) { const scored = [];
+      for (const p of list) { if (p.S / MIN + 16 > nowMin) continue; const S = p.S / MIN, m = cd[p.coin], R = ret(m, S, S + 14); if (R == null || R === 0) continue;
+        const r24 = ret(m, S - 1440, S - 1), fr = fearRatio(m, S); if (r24 == null || fr == null) { unknown++; continue; }
+        scored.push({ win: p.pos * R > 0 ? 1 : 0, keep: (p.pos > 0 && r24 < -0.01) || fr >= 1.5 }); }
+      const kept = scored.filter(x => x.keep), bench = seededShuffle(scored, dd).slice(0, kept.length);
+      days.push({ dd, r: kept.map(x => x.win), b: bench.map(x => x.win), all: scored.map(x => x.win) }); }
+    const flat = k => days.flatMap(d => d[k]), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+    const R5 = flat('r'), BM = flat('b'), F5 = flat('all');
+    let seed = 99; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, gain = [], net = [];
+    const used = days.filter(d => d.r.length); for (let i = 0; i < 1000 && used.length > 1; i++) { const smp = []; for (let j = 0; j < used.length; j++) smp.push(used[Math.floor(rnd() * used.length)]);
+      const r = smp.flatMap(d => d.r), b = smp.flatMap(d => d.b); gain.push(mean(r) - mean(b)); net.push(mean(r.map(NET))); }
+    gain.sort((a, b) => a - b); net.sort((a, b) => a - b); const q = (a, i) => a.length ? +(100 * a[i]).toFixed(2) : null;
+    out.addenda = out.addenda || {};
+    out.addenda[ADD11_RULE] = { registered_utc: A11.registered_utc, end_utc: A11.end_utc, rule5: {
       rule5: { calls: R5.length, right_pct: R5.length ? +(100 * mean(R5)).toFixed(1) : null, ci95: wilson(R5.reduce((a, b) => a + b, 0), R5.length) },
       benchmark_same_count: { calls: BM.length, right_pct: BM.length ? +(100 * mean(BM)).toFixed(1) : null, ci95: wilson(BM.reduce((a, b) => a + b, 0), BM.length) },
       first5_all: { calls: F5.length, right_pct: F5.length ? +(100 * mean(F5)).toFixed(1) : null },

@@ -117,7 +117,7 @@ async function snapshot(E) {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,pmMaxPrice,PM_KEY_HIT,swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,pmMaxPrice,PM_KEY_HIT,keyGroup,loadFear6,get FEAR6(){return FEAR6},swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
@@ -194,12 +194,19 @@ async function main() {
     if (S0 > last) {
       if (setups.length) msgs.push(['Setup ready', setups.join('\n'), 4, 'dart']);
       // key moments (the priority calls): a slot that opens after a 30-min move >= 2 sd; sent whenever one happens
+      try { if (E.keyQueue(Math.floor(Date.now() / 900000) * 900000).some(x => x.S === Math.floor(Date.now() / 900000) * 900000)) await E.loadFear6(); } catch (e) {}   // fear reading for the Rule 5 verdict
       { const S1 = Math.floor(Date.now() / 900000) * 900000, Q = E.keyQueue(S1);   // only the first KEY_CAP key moments of the day (ET); one message each, ready to act on
         const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
         const NAME = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana' }, late = Math.floor((Date.now() - S1) / 60000);
         Q.forEach((x, i) => { if (x.S !== S1 || i >= E.KEY_CAP) return; const q = E.swingSignal(E.cache1m[x.id].c, S1), side = x.dir > 0 ? 'UP' : 'DOWN';
-          msgs.push([`${x.sym} ${x.dir > 0 ? '▲' : '▼'} ${side} · key moment ${i + 1} of ${E.KEY_CAP}`,
-            [`Window ${hm(S1)}–${hm(S1 + 900000)} ET.`,
+          // Rule 5 (candidate, forward-test addendum 10): bet only if UP on a down day (A) or fear market (F); skip "neither"
+          let g = null; try { g = E.keyGroup(x.id, S1, q); } catch (e) {}
+          const r5 = !g || !g.known ? null : (g.A || g.F), grp = !g || !g.known ? 'group unknown (data missing)' : g.A && g.F ? 'UP on a down day + fear market' : g.A ? 'UP on a down day' : g.F ? 'fear market' : 'neither strong type';
+          if (r5 === false) { msgs.push([`${x.sym} ${side} · key moment ${i + 1} of ${E.KEY_CAP} · Rule 5: SKIP`,
+            [`Window ${hm(S1)}–${hm(S1 + 900000)} ET. Rule 5 says skip: this key moment is ${grp}.`, `"Neither" key moments were right about 53% in backtests and lost money after fees in both periods.`].join('\n'),
+            3, 'no_entry_sign', 'https://uncletyler55.github.io/Coin-n-Me/']); return; }
+          msgs.push([`${x.sym} ${x.dir > 0 ? '▲' : '▼'} ${side} · key moment ${i + 1} of ${E.KEY_CAP} · ${r5 ? 'Rule 5: BET' : 'Rule 5: check card'}`,
+            [`Window ${hm(S1)}–${hm(S1 + 900000)} ET. ${r5 ? `Rule 5 says bet: ${grp} (candidate rule, being forward-tested).` : `Rule 5 verdict unavailable: ${grp}. Check the card.`}`,
              `Coinbase app → Predictions → ${NAME[x.sym] || x.sym} → 15 min → buy ${side}.`,
              `Worth it only up to ${Math.floor(100 * E.pmMaxPrice(E.PM_KEY_HIT, 0.07))}¢ per contract, all fees included (check the order preview). Higher than that: skip.`,
              late >= 3 ? `This alert is ${late} min late: skip it unless the price is still under that limit.` : `Bet now: every minute you wait costs about 0.3¢ per contract.`,

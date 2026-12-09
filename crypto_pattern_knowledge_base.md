@@ -1053,3 +1053,23 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Success rule: below 200 Rule 5 calls the result is inconclusive. Otherwise it needs both a paired whole-day lower 95% bound above 0 for the accuracy gain and a lower bound above 0 for modeled net per bet (52¢ price, Kalshi fee, 2-point settlement adjustment).
 - Card: a "Rule 5: BET / SKIP" line on key moments within the day's first 5. It is a candidate only; the official call is unchanged.
 - Source of the test design: an outside Rule 5 assessment. Its minute-10 "last five minutes" forecast was not adopted, because bets pay on the whole window.
+
+## Rule 5 vs same-count random picks, and candidate improvements (2026-12-08)
+- Method: rows need fear data, so Apr–Sep has n=177. Paired whole-day bootstrap.
+- Rule 5 vs the same number of random first-5 calls:
+  - Apr–Sep: 59.9% vs 57.6%, gain +2.3 pts (95% −3.4 to +8.8);
+  - Oct–Dec: 64.2% vs 58.5%, gain +5.7 pts (95% −4.3 to +15.0).
+  - Neither gain is proven. Random first-5 picks were already 57.6–58.5% right, so most of the accuracy comes from the cap.
+- First 8 a day, skip neither: 61.0% (n=236) / 63.8% (n=149). Modeled net +5.3¢ / +8.0¢; net lower bound about 0. Promising.
+- No daily cap: Oct–Dec falls to 57.7%. Counting only eligible calls toward the 5: 59.7% / 61.6%, slightly worse.
+- Fear cut-off 1.3–1.7: every value gave 60–64% in both periods. Robust; keep 1.5.
+- Down-day cut-off: 1% is fine; larger cut-offs flip between periods.
+- Splits by coin, and DOWN calls inside Rule 5: noise or too few calls.
+
+## Logic update: Rule 5 in alerts, cap-8 variant, refreshed documents (2026-12-08)
+- Phone alerts: each of the first 5 key moments is labeled.
+  - "Rule 5: BET" (urgent, with price limit) for A or F.
+  - "Rule 5: SKIP" (quiet, priority 3) for neither.
+  - "check card" if the group data is missing.
+- Forward-test addendum 11: Rule 5 with a cap of 8 a day, same design and success rule as addendum 10. Switch caps only if 11 beats 10 on fresh data.
+- docs/Coin-n-Me-Model-Logic.docx (updated logic) and docs/Coin-n-Me-Backtest-New-Findings.docx (backtest report) are stored in the repo.
