@@ -32,7 +32,7 @@ const ls = { ...saved };
 globalThis.localStorage = { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => { delete ls[k]; } };
 
 // --- 1-minute history: backfill up to 7 UTC days from Coinbase's public candles and keep one CSV per coin per day ---
-const M1 = path.join(DIR, 'candles_1m'), HIST_DAYS = 7, PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD' };
+const M1 = path.join(DIR, 'candles_1m'), HIST_DAYS = 7, PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD', XRP: 'XRP-USD', HYPE: 'HYPE-USD' };
 const M1HEAD = 'time_utc,time_local,open,high,low,close,volume,source';
 const dayOf = t => new Date(t).toISOString().slice(0, 10);
 const ET_FMT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -186,9 +186,10 @@ async function main() {
     const send = async (title, body, prio, tags, click) => { try { const q = new URLSearchParams({ title, priority: String(prio), tags }); if (click) q.set('click', click);   // query params, so titles with ▲ ▼ · are safe (HTTP headers must be Latin-1)
       const r = await realFetch('https://ntfy.sh/' + encodeURIComponent(topic) + '?' + q, { method: 'POST', body }); return r.ok; } catch (e) { return false; } };
     const last = +(ls.cld_ntfy_last || 0), S0 = Math.floor(Date.now() / 900000) * 900000, msgs = [];
-    for (const a of E.alog.filter(a => a.t > last && Date.now() - a.t < 30 * 60000)) msgs.push(['Alert: ' + a.sym, a.msg, 4, 'rotating_light']);
+    const CORE3 = ['BTC', 'ETH', 'SOL'];   // XRP and HYPE are watch-only (2026-12-08): recorded, never alerted
+    for (const a of E.alog.filter(a => a.t > last && Date.now() - a.t < 30 * 60000 && CORE3.includes(a.sym))) msgs.push(['Alert: ' + a.sym, a.msg, 4, 'rotating_light']);
     const setups = [];
-    for (const [id, sym] of E.COINS) { const R = E.recNow[id]; if (!R) continue;
+    for (const [id, sym] of E.COINS) { const R = E.recNow[id]; if (!R || !CORE3.includes(sym)) continue;
       if (R.SS && R.SS.state === 'ready') setups.push(`${sym} ${R.SS.dir > 0 ? 'LONG' : 'SHORT'} sweep setup: ${R.SS.why}`);
       if (R.BF && R.BF.state === 'ready') setups.push(`${sym} ${R.BF.dir > 0 ? 'LONG' : 'SHORT'} Bollinger fade: ${R.BF.why}`); }
     if (S0 > last) {
@@ -213,7 +214,7 @@ async function main() {
              `Why: last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}× normal); fading it. Key moments were right about 53% on Kalshi results. Roughly break-even, so keep bets small.`].join('\n'),
             5, x.dir > 0 ? 'arrow_up' : 'arrow_down', 'https://uncletyler55.github.io/Coin-n-Me/', { S: S1, sym: x.sym, side, rank: i + 1, verdict: r5 ? 'BET' : 'CHECK', group: grp }]); }); }
       if ((process.env.NTFY_MODE || 'keys') === 'calls') {
-        const lines = E.COINS.map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });
+        const lines = E.COINS.filter(c => CORE3.includes(c[1])).map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });
         const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
         msgs.push([`15-min calls ${hm(S0)}–${hm(S0 + 900000)} ET`, lines.join('\n'), 2, 'chart_with_upwards_trend']);
       }

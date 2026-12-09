@@ -12,6 +12,8 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'data', 'forward');
 const PROTO = path.join(DIR, 'protocol.json'), PRED = path.join(DIR, 'predictions.csv'), SUM = path.join(DIR, 'summary.json');
 const PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD' }, COINS = Object.keys(PIDS);
+// Watch-only coins (added 2026-12-08): recorded and scored in addendum 16, never part of the frozen rules or addenda 1-15.
+const PIDS_W = { XRP: 'XRP-USD', HYPE: 'HYPE-USD' }, WATCH = Object.keys(PIDS_W), PID_ALL = { ...PIDS, ...PIDS_W };
 const LS = [3, 5, 10], TS = [30, 55, 90], TAUS = [0.001, 0.0025, 0.004];
 const GRID = LS.flatMap(L => TS.flatMap(T => TAUS.map(tau => ({ L, T, tau }))));
 const MIN = 60000, SLOT = 15 * MIN, DAY = 86400e3;
@@ -44,7 +46,7 @@ function protocol() {
 /* ---------- candles ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function loadLocal() {   // all recorded 1-minute candles: minute -> [open, close]
-  const out = {}; for (const c of COINS) out[c] = new Map();
+  const out = {}; for (const c of [...COINS, ...WATCH]) out[c] = new Map();
   for (const sub of ['archive_1m', 'candles_1m']) {
     const d = path.join(ROOT, 'data', sub); if (!fs.existsSync(d)) continue;
     for (const f of fs.readdirSync(d).sort()) { const c = f.split('_')[0]; if (!out[c] || !f.endsWith('.csv')) continue;
@@ -56,7 +58,7 @@ function loadLocal() {   // all recorded 1-minute candles: minute -> [open, clos
 async function fetchRecent(c, map, from) {   // newest candles from Coinbase (only closed minutes are kept)
   const now = Math.floor(Date.now() / MIN);
   for (let a = from; a < now; a += 300) { const b = Math.min(a + 300, now);
-    for (let k = 0; k < 3; k++) { try { const r = await fetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${PIDS[c]}/candles?start=${a * 60}&end=${b * 60}&granularity=ONE_MINUTE`);
+    for (let k = 0; k < 3; k++) { try { const r = await fetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${PID_ALL[c]}/candles?start=${a * 60}&end=${b * 60}&granularity=ONE_MINUTE`);
       if (r.ok) { for (const x of (await r.json()).candles || []) { const t = +x.start / 60; if (t < now) map.set(t, [+x.open, +x.close, +x.volume, +x.high, +x.low]); } break; } } catch (e) {} await sleep(800); }
     await sleep(150); }
 }
@@ -85,7 +87,7 @@ function choosePick(cd, dayStartMin, cost = 12.5) {   // walk-forward: validatio
 /* ---------- predictions log ---------- */
 const HEAD = 'slot_utc,slot_ms,coin,rule,position,made_utc,detail\n';
 function readPred() { if (!fs.existsSync(PRED)) return []; return fs.readFileSync(PRED, 'utf8').trim().split('\n').slice(1).filter(Boolean).map(l => { const x = l.split(','); return { slot_utc: x[0], S: +x[1], coin: x[2], rule: x[3], pos: +x[4], made: x[5], detail: x.slice(6).join(',') }; }); }
-function lockedCalls(S) { try { const s = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'engine', 'state.json'), 'utf8')); const l = JSON.parse(s.cld_locks_v1 || '{}'); const o = {}; for (const c of COINS) { const x = (l[c] || {})[S]; if (x && x.side) o[c] = x.side === 'LONG' ? 1 : x.side === 'SHORT' ? -1 : 0; } return o; } catch (e) { return {}; } }
+function lockedCalls(S, list = COINS) { try { const s = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'engine', 'state.json'), 'utf8')); const l = JSON.parse(s.cld_locks_v1 || '{}'); const o = {}; for (const c of list) { const x = (l[c] || {})[S]; if (x && x.side) o[c] = x.side === 'LONG' ? 1 : x.side === 'SHORT' ? -1 : 0; } return o; } catch (e) { return {}; } }
 
 /* ---------- scoring ---------- */
 function bootCI(x, block = 32, reps = 2000) {
@@ -332,10 +334,38 @@ function addendum14() {
   fs.writeFileSync(ADD14, JSON.stringify(a, null, 1)); return a;
 }
 
+/* ---------- addendum 15: official-call diagnostics (descriptive; found 2026-12-08 on Apr-Dec data) ----------
+   Tier = |r15| / sd(r15 at the previous 672 slot starts): strong (key moment or >= 2), medium (1-2), weak (< 1).
+   Backtest: strong 55.0% / 54.2%, medium 54.6% / 50.5%, weak 51.3% / 51.2%. Flagged setup: UP call, weak tier, last hour +0.3% to +1%:
+   right 46.3% / 47.7%. Checked on fresh data before anything changes. */
+const ADD15 = path.join(DIR, 'addendum_15_call_diagnostics.json'), ADD15_RULE = 'Official call diagnostics (confidence tiers, weak UP in a rising hour)';
+function addendum15() {
+  if (fs.existsSync(ADD15)) return JSON.parse(fs.readFileSync(ADD15, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z',
+    rule: "For every 'App official call' at or after start_utc: r15 = R(S-15,S-1); sd15 = sd of r15 at the previous 672 slot starts (>= 96 values); tier strong if the slot is a key moment (|z| >= 2, as addendum 4) or |r15|/sd15 >= 2, medium if 1-2, weak if < 1. Flag: UP call, weak tier, and R(S-60,S-1) between +0.3% and +1%. Score on the 15-minute window direction.",
+    backtest: 'Tiers: strong 55.0% / 54.2%, medium 54.6% / 50.5%, weak 51.3% / 51.2%. Flagged UP setup 46.3% (n=2,076) / 47.7% (n=765).',
+    success_rule: 'Descriptive. The flagged setup counts as confirmed only if, with at least 300 flagged calls, the upper 95% Wilson bound of its hit rate is below 50%.' };
+  fs.writeFileSync(ADD15, JSON.stringify(a, null, 1)); return a;
+}
+function sd15Before(m, S) { const xs = []; for (let k = 1; k <= 672; k++) { const v = ret(m, S - 15 * k - 15, S - 15 * k - 1); if (v != null) xs.push(v); }
+  if (xs.length < 96) return null; const mu = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1)); }
+
+/* ---------- addendum 16: watch-only coins XRP and HYPE (descriptive; registered 2026-12-08) ----------
+   Records the dashboard's locked official call and the key-moment signal (as addendum 4, |z| >= 2) for XRP and HYPE every slot.
+   They are not part of the one-coin-per-slot selection, Rule 5 or any bet. Purpose: enough fresh data to decide later whether to add them. */
+const ADD16 = path.join(DIR, 'addendum_16_watch_coins.json'), ADD16_RULES = ['Watch: official call', 'Watch: key moment'], ADD16_NAME = 'Watch-only coins XRP and HYPE';
+function addendum16() {
+  if (fs.existsSync(ADD16)) return JSON.parse(fs.readFileSync(ADD16, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z', coins: WATCH,
+    rule: "Every slot S: 'Watch: official call' = the dashboard's locked official LONG/SHORT for XRP and HYPE (engine state); 'Watch: key moment' = addendum 4's key-moment signal on that coin's own 1-minute Coinbase candles (call against the 30-min stretch when |z| >= 2). Score on the 15-minute window direction R(S, S+14); flat windows dropped.",
+    success_rule: 'Descriptive only. Adding a coin to the key-moment selection or Rule 5 would need its own registration after at least 150 watch key moments per coin, with the lower 95% Wilson bound of the hit rate above 51% (break-even at 51c all-in).' };
+  fs.writeFileSync(ADD16, JSON.stringify(a, null, 1)); return a;
+}
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
-  for (const c of COINS) await fetchRecent(c, cd[c], fromMin);
+  for (const c of [...COINS, ...WATCH]) await fetchRecent(c, cd[c], fromMin);
   let preds = readPred(); const have = new Set(preds.map(p => p.S + '|' + p.coin + '|' + p.rule));
   if (!fs.existsSync(PRED)) fs.writeFileSync(PRED, HEAD);
 
@@ -372,6 +402,12 @@ function addendum14() {
       if (Sms >= Date.parse(A4.start_utc) - SLOT && Sms < Date.parse(A4.end_utc))
         for (const c of COINS) { if (have.has(Sms + '|' + c + '|' + ADD4_RULE)) continue; let k = null; try { k = keySignal(cd[c], S); } catch (e) {}
           if (k) rows.push([su, Sms, c, ADD4_RULE, k.pos, made, `z ${k.z.toFixed(2)}`].join(',')); } }
+    { const A16 = addendum16();
+      if (Sms >= Date.parse(A16.start_utc) - SLOT && Sms < Date.parse(A16.end_utc)) { const appW = lockedCalls(Sms, WATCH);
+        for (const c of WATCH) { const m = cd[c]; if (!m.has(S - 1)) continue;
+          if (appW[c] && !have.has(Sms + '|' + c + '|' + ADD16_RULES[0])) rows.push([su, Sms, c, ADD16_RULES[0], appW[c], made, ''].join(','));
+          let k = null; try { k = keySignal(m, S); } catch (e) {}
+          if (k && !have.has(Sms + '|' + c + '|' + ADD16_RULES[1])) rows.push([su, Sms, c, ADD16_RULES[1], k.pos, made, `z ${k.z.toFixed(2)}`].join(',')); } } }
     if (rows.length) fs.appendFileSync(PRED, rows.join('\n') + '\n');
     preds = readPred();
   }
@@ -624,6 +660,26 @@ function addendum14() {
     out.addenda = out.addenda || {};
     out.addenda[ADD14_RULE] = { registered_utc: A14.registered_utc, end_utc: A14.end_utc, groups: { 'side by side': { 'Rule 5': f(r5), 'add-on (first of day, not Rule 5)': f(add), 'Rule 5 + add-on': f(r5.concat(add)) } },
       addon_lower95_cents: lo == null ? null : +(100 * lo).toFixed(2), missing_data: missing, descriptive: true }; }
+  { const A15 = addendum15(), st = Date.parse(A15.start_utc), en = Date.parse(A15.end_utc);
+    const T = { strong: [0, 0], medium: [0, 0], weak: [0, 0] }, F = { flagged: [0, 0], other_up: [0, 0] }; let missing = 0;
+    for (const p of preds) { if (p.rule !== 'App official call' || !p.pos || p.S < st - SLOT || p.S >= en || p.S / MIN + 16 > nowMin) continue;
+      const m = cd[p.coin], S = p.S / MIN, R = ret(m, S, S + 14), r15 = ret(m, S - 15, S - 1), r60 = ret(m, S - 60, S - 1), sd = sd15Before(m, S), z = zFull(m, S);
+      if (R == null || R === 0 || r15 == null || r60 == null || !(sd > 0)) { missing++; continue; }
+      const win = p.pos * R > 0 ? 1 : 0, az = Math.abs(r15 / sd), tier = (z != null && Math.abs(z) >= 2) || az >= 2 ? 'strong' : az >= 1 ? 'medium' : 'weak';
+      T[tier][1]++; T[tier][0] += win;
+      if (p.pos > 0) { const k = tier === 'weak' && r60 > 0.003 && r60 <= 0.01 ? 'flagged' : 'other_up'; F[k][1]++; F[k][0] += win; } }
+    const fmt = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n) });
+    out.addenda = out.addenda || {};
+    out.addenda[ADD15_RULE] = { registered_utc: A15.registered_utc, end_utc: A15.end_utc, groups: { 'confidence tiers': { strong: fmt(T.strong), medium: fmt(T.medium), weak: fmt(T.weak) },
+      'UP calls': { 'weak UP in a rising hour (flagged)': fmt(F.flagged), 'other UP calls': fmt(F.other_up) } }, missing_data: missing, descriptive: true }; }
+  { const A16 = addendum16(), G = {};
+    for (const p of preds) { if (!ADD16_RULES.includes(p.rule) || !p.pos || p.S / MIN + 16 > nowMin) continue; const m = cd[p.coin]; if (!m) continue;
+      const R = ret(m, p.S / MIN, p.S / MIN + 14); if (R == null || R === 0) continue;
+      const g = ((G[p.rule] ||= {})[p.coin] ||= [0, 0]); g[1]++; g[0] += p.pos * R > 0 ? 1 : 0; }
+    const fmt = ([k, n]) => ({ calls: n, right_pct: n ? +(100 * k / n).toFixed(1) : null, ci95: wilson(k, n) }), grp = {};
+    for (const r of ADD16_RULES) { grp[r] = {}; for (const c of WATCH) grp[r][c] = fmt((G[r] || {})[c] || [0, 0]); }
+    out.addenda = out.addenda || {};
+    out.addenda[ADD16_NAME] = { registered_utc: A16.registered_utc, end_utc: A16.end_utc, groups: grp, descriptive: true }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

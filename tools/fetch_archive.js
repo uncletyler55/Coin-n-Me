@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const [from, to, folder = 'archive_1m'] = process.argv.slice(2); const OUT = path.join(__dirname, '..', 'data', folder);
-const PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD' }; fs.mkdirSync(OUT, { recursive: true });
+const PIDS = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD', XRP: 'XRP-USD', HYPE: 'HYPE-USD' }; fs.mkdirSync(OUT, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function get(pid, a, b) { for (let k = 0; k < 4; k++) { try { const r = await fetch(`https://api.coinbase.com/api/v3/brokerage/market/products/${pid}/candles?start=${a / 1000}&end=${b / 1000}&granularity=ONE_MINUTE`); if (r.ok) return ((await r.json()).candles || []); } catch (e) {} await sleep(1000 * (k + 1)); } return []; }
 (async () => {

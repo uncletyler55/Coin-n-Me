@@ -51,6 +51,7 @@ header h1{font-size:24px;margin:0;letter-spacing:-.01em}
   </div>
 </header>
 <div id="note"></div>
+<div id="feedMon" style="font-size:12px;margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center"></div>
 </div>
 
 <style>
@@ -118,7 +119,7 @@ body:not(.swing) [data-swing]{display:none!important}
     <p class="mute" style="font-size:13px;margin:0">Pick a side for any coin. 15-minute calls follow the market's clock: whenever you pick, the call is locked at the live price and checked at the end of the current slot (:00, :15, :30 or :45). Then the buttons reset for the next slot. With under a minute left in a slot, the pick counts for the next slot. The dashboard's own call for the same slot is checked the same way, so you can compare. Saved in this browser.</p>
     <div class="mypick" id="myPick"></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><b>History</b>
-      <div style="display:flex;flex-wrap:wrap;gap:6px"><div class="seg" id="myF" style="margin:0"><button data-f="all">All coins</button><button data-f="BTC">BTC</button><button data-f="ETH">ETH</button><button data-f="SOL">SOL</button></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px"><div class="seg" id="myF" style="margin:0"><button data-f="all">All coins</button><button data-f="BTC">BTC</button><button data-f="ETH">ETH</button><button data-f="SOL">SOL</button><button data-f="XRP">XRP</button><button data-f="HYPE">HYPE</button></div>
       </div></div>
     <div class="kv" id="myStats" style="font-size:14px;gap:8px 12px"></div>
     <div class="fig" style="height:240px"><svg id="myChart"></svg></div>
@@ -133,7 +134,7 @@ body:not(.swing) [data-swing]{display:none!important}
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0">Order book · Coinbase (official, live)</h2><span class="mute" style="font-size:13px" id="bkSrc">connecting…</span></div>
     <p class="mute" style="font-size:13px;margin:0">Resting buy orders (bids) and sell orders (asks) on Coinbase, straight from its public order book feed. <b>Pressure</b> compares the dollars waiting to buy against the dollars waiting to sell close to the price: more bids leans up, more asks leans down. <b>Walls</b> are unusually large orders that can act as support or resistance. Used as a signal in the 15-minute calls.</p>
     <div class="bkc" id="bkCards"></div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><b id="bkTitle">Depth within ±1% of the price</b><div class="seg" id="bkSel" style="margin:0"><button data-bk="bitcoin">BTC</button><button data-bk="ethereum">ETH</button><button data-bk="solana">SOL</button></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><b id="bkTitle">Depth within ±1% of the price</b><div class="seg" id="bkSel" style="margin:0"><button data-bk="bitcoin">BTC</button><button data-bk="ethereum">ETH</button><button data-bk="solana">SOL</button><button data-bk="ripple">XRP</button><button data-bk="hyperliquid">HYPE</button></div></div>
     <div class="fig" style="height:220px"><svg id="bkChart"></svg></div>
     <div class="legend"><span><i style="background:#2fd17a"></i>bids (buyers), stacked from the price down</span><span><i style="background:#ff4d4d"></i>asks (sellers), stacked from the price up</span></div>
   </div>
@@ -545,7 +546,10 @@ footer a{color:var(--mint)}
 <script>
 {
 // id, symbol, name, colour, Coinbase product, Binance.US symbols
-const COINS=[['bitcoin','BTC','Bitcoin','#f7931a','BTC-USD',['BTCUSD','BTCUSDT']],['ethereum','ETH','Ethereum','#8c8cff','ETH-USD',['ETHUSD','ETHUSDT']],['solana','SOL','Solana','#14f195','SOL-USD',['SOLUSD','SOLUSDT']]];
+const COINS=[['bitcoin','BTC','Bitcoin','#f7931a','BTC-USD',['BTCUSD','BTCUSDT']],['ethereum','ETH','Ethereum','#8c8cff','ETH-USD',['ETHUSD','ETHUSDT']],['solana','SOL','Solana','#14f195','SOL-USD',['SOLUSD','SOLUSDT']],['ripple','XRP','XRP','#3fa9f5','XRP-USD',['XRPUSD','XRPUSDT']],['hyperliquid','HYPE','Hyperliquid','#97fce4','HYPE-USD',[]]];
+// Betting rules (key moments, Rule 5, alerts, one-bet line) use only these three. XRP and HYPE are watch-only since 2026-12-08:
+// live cards, official calls and recording, scored in forward-test addendum 16, never in the key-moment selection.
+const CORE=new Set(['bitcoin','ethereum','solana']),CORE_SYM=new Set(['BTC','ETH','SOL']);
 const META=Object.fromEntries(COINS.map(c=>[c[0],{sym:c[1],name:c[2],col:c[3],cb:c[4],bn:c[5]}]));
 const CG='https://api.coingecko.com/api/v3';
 const TICK=30,IVS=[5,10,15];
@@ -937,7 +941,7 @@ async function loadNews(){
 }
 const BULL=/\b(surge[sd]?|soar(s|ed|ing)?|rall(y|ies|ied)|jump(s|ed)?|gain(s|ed)?|ris(e|es|ing)|rose|record high|all-time high|bull(ish|s)?|breakout|break(s)? above|approv(e|es|ed|al)|inflows?|adopt(s|ion|ed)?|upgrade[sd]?|rebound(s|ed)?|recover(s|y|ed)?|accumulat\w*|buy(s|ing)?|climb(s|ed)?|tops?|reclaim(s|ed)?|green)\b/gi;
 const BEAR=/\b(plunge[sd]?|crash(es|ed)?|drop(s|ped)?|fall(s|ing)?|fell|slump(s|ed)?|sell-?off|bear(ish|s)?|hack(s|ed)?|exploit(s|ed)?|lawsuit|sue[sd]?|ban(s|ned)?|outflows?|liquidat\w*|fraud|investigat\w*|fine[sd]?|decline[sd]?|dump(s|ed)?|warn(s|ing)?|fear(s)?|slide[sd]?|tumble[sd]?|loss(es)?|sink(s)?|sank|break(s)? below|red)\b/gi;
-const COIN_RE={BTC:/\b(bitcoin|btc)\b/i,ETH:/\b(ethereum|ether|eth)\b/i,SOL:/\b(solana|sol)\b/i};
+const COIN_RE={BTC:/\b(bitcoin|btc)\b/i,ETH:/\b(ethereum|ether|eth)\b/i,SOL:/\b(solana|sol)\b/i,XRP:/\b(xrp|ripple)\b/i,HYPE:/\b(hype|hyperliquid)\b/i};
 const MARKET_RE=/\b(crypto|cryptocurrenc(y|ies)|market|digital assets?)\b/i;
 function newsFor(sym){
   const now=Date.now(),items=[];let sw=0,ws=0;
@@ -1238,7 +1242,7 @@ function swingAnalyze(id,S0,force,mName){
 /* swing methods: each one makes a LONG/SHORT call at past 6-hour closes (every 12 hours); a call is marked correct when price is on its side 3 days later.
    User rule: if the method in use is wrong on more than 75% of its recent calls, replace it with the method that was right most often. */
 const SWM_KEY='cld_swmeth_v1';let swMeth={};try{swMeth=JSON.parse(localStorage.getItem(SWM_KEY))||{}}catch(e){}
-const SW_LEAD={bitcoin:'ethereum',ethereum:'bitcoin',solana:'ethereum'},SW_WIN=24,SW_MIN=8,SW_BAD=0.75,swEv={};
+const SW_LEAD={bitcoin:'ethereum',ethereum:'bitcoin',solana:'ethereum',ripple:'bitcoin',hyperliquid:'bitcoin'},SW_WIN=24,SW_MIN=8,SW_BAD=0.75,swEv={};
 const closeAt=(S,T)=>{let r=null;for(const c of S.h){if(c.t+S.hms<=T)r=c;else break}return r?r.c:null};
 const SW_METHODS=[
  {k:'full',name:'Full analysis',about:'the weighted score: daily trend, 6-hour structure, momentum, volume, patterns, PB50, room to move',dir:(id,S)=>{const A=swingAnalyze(id,S);return A?A.plan.dir:0}},
@@ -1361,7 +1365,7 @@ function etMidnight(t){const et=new Date(new Date(t).toLocaleString('en-US',{tim
 function keyQueue(S0){   // today's key moments up to slot S0, in time order (then BTC, ETH, SOL); each gets a place in the day's queue
   const mid=Math.ceil(etMidnight(S0)/900000)*900000,q=[];
   for(let S=mid;S<=S0;S+=900000){let best=null;   // one call per slot: the coins move together, so pick the most stretched one
-    for(const[id,sym]of COINS){const C1=cache1m[id];if(!C1||!C1.c)continue;C1.c._id=id;const k=swingSignal(C1.c,S);if(k&&k.key&&(!best||Math.abs(k.z)>Math.abs(best.z)))best={S,id,sym,dir:k.dir,z:k.z}}
+    for(const[id,sym]of COINS){if(!CORE.has(id))continue;const C1=cache1m[id];if(!C1||!C1.c)continue;C1.c._id=id;const k=swingSignal(C1.c,S);if(k&&k.key&&(!best||Math.abs(k.z)>Math.abs(best.z)))best={S,id,sym,dir:k.dir,z:k.z}}
     if(best)q.push(best)}
   return q}
 function keyPlace(id,S0){const q=keyQueue(S0),i=q.findIndex(x=>x.S===S0&&x.id===id);return{n:i<0?null:i+1,used:Math.min(KEY_CAP,q.filter(x=>x.S<S0||(x.S===S0&&q.indexOf(x)<=i)).length),total:q.length}}
@@ -1438,10 +1442,19 @@ const BJS_KEY='cnm_bet_sizer_v1';let BJS={start:null,pct:2,price:51};try{Object.
 const bjsSave=()=>{try{localStorage.setItem(BJS_KEY,JSON.stringify(BJS))}catch(e){}};
 function bjBalance(){if(!(BJS.start>0))return null;let net=0;for(const b of BJ){if(b.status&&b.status!=='placed')continue;const r=b.manual||b.result;if(r==='won')net+=b.qty-b.cost;else if(r==='lost')net-=b.cost}
   const open=BJ.filter(b=>(!b.status||b.status==='placed')&&!(b.manual||b.result)).reduce((a,b)=>a+b.cost,0);return{bal:BJS.start+net,net,open}}
+// Stake rules (2026-12-08 test from a $100 start, see docs): Coinbase's smallest order appears to be $1, so never fewer contracts than reach $1;
+// first 30 logged bets use that minimum (2 contracts at 51c) whatever the % setting; after that, % of available balance, rounded down, never below the minimum.
+function bjQty(B){const c=(BJS.price||51)/100,minQ=Math.max(1,Math.ceil(1/c-1e-9)),avail=Math.max(0,B.bal-B.open),settled=BJ.filter(b=>(!b.status||b.status==='placed')&&(b.manual||b.result)).length,starter=settled<30;
+  let qty=starter?minQ:Math.max(minQ,Math.floor(avail*BJS.pct/100/c));if(qty*c>avail)qty=Math.floor(avail/c);return{qty,minQ,starter,settled,avail}}
+// Pause checks from the journal itself: down 25% from the start, or no edge after 50 settled bets.
+function bjPause(B){const done=BJ.filter(b=>(!b.status||b.status==='placed')&&(b.manual||b.result));const out=[];
+  if(B&&BJS.start>0&&B.bal<=BJS.start*0.75)out.push(`Balance is down ${Math.round((1-B.bal/BJS.start)*100)}% from the start. Pause real bets and keep logging skips until the forward test says Rule 5 works.`);
+  if(done.length>=50){let q=0,w=0,p=0;for(const b of done){q+=b.qty;p+=b.cost;if((b.manual||b.result)==='won')w+=b.qty}if(q&&w/q<=p/q)out.push(`After ${done.length} bets your hit rate (${(w/q*100).toFixed(1)}%) is not above your average price (${(p/q*100).toFixed(1)}¢): no edge so far. Pause real bets.`)}
+  return out}
 function renderSizer(){const out=$('bjSizeOut');if(!out)return;
   const st=$('bjStart'),pc=$('bjPct'),pr=$('bjPrice');if(st&&document.activeElement!==st&&BJS.start>0)st.value=BJS.start;if(pc&&document.activeElement!==pc)pc.value=String(BJS.pct);if(pr&&document.activeElement!==pr)pr.value=BJS.price;
   const B=bjBalance();if(!B){out.innerHTML='<span class="mute">Enter your starting balance to get a suggested stake. Your settled journal bets are added and subtracted automatically.</span>';return}
-  const c=BJS.price/100,avail=Math.max(0,B.bal-B.open),stake=avail*BJS.pct/100,qty=Math.floor(stake/c),cost=qty*c,settled=BJ.filter(b=>(!b.status||b.status==='placed')&&(b.manual||b.result)).length;
+  const c=BJS.price/100,avail=Math.max(0,B.bal-B.open),stake=avail*BJS.pct/100,SZ=bjQty(B),qty=SZ.qty,cost=qty*c,settled=SZ.settled;
   const q=0.595,kelly=c<1?(q-c)/(1-c):0,m$=v=>'$'+v.toFixed(2);
   const warn=[];
   if(BJS.price>Math.round(PM_ALLIN_CAP*100))warn.push(`<b class="dn">Price is above the ${Math.round(PM_ALLIN_CAP*100)}¢ all-in limit: skip this bet.</b>`);
@@ -1449,9 +1462,12 @@ function renderSizer(){const out=$('bjSizeOut');if(!out)return;
   else if(BJS.pct>5)warn.push('<b style="color:#f0b85a">Above 5% is aggressive</b>: simulated drops of 50% or more happened on most paths at 10%.');
   if(kelly<=0)warn.push('<b class="dn">At this price the backtest shows no edge: skip.</b>');
   else if(BJS.pct/100>kelly/2)warn.push(`<span style="color:#f0b85a">This is more than half of the backtest's growth-maximizing size (${(kelly*100).toFixed(0)}% at ${BJS.price}¢), and that estimate is unproven.</span>`);
-  if(settled<30)warn.push(`<span class="mute">Starter phase: ${settled} of 30 bets logged. Keep to 1–2% until the journal confirms your real price and hit rate.</span>`);
-  if(qty<1)warn.push('<span class="mute">The stake is smaller than one contract at this price.</span>');
-  out.innerHTML=`<div>Balance <b>${m$(B.bal)}</b> <span class="mute">(start ${m$(BJS.start)} ${B.net>=0?'+':'−'} ${m$(Math.abs(B.net))} from settled bets${B.open?`, ${m$(B.open)} in open bets`:''})</span> · suggested stake <b>${m$(stake)}</b> → <b>${qty} contract${qty===1?'':'s'}</b> at ${BJS.price}¢ = ${m$(cost)} <span class="mute">· pays ${m$(qty)} if right, loses ${m$(cost)} if wrong</span></div>`+(warn.length?`<div style="display:grid;gap:3px;margin-top:4px;font-size:13px">${warn.map(w=>`<div>${w}</div>`).join('')}</div>`:'');}
+  for(const p of bjPause(B))warn.unshift(`<b class="dn">${p}</b>`);
+  if(SZ.starter)warn.push(`<span class="mute">Starter phase: ${settled} of 30 bets logged, so the stake is fixed at ${SZ.minQ} contracts (about $1, Coinbase's apparent minimum order) whatever the % above. Sizing by % starts after 30 logged bets.</span>`);
+  else if(Math.floor(stake/c)<SZ.minQ)warn.push(`<span class="mute">${BJS.pct}% of the balance is under $1, so the stake is rounded up to ${SZ.minQ} contracts.</span>`);
+  if(qty<1)warn.push('<b class="dn">Not enough balance for one order.</b>');
+  {const E={2:['$107–$176','$85–$133'],5:['$113–$406','$59–$203'],10:['$101–$1,193','$29–$321']}[BJS.pct];if(E&&BJS.start>=50&&BJS.start<=200)warn.push(`<span class="mute">Simulated 3 months from $100 at ${BJS.pct}% (10–90% range): ${E[0]} if the backtest's edge is real (59.5% right), ${E[1]} if the true rate is only 53%. These are simulations, not promises.</span>`)}
+  out.innerHTML=`<div>Balance <b>${m$(B.bal)}</b> <span class="mute">(start ${m$(BJS.start)} ${B.net>=0?'+':'−'} ${m$(Math.abs(B.net))} from settled bets${B.open?`, ${m$(B.open)} in open bets`:''})</span> · ${SZ.starter?'starter stake':`${BJS.pct}% = ${m$(stake)}`} → <b>${qty} contract${qty===1?'':'s'}</b> at ${BJS.price}¢ = ${m$(cost)} <span class="mute">· pays ${m$(qty)} if right, loses ${m$(cost)} if wrong</span></div>`+(warn.length?`<div style="display:grid;gap:3px;margin-top:4px;font-size:13px">${warn.map(w=>`<div>${w}</div>`).join('')}</div>`:'');}
 document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='bjStart'){BJS.start=+e.target.value||null;bjsSave();renderSizer()}else if(id==='bjPrice'){const v=Math.round(+e.target.value);if(v>=1&&v<=99){BJS.price=v;bjsSave();renderSizer()}}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='bjPct'){BJS.pct=+e.target.value;bjsSave();renderSizer()}});
 function renderJournal(){if(!$('bjTable'))return;bjDefaultTime();try{renderSizer()}catch(e){}let changed=false;
@@ -1489,8 +1505,55 @@ setInterval(()=>{try{renderJournal()}catch(e){}},30000);setTimeout(()=>{try{rend
 // 51¢ all-in is about 2¢ under the ~53% break-even seen for key moments on Kalshi settlements. Earlier versions computed 51¢ as the ask before
 // fees (≈52.75¢ all-in) while saying "including all fees"; the all-in reading is the stricter one and is now the definition (2026-12-08).
 const PM_ALLIN_CAP=0.51;
+/* ---- Feed monitor: delay and gaps on the live price and order-book streams (fast feed health) ----
+   delay = when this browser received a trade minus the exchange's trade time (includes any clock difference on this device).
+   gap = 10 s or more with no message while the stream was connected. Counts reset at midnight ET. */
+const FEED={day:'',price:{last:0,lags:[],gaps:0,longest:0,reconn:-1,opens:0},book:{last:0,gaps:0,longest:0,reconn:-1,resync:0}};
+function feedDay(){const d=new Date().toLocaleDateString('en-US',{timeZone:'America/New_York'});if(FEED.day!==d){FEED.day=d;for(const k of['price','book']){const f=FEED[k];f.gaps=0;f.longest=0;f.reconn=Math.min(f.reconn,0);if(f.resync!=null)f.resync=0}}}
+function feedSeen(k,t){feedDay();const f=FEED[k],now=Date.now();
+  if(f.last&&!document.hidden){const g=now-f.last;if(g>=10000){f.gaps++;f.longest=Math.max(f.longest,g)}}
+  f.last=now;if(k==='price'&&t>0){const lag=now-t;if(lag>-5000&&lag<120000){f.lags.push(Math.max(0,lag));if(f.lags.length>120)f.lags.shift()}}}
+function feedOpen(k){feedDay();const f=FEED[k];f.reconn++;f.last=0}
+function feedResync(){feedDay();FEED.book.resync++}
+function q_(a,p){if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(p*b.length))]}
+function feedHealth(){const f=FEED.price,age=f.last?(Date.now()-f.last)/1000:null,med=q_(f.lags,0.5),p90=q_(f.lags,0.9);
+  const ok=age!=null&&age<10&&(med==null||med<3000),warn=age!=null&&age<20;
+  return{ok,lvl:ok?'ok':warn?'warn':'bad',age,med,p90}}
+function renderFeed(){const el=$('feedMon');if(!el)return;feedDay();const h=feedHealth(),P=FEED.price,B=FEED.book;
+  const col=h.lvl==='ok'?'var(--mint)':h.lvl==='warn'?'#f0b85a':'#ff8f8f',s=v=>v==null?'–':(v/1000).toFixed(v<10000?1:0)+'s';
+  const bAge=B.last?Math.round((Date.now()-B.last)/1000):null;
+  el.innerHTML=`<span class="tag" style="border-color:${col};color:${col}">Feed ${h.lvl==='ok'?'healthy':h.lvl==='warn'?'slow':'stale'}</span>`
+    +`<span class="mute">Prices: last update ${h.age==null?'none yet':Math.round(h.age)+'s ago'} · delay ${s(h.med)} (slowest 10%: ${s(h.p90)}) · gaps today ${P.gaps}${P.longest?` (longest ${Math.round(P.longest/1000)}s)`:''} · reconnects ${Math.max(0,P.reconn)}</span>`
+    +`<span class="mute">Order book: ${bAge==null?'not connected':`last update ${bAge}s ago`} · gaps ${B.gaps} · resyncs ${B.resync}</span>`
+    +(h.lvl==='bad'?`<b class="dn">Live prices are stale: don't place a bet from this page until this turns green.</b>`:'');
+  document.querySelectorAll('.tkLeft').forEach(x=>{const e=+x.dataset.end;x.textContent=mmss(Math.max(0,e-Date.now()))+' left'})}
+setInterval(()=>{if(!document.hidden)try{renderFeed()}catch(e){}},1000);
+
+/* ---- One-tap order ticket: everything needed to place a key-moment bet by hand in Coinbase. Places nothing itself. ---- */
+const PM_URL='https://www.coinbase.com/predictions';
+function tkLocal(S){const d=new Date(S),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`}
+function tkStake(){const B=bjBalance();if(!B)return null;const SZ=bjQty(B),c=(BJS.price||51)/100,pz=bjPause(B);return{qty:SZ.qty,cost:SZ.qty*c,pct:SZ.starter?null:BJS.pct,starter:SZ.starter,pause:pz.length>0}}
+function ticketLine(id,S,q){const sym=META[id].sym,side=q.dir>0?'UP':'DOWN',g=keyGroup(id,S,q),r5=g&&g.known?(g.A||g.F?'BET':'SKIP'):'?',end=S+900000;
+  const st=tkStake(),cap=Math.round(PM_ALLIN_CAP*100),h=feedHealth();
+  const stake=st?(st.pause?'<b class="dn">bet size helper says pause real bets</b>':st.qty>0?`${st.qty} contract${st.qty>1?'s':''} (about $${st.cost.toFixed(2)}${st.starter?', starter phase':`, ${st.pct}% of balance`})`:'balance too small for 1 contract'):'set a balance in the bet size helper';
+  const txt=`${sym} 15-min ${hm(S)}-${hm(end)} ET: ${side}. Max ${cap}c all-in per contract.${st&&st.qty>0?` ${st.qty} contracts.`:''}`;
+  const d=`data-id="${id}" data-s="${S}" data-side="${side}" data-qty="${st&&st.qty>0?st.qty:1}" data-why="${r5==='BET'?'Rule 5 BET':'Key moment'}" data-txt="${txt.replace(/"/g,'')}"`;
+  return`<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px;display:grid;gap:6px">
+    <div><b>Order ticket</b> <span class="mute">· you place it yourself in Coinbase; this page never places orders</span></div>
+    ${r5==='SKIP'?'<div><b class="dn">Rule 5 says SKIP this one.</b> <span class="mute">The ticket is here only for reference.</span></div>':''}
+    <div><b>${sym}</b> · 15-min window ${hm(S)}–${hm(end)} · <b class="${side==='UP'?'up':'dn'}">${side==='UP'?'▲ UP':'▼ DOWN'}</b> · only up to <b>${cap}¢ all-in</b> per contract · ${stake} · <span class="tkLeft" data-end="${end}">${mmss(Math.max(0,end-Date.now()))} left</span></div>
+    ${h.lvl!=='ok'?`<div class="dn">Live prices are ${h.lvl==='warn'?'slow':'stale'} right now: check the price in Coinbase before betting.</div>`:''}
+    <div style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn tkBtn" data-act="copy" ${d}>Copy ticket</button><button class="btn tkBtn" data-act="open" ${d}>Open Coinbase Predictions</button><button class="btn tkBtn" data-act="log" ${d}>Log it in the bet journal</button></div>
+  </div>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.tkBtn');if(!b)return;const D=b.dataset;
+  if(D.act==='copy'){const done=()=>{b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy ticket',1500)};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(D.txt).then(done,()=>prompt('Copy this ticket:',D.txt));else prompt('Copy this ticket:',D.txt)}
+  else if(D.act==='open')window.open(PM_URL,'_blank','noopener');
+  else if(D.act==='log'){const set=(k,v)=>{const x=$(k);if(x)x.value=v};set('bjCoin',META[D.id].sym);set('bjTime',tkLocal(+D.s));set('bjSide',D.side);set('bjQty',D.qty);set('bjWhy',D.why);set('bjStatus','placed');
+    const c=$('bjCard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});const cost=$('bjCost');if(cost)setTimeout(()=>cost.focus(),400)}});
+
 function pmLine(h){return`<div style="font-size:13px;margin-top:4px">Coinbase Predictions: worth buying only up to <b>${Math.round(PM_ALLIN_CAP*100)}¢ all-in per contract</b> <span class="mute">· all-in = the total per contract on Coinbase's order preview (price + Kalshi fee + Coinbase markup) · above that, skip · on Kalshi's settlements key moments were right ~53%, so ${Math.round(PM_ALLIN_CAP*100)}¢ all-in leaves about a 2¢ safety margin</span></div>`}
-function oneBetLine(){const s=COINS.map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
+function oneBetLine(){const s=COINS.filter(([id])=>CORE.has(id)).map(([id])=>(call15(id)||{}).side).filter(Boolean);if(s.length<3||!s.every(x=>x===s[0]))return'';
   return`<div class="mute" style="font-size:12px;margin-top:2px">All three calls are ${s[0]}: the coins move together ~72% of the time, so this is close to one bet, not three.</div>`}
 /* ---- focus view: hide everything that doesn't help call the next 15 minutes (tagged data-extra); one button shows it all again ---- */
 try{(function(){if(typeof document==='undefined'||!document.body||!document.getElementById||!document.getElementById('focusBtn')||!document.body.classList)return;let f=true;try{f=localStorage.getItem('cld_focus')!=='0'}catch(e){}
@@ -1815,12 +1878,12 @@ function daySummary(rows){   // rows: autoLog entries of one day
     const hrs=Object.entries(byH).filter(([,v])=>v[1]>=3).map(([h,v])=>({h:+h,p:v[0]/v[1],w:v[0],n:v[1]})).sort((a,b)=>b.p-a.p);
     const meth={};for(const x of d)meth[x.m]=(meth[x.m]||0)+1;const topM=Object.entries(meth).sort((a,b)=>b[1]-a[1])[0];
     return{sym,n:d.length,w,pct:d.length?w/d.length*100:0,L:[L.filter(x=>x.ok).length,L.length],S:[Sh.filter(x=>x.ok).length,Sh.length],up,down:d.length-up,streak:best,lstreak:worst,lEnd:wEnd,bestH:hrs[0],worstH:hrs[hrs.length-1],method:topM?topM[0]:null}});
-  const n=per.reduce((a,x)=>a+x.n,0),w=per.reduce((a,x)=>a+x.w,0);return{per,n,w,pct:n?w/n*100:0}}
+  const pc=per.filter(x=>CORE_SYM.has(x.sym)),n=pc.reduce((a,x)=>a+x.n,0),w=pc.reduce((a,x)=>a+x.w,0);return{per,n,w,pct:n?w/n*100:0}}   // totals: BTC, ETH, SOL only (XRP, HYPE watch-only)
 function renderDaily(){
   if(!$('dlTable'))return;const now=Date.now(),d0=dayStartOf(now),yd0=dayStartOf(d0-12*3600e3),f=(w,n)=>n?`${w}/${n} (${Math.round(w/n*100)}%)`:'—';
-  const today=autoLog.filter(x=>x.S>=d0),yest=autoLog.filter(x=>x.S>=yd0&&x.S<d0),hr=h=>{const d=new Date(2000,0,1,h);return d.toLocaleTimeString([],{hour:'numeric'})};
+  const todayAll=autoLog.filter(x=>x.S>=d0),today=todayAll.filter(x=>CORE_SYM.has(x.sym)),yest=autoLog.filter(x=>x.S>=yd0&&x.S<d0),hr=h=>{const d=new Date(2000,0,1,h);return d.toLocaleTimeString([],{hour:'numeric'})};
   $('dlDay').textContent=new Date(now).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})+` · resets at midnight (in ${Math.floor((d0+86400e3-now)/3600e3)}h ${Math.floor((d0+86400e3-now)%3600e3/60000)}m)`;
-  const T=daySummary(today);
+  const T=daySummary(todayAll);
   // labels vs the benchmark (always UP): Freeze = both right, Jump = official right & benchmark wrong, Swing = benchmark right & official wrong, Both wrong
   const LBL={Freeze:{c:'#8fc7ff',bg:'rgba(143,199,255,.10)'},Jump:{c:'var(--mint)',bg:'rgba(184,245,208,.10)'},Swing:{c:'#f0b85a',bg:'rgba(255,190,90,.10)'},'Both wrong':{c:'#ff8f8f',bg:'rgba(255,120,120,.10)'}};
   const lab=x=>x.call==='LONG'?(x.mk==='LONG'?'Freeze':'Both wrong'):(x.mk==='LONG'?'Swing':'Jump');
@@ -1829,23 +1892,28 @@ function renderDaily(){
   const C0=cnt(today),bRight=today.filter(x=>x.mk==='LONG').length,oRight=today.filter(x=>x.ok).length;
   const blk=[0,3,6,9,12,15,18,21].map(h=>{const r=today.filter(x=>{const hh=new Date(x.S).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false})%24;return hh>=h&&hh<h+3});return{h,n:r.length,c:cnt(r)}}).filter(b=>b.n);
   const hl=h=>(h%12||12)+(h<12?' AM':' PM');
-  $('dlToday').innerHTML=`<span>Today's labels (benchmark = always UP)</span><b>${Object.entries(C0).map(([l,v])=>`${tag(l)} ${v}`).join(' &nbsp;')}</b>`
+  $('dlToday').innerHTML=`<span>Coins counted</span><b style="font-weight:400">BTC, ETH and SOL <span class="mute">· XRP and HYPE are watch-only: their calls show in the table below but are left out of every total and label count</span></b><span>Today's labels (benchmark = always UP)</span><b>${Object.entries(C0).map(([l,v])=>`${tag(l)} ${v}`).join(' &nbsp;')}</b>`
     +`<span>Official vs benchmark today</span><b>official right ${f(oRight,today.length)} · benchmark (always UP) right ${f(bRight,today.length)} <span class="mute" style="font-weight:400">· ${COINS.map(([,sym])=>{const r=today.filter(x=>x.sym===sym),c=cnt(r);return`${sym} F${c.Freeze} J${c.Jump} S${c.Swing} B${c['Both wrong']}`}).join(' · ')}</span></b>`
     +`<span>By time today (ET)</span><b style="font-weight:400">${blk.length?blk.map(b=>`${hl(b.h)}–${hl((b.h+3)%24)}: <span style="color:${LBL.Freeze.c}">F${b.c.Freeze}</span> <span style="color:${LBL.Jump.c}">J${b.c.Jump}</span> <span style="color:${LBL.Swing.c}">S${b.c.Swing}</span> <span style="color:${LBL['Both wrong'].c}">B${b.c['Both wrong']}</span>`).join(' · '):'<span class="mute">none yet</span>'}</b>`
+    +(()=>{const idOf=sym=>(COINS.find(c=>c[1]===sym)||[])[0];const bw=today.filter(x=>lab(x)==='Both wrong'),why={noise:0,rising:0,kept:0,unk:0};
+      for(const x of bw){const d=callDiag(idOf(x.sym),x.S);if(!d)why.unk++;else if(d.weakUpRisingHour)why.rising++;else if(d.tier==='weak')why.noise++;else why.kept++}
+      const tiers={strong:[0,0],medium:[0,0],weak:[0,0]};for(const x of today){const d=callDiag(idOf(x.sym),x.S);if(d){tiers[d.tier][1]++;if(x.ok)tiers[d.tier][0]++}}
+      return`<span>Why both were wrong today</span><b style="font-weight:400">${bw.length?`<b style="color:#ff8f8f">${bw.length}</b> both-wrong calls (official UP, market down): ${why.noise} faded a tiny dip (coin-flip calls) · ${why.rising} small dip while the last hour was rising (the setup that fails most) · ${why.kept} the drop kept going${why.unk?` · ${why.unk} not checked yet`:''}`:'<span class="mute">none yet</span>'}</b>`
+        +`<span>Official calls by confidence today</span><b style="font-weight:400">${['strong','medium','weak'].map(t=>`${t} ${f(tiers[t][0],tiers[t][1])}`).join(' · ')} <span class="mute">· backtest: strong 54–55%, medium 50–55%, weak 51% (coin flip)</span></b>`})()
     +`<span>Trend snapshot (Apr–Dec backtest)</span><span class="mute" style="font-size:12px">Each label is about a quarter of calls (Freeze 26%, Jump 26%, Swing 23–24%, Both wrong 24–26%). After the coin rose more than 1% over 24 hours, Jump rises to 28.5–29%: official DOWN calls were right 53–56%, UP calls only 48–51%. After a 24-hour drop of more than 1%, Freeze rises to 27–28%. Key moments have more Freeze (28.5–30%). Time of day and volume before the slot make little difference. Daily counts are saved for learning in data/learning/call_log_labels.json.</span>`
     +T.per.map(p=>`<span>${p.sym} today</span><b class="${p.n&&p.pct>=SC_TARGET?'up':''}">${f(p.w,p.n)}${p.n?` <span class="mute" style="font-weight:400">· longest losing streak ${p.lstreak}</span>`:''}</b>`).join('')+`<span>All coins today</span><b>${f(T.w,T.n)}</b>`;
   // newest slot first; the slot in progress shows the live call, not yet checked
   const slots=[];for(let S=Math.floor(now/900000)*900000;S>=d0;S-=900000)slots.push(S);
-  const cell=(sym,S,id)=>{const x=today.find(y=>y.sym===sym&&y.S===S);
+  const cell=(sym,S,id)=>{const x=todayAll.find(y=>y.sym===sym&&y.S===S);
     if(x){const l=lab(x),bOk=x.mk==='LONG',oOk=x.ok;
-      return`<td style="background:${LBL[l].bg};box-shadow:inset 3px 0 0 ${LBL[l].c}">${tag(l)} <span class="mute">benchmark</span> ▲ UP ${bOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} · <span class="mute">official</span> <b class="${x.call==='LONG'?'up':'dn'}">${x.call==='LONG'?'▲ UP':'▼ DOWN'}</b> ${oOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} <span class="mute">· market ${x.mk==='LONG'?'up':'down'}</span></td>`}
+      return`<td style="background:${LBL[l].bg};box-shadow:inset 3px 0 0 ${LBL[l].c}">${tag(l)} <span class="mute">benchmark</span> ▲ UP ${bOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} · <span class="mute">official</span> <b class="${x.call==='LONG'?'up':'dn'}">${x.call==='LONG'?'▲ UP':'▼ DOWN'}</b> ${oOk?'<b class="up">✓</b>':'<b class="dn">✗</b>'} <span class="mute">· market ${x.mk==='LONG'?'up':'down'}</span>${(()=>{const d=callDiag(id,x.S);return(d?` <span class="tag" style="font-size:10px;opacity:.85">${d.tier}</span>`:'')+(l==='Both wrong'?`<div style="font-size:11px;color:#ffb0b0;margin-top:2px">why: ${bothWrongWhy(d)}</div>`:'')})()}</td>`}
     if(S+900000>now){const R=recNow[id];return R?`<td><b class="${R.side==='LONG'?'up':'dn'}">${R.side==='LONG'?'▲ LONG':'▼ SHORT'}</b> <span class="mute">in progress</span></td>`:'<td class="mute">…</td>'}
     return`<td class="mute">${S+900000>now-60000?'checking…':'no call (flat or no data)'}</td>`};
   $('dlTable').innerHTML=`<thead><tr><th>Slot</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${slots.map(S=>`<tr><td>${hm(S)}–${hm(S+900000)}</td>${COINS.map(([id,sym])=>cell(sym,S,id)).join('')}</tr>`).join('')}</tbody>`;
   const Y=daySummary(yest);$('dlYT').textContent=`Yesterday's summary · ${new Date(yd0).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}`;
   $('dlYest').innerHTML=Y.n?`<div><b>All coins: ${f(Y.w,Y.n)}</b> right vs the market's direction for each slot (target ${SC_TARGET}%).</div>`+Y.per.map(p=>p.n?`<div><b>${p.sym}</b>: ${f(p.w,p.n)} · LONG calls right ${f(...p.L)}, SHORT calls right ${f(...p.S)} · market went up in ${p.up} slots, down in ${p.down} · longest run of right calls ${p.streak} · <b>longest losing streak ${p.lstreak}</b>${p.lstreak&&p.lEnd?` <span class="mute">(${hm(p.lEnd-(p.lstreak-1)*900000)}–${hm(p.lEnd+900000)})</span>`:''}${p.bestH?` · best hour ${hr(p.bestH.h)} (${p.bestH.w}/${p.bestH.n})`:''}${p.worstH&&p.worstH!==p.bestH?`, worst ${hr(p.worstH.h)} (${p.worstH.w}/${p.worstH.n})`:''}${p.method?` · mostly ${esc(p.method)}`:''}</div>`:`<div><b>${p.sym}</b>: no calls</div>`).join(''):'<span class="mute">No calls logged for yesterday (the page and the cloud engine only reach back about 25 hours; tomorrow this will show today’s full day).</span>';
   const days=[];for(let k=1;k<=14;k++){const a=dayStartOf(d0-k*86400e3+12*3600e3),b=k===1?d0:dayStartOf(d0-(k-1)*86400e3+12*3600e3),r=autoLog.filter(x=>x.S>=a&&x.S<b);if(r.length)days.push({a,Y:daySummary(r),r})}
-  $('dlDays').innerHTML=`<thead><tr><th>Day</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th><th>Freeze · Jump · Swing · Both wrong</th><th>Longest losing streak</th></tr></thead><tbody>${days.map(({a,Y,r})=>{const c=cnt(r);return`<tr><td>${new Date(a).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</td>${Y.per.map(p=>`<td>${f(p.w,p.n)}</td>`).join('')}<td><b>${f(Y.w,Y.n)}</b></td><td><span style="color:${LBL.Freeze.c}">${c.Freeze}</span> · <span style="color:${LBL.Jump.c}">${c.Jump}</span> · <span style="color:${LBL.Swing.c}">${c.Swing}</span> · <span style="color:${LBL['Both wrong'].c}">${c['Both wrong']}</span></td><td>${Y.per.filter(p=>p.n).map(p=>`${p.sym} ${p.lstreak}`).join(' · ')}</td></tr>`}).join('')||'<tr><td colspan="7" class="mute">Builds up one day at a time.</td></tr>'}</tbody>`}
+  $('dlDays').innerHTML=`<thead><tr><th>Day</th>${COINS.map(c=>`<th>${c[1]}</th>`).join('')}<th>All</th><th>Freeze · Jump · Swing · Both wrong</th><th>Longest losing streak</th></tr></thead><tbody>${days.map(({a,Y,r})=>{const c=cnt(r.filter(x=>CORE_SYM.has(x.sym)));return`<tr><td>${new Date(a).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</td>${Y.per.map(p=>`<td>${f(p.w,p.n)}</td>`).join('')}<td><b>${f(Y.w,Y.n)}</b></td><td><span style="color:${LBL.Freeze.c}">${c.Freeze}</span> · <span style="color:${LBL.Jump.c}">${c.Jump}</span> · <span style="color:${LBL.Swing.c}">${c.Swing}</span> · <span style="color:${LBL['Both wrong'].c}">${c['Both wrong']}</span></td><td>${Y.per.filter(p=>p.n).map(p=>`${p.sym} ${p.lstreak}`).join(' · ')}</td></tr>`}).join('')||'<tr><td colspan="7" class="mute">Builds up one day at a time.</td></tr>'}</tbody>`}
 function renderPlan(){
   const el=$('plan90');if(!el)return;const f=(w,n)=>n?`${w}/${n} (${Math.round(w/n*100)}%)`:'—';
   const A=autoAcc(null,288),per=COINS.map(([id,sym])=>{const a=autoAcc(sym,96);return{sym,a,m:methSel[id]||OFFICIAL_METHOD,st:methStats[id]}});
@@ -1920,6 +1988,25 @@ const slotMemo={};
    (sd of 30-min moves at slot starts over the previous 7 days) it's a key swing: fade it. Otherwise fade the last 15 minutes.
    Tested: right 51.9% (Apr–Sep) / 52.7% (Oct–Dec) on every slot; key-swing slots alone 53.7% / 52.5%. ---- */
 const swSd={};
+// Call-log diagnostics (2026-12-08, Apr–Dec backtest of official calls):
+// confidence tier = size of the 15-min move being faded in normal 15-min moves (sd of r15 at the previous 672 slot starts):
+//   strong (key moment or ≥2×) right 55.0% / 54.2%; medium (1–2×) 54.6% / 50.5%; weak (<1×) 51.3% / 51.2% (a coin flip).
+// 80% of "both wrong" calls (official UP, market down) were weak UP calls fading a tiny dip. An UP call after a small dip while the
+// last hour was rising (+0.3% to +1%) was right only 46.3% / 47.7%; the mirror for DOWN calls was not consistent.
+const DIAG_CACHE=new Map();
+function callDiag(id,S){const ck=id+'|'+S;if(DIAG_CACHE.has(ck))return DIAG_CACHE.get(ck);const C=cache1m[id];if(!C||!C.c)return null;const c1=C.c;
+  const at=t=>{const i=firstAt(c1,t);return c1[i]&&c1[i].t===t?c1[i]:null};
+  const r15At=T=>{const a=at(T-15*60000),b=at(T-60000);return a&&b&&a.o?b.c/a.o-1:null};
+  const r15=r15At(S);if(r15==null)return null;const xs=[];for(let k=1;k<=672;k++){const v=r15At(S-k*900000);if(v!=null)xs.push(v)}
+  if(xs.length<96)return null;const mu=xs.reduce((a,b)=>a+b,0)/xs.length,sd=Math.sqrt(xs.reduce((a,b)=>a+(b-mu)**2,0)/(xs.length-1));
+  const h0=at(S-60*60000),h1=at(S-60000),r60=h0&&h1&&h0.o?h1.c/h0.o-1:null,w0=at(S),w1=at(S+14*60000),win=w0&&w1&&w0.o?w1.c/w0.o-1:null;
+  const q=swingSignal(c1,S),key=!!(q&&q.z!=null&&Math.abs(q.z)>=2),z15=sd>0?r15/sd:null,az=z15==null?null:Math.abs(z15);
+  const tier=key||(az!=null&&az>=2)?'strong':az!=null&&az>=1?'medium':'weak';
+  const d={r15,z15,r60,win,key,tier,weakUpRisingHour:az!=null&&az<1&&r60!=null&&r60>0.003&&r60<=0.01};if(win!=null)DIAG_CACHE.set(ck,d);return d}
+function bothWrongWhy(d){if(!d)return'checking…';const pct=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
+  if(d.weakUpRisingHour)return`faded a small dip (${pct(d.r15)}, ${Math.abs(d.z15).toFixed(1)}× normal) while the last hour was rising (${pct(d.r60)}): this setup was wrong more often than right in backtests`;
+  if(d.tier==='weak')return`faded a tiny dip (${pct(d.r15)}, only ${Math.abs(d.z15).toFixed(1)}× a normal 15-min move): weak calls like this are a coin flip (~51%)`;
+  return`the drop kept going: faded ${pct(d.r15)} (${d.key?'key moment':Math.abs(d.z15).toFixed(1)+'× normal'}), then the window fell ${d.win==null?'':pct(d.win)}`}
 function swingSignal(c1,S){if(!c1||c1.length<60)return null;
   const at=t=>{const i=firstAt(c1,t);return c1[i]&&c1[i].t===t?c1[i]:null},mv=(a,b)=>{const x=at(a),y=at(b);return x&&y&&x.o?y.c/x.o-1:null};
   const r30=mv(S-1800000,S-60000),r15=mv(S-900000,S-60000);if(r15==null)return null;
@@ -1960,7 +2047,7 @@ function slotData(id){
   slotCache[id]={key,d};return d;
 }
 /* ---- per-coin method competition (walk-forward: every slot is predicted only from earlier slots) ---- */
-const LEADER={ethereum:'bitcoin',bitcoin:'ethereum',solana:'ethereum'};
+const LEADER={ethereum:'bitcoin',bitcoin:'ethereum',solana:'ethereum',ripple:'bitcoin',hyperliquid:'bitcoin'};
 const METHODS=['Swing fade','Weighted signals','Learned model','Leader coin','Fade last 5 min'];   // 'Fade last 5 min' added after the Dec 6 simulation (53% on 2,253 slots)   // user removed the 'last 15 min' momentum and mean-reversion methods
 const sig_=z=>1/(1+Math.exp(-z));
 function trainLR(X,y,iters=250,lr=0.5,l2=0.02){const d=X[0]?X[0].length:0,w=new Array(d).fill(0);let b=0;
@@ -2147,10 +2234,11 @@ function renderRecs(){
       <div class="rtop"><span class="sym">${sym}</span><span class="mute" style="font-size:12px;display:flex;gap:6px;align-items:center">call record ${gb(rr.grade)}</span></div>
       <div class="grades"><div>${gb(R.drive.grade)}<span>Drive <b class="${R.drive.dir==='Up'?'up':R.drive.dir==='Down'?'dn':''}">${R.drive.dir==='Up'?'▲ Up':R.drive.dir==='Down'?'▼ Down':'■ Sideways'}</b>, ${R.drive.label}<small>${R.drive.score}/100 · ${pct(R.drive.net*100)} this 15-min cycle (${R.drive.unit} candles)</small></span></div></div>
       <div>${(()=>{const C1=cache1m[id];let q=null;if(C1&&C1.c){C1.c._id=id;q=swingSignal(C1.c,Math.floor(Date.now()/900000)*900000)}
-          const S0=Math.floor(Date.now()/900000)*900000,kp=q&&q.key?keyPlace(id,S0):null;
+          const S0=Math.floor(Date.now()/900000)*900000,kp=q&&q.key&&CORE.has(id)?keyPlace(id,S0):null;
+          if(!CORE.has(id))return`<div class="mute" style="font-size:12px;letter-spacing:.04em">WATCH ONLY · not part of the betting rules</div><div class="call2" style="color:var(--mute);font-size:20px">${q&&q.key?`Key moment (${q.dir>0?'▲ UP':'▼ DOWN'}, ${Math.abs(q.z).toFixed(1)}× normal): recorded, not bet`:'No key moment'}</div><div class="mute" style="font-size:12px">${sym} is being recorded and scored in the forward test (addendum 16). Rule 5, alerts and the order ticket cover BTC, ETH and SOL only until ${sym} has enough results of its own.</div>`;
           if(q&&q.key&&kp&&kp.n==null)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · another coin taken this slot</div><div class="call2" style="color:var(--mute);font-size:22px">Skip: ${(keyQueue(S0).find(x=>x.S===S0)||{}).sym||'another coin'} is this slot's call</div><div class="mute" style="font-size:12px">the coins move together, so one call per slot (the most stretched coin)</div>${dLine(id,S0,q,true)}`;
           if(kp&&kp.n>KEY_CAP)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · over today's limit</div><div class="call2" style="color:var(--mute);font-size:22px">Daily limit reached (${KEY_CAP}/${KEY_CAP}): skip</div><div class="mute" style="font-size:12px">would have been ${k.side==='LONG'?'UP':'DOWN'} · key moment #${kp.n} today · the limit resets at midnight ET</div>${dLine(id,S0,q,true)}`;
-          return q&&q.key?`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · this 15-min window · call ${kp&&kp.n?kp.n:'?'} of ${KEY_CAP} today</div><div class="call2 ${c}">${k.side==='LONG'?'▲ UP':'▼ DOWN'}</div>${rule5Line(id,S0,q)}${groupLine(id,S0,q)}${pmLine(PM_KEY_HIT)}${dLine(id,S0,q,false)}`
+          return q&&q.key?`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · this 15-min window · call ${kp&&kp.n?kp.n:'?'} of ${KEY_CAP} today</div><div class="call2 ${c}">${k.side==='LONG'?'▲ UP':'▼ DOWN'}</div>${rule5Line(id,S0,q)}${groupLine(id,S0,q)}${pmLine(PM_KEY_HIT)}${dLine(id,S0,q,false)}${ticketLine(id,S0,q)}`
             :`<div class="call2" style="color:var(--mute);font-size:22px">No key moment: skip</div><div class="mute" style="font-size:12px">${(()=>{const u=keyQueue(S0).length;return`key-moment calls today: ${Math.min(u,KEY_CAP)} of ${KEY_CAP}${u>=KEY_CAP?' (limit reached; resets at midnight ET)':''}`})()}</div><div class="mute" style="font-size:12px">routine lean ${k.side==='LONG'?'UP':'DOWN'} (~51–52% right): not worth buying after Coinbase's fees</div>`})()}
         ${swingRiskLine(id,k.side,k.S)}
         <div class="mute" style="font-size:12px;margin-top:4px">Official call for ${hm(k.S)}–${hm(k.S+900000)} · same in 15-minute and swing mode · next in ${mmss(k.S+900000-Date.now())}${R.side!==k.side?` · <span class="${R.side==='LONG'?'up':'dn'}">signals now lean ${R.side} (counts from the next slot)</span>`:''}</div>
@@ -2251,7 +2339,7 @@ async function initRecorder(){
 /* ---- chat: built-in logic agent, or Claude with the user's own API key ---- */
 let chMode='logic',chKey='',chHist=[];
 try{chKey=localStorage.getItem('cld_ak')||'';chMode=localStorage.getItem('cld_cm')||'logic'}catch(e){}
-const coinOf=q=>{const r=[];if(/\b(btc|bitcoin)\b/i.test(q))r.push('bitcoin');if(/\b(eth|ether|ethereum|etc)\b/i.test(q))r.push('ethereum');if(/\b(sol|solana)\b/i.test(q))r.push('solana');return r.length?r:COINS.map(c=>c[0])};
+const coinOf=q=>{const r=[];if(/\b(btc|bitcoin)\b/i.test(q))r.push('bitcoin');if(/\b(eth|ether|ethereum|etc)\b/i.test(q))r.push('ethereum');if(/\b(sol|solana)\b/i.test(q))r.push('solana');if(/\b(xrp|ripple)\b/i.test(q))r.push('ripple');if(/\b(hype|hyperliquid)\b/i.test(q))r.push('hyperliquid');return r.length?r:COINS.map(c=>c[0])};
 const topF=(F,n=3)=>F.slice().sort((a,b)=>Math.abs(b.w*b.v)-Math.abs(a.w*a.v)).slice(0,n);
 // plain-language names for the reasons in the simple answers
 const SIMPLE={'15-min direction':'price direction','Steadiness':'steady move','Efficiency':'clean move','Volume behind the move':'volume','Last 5 min':'last few minutes','Price vs 15-min VWAP':'price vs average','ETH link':'ETH','SOL link':'SOL','Market structure':'chart structure','Key level':'key price level','Sweep + fair value gap (15-min)':'stop-hunt setup','Bollinger extreme fade (15-min)':'stretched price','Order book pressure':'order book','Futures funding':'futures funding','Daily trend':'daily trend','6-hour structure':'6-hour chart','10-day momentum':'10-day move','Volume (10 days)':'volume','Chart patterns (6-hour)':'chart pattern','1-hour pullback (PB50)':'pullback setup','Room to move':'room to move','Futures funding (crowding)':'futures funding'};
@@ -2350,7 +2438,7 @@ function bump(arr,bucketMs,t,px,sz){
   else if(!last||k>last.t)arr.push({t:k,o:last?last.c:px,h:px,l:px,c:px,v:sz||0});
 }
 function liveTick(id,px,sz,t){
-  if(!id||!(px>0))return;t=t||Date.now();wsTicks++;wsLast=Date.now();if(wsTry){wsTry=0}srcLog[wsName]={ok:true,at:Date.now()};
+  if(!id||!(px>0))return;t=t||Date.now();feedSeen('price',t);wsTicks++;wsLast=Date.now();if(wsTry){wsTry=0}srcLog[wsName]={ok:true,at:Date.now()};
   const L=live[id]||(live[id]={n:0});L.prev=L.price;L.price=px;L.t=t;L.n++;
   if(sz){bump(cache1m[id]&&cache1m[id].c,60000,t,px,sz);bump(cache[id]&&cache[id].c5,300000,t,px,sz)}
   else{const a=cache1m[id]&&cache1m[id].c,b=cache[id]&&cache[id].c5;for(const[arr,ms]of[[a,60000],[b,300000]]){const l=arr&&arr[arr.length-1];if(l&&Math.floor(t/ms)*ms===l.t){l.h=Math.max(l.h,px);l.l=Math.min(l.l,px);l.c=px}}}
@@ -2361,7 +2449,7 @@ function wsConnect(){
   const ep=WS_EPS[wsIdx%WS_EPS.length];wsName=ep.name;
   try{ws=new WebSocket(ep.url)}catch(e){wsRetry();return}
   const pids=Object.keys(PID2ID);
-  ws.onopen=()=>{wsOpenAt=Date.now();   // healthy only once real trades arrive (see liveTick), so a silent stream fails over
+  ws.onopen=()=>{wsOpenAt=Date.now();feedOpen('price');   // healthy only once real trades arrive (see liveTick), so a silent stream fails over
     if(ep.kind==='at')for(const ch of['heartbeats','ticker','market_trades'])ws.send(JSON.stringify({type:'subscribe',product_ids:pids,channel:ch}));
     else ws.send(JSON.stringify({type:'subscribe',product_ids:pids,channels:['heartbeat','ticker']}))};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
@@ -2581,12 +2669,12 @@ let bws=null,bwsTry=0,bwsLast=0,bwsSeq=null,bwsTimer=null,bkSel='bitcoin';
 function bookConnect(){
   if(typeof WebSocket==='undefined')return;bwsSeq=null;
   try{bws=new WebSocket('wss://advanced-trade-ws.coinbase.com')}catch(e){bookRetry();return}
-  bws.onopen=()=>{for(const ch of['heartbeats','level2'])bws.send(JSON.stringify({type:'subscribe',product_ids:Object.keys(PID2ID),channel:ch}))};
+  bws.onopen=()=>{feedOpen('book');for(const ch of['heartbeats','level2'])bws.send(JSON.stringify({type:'subscribe',product_ids:Object.keys(PID2ID),channel:ch}))};
   bws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
-    if(m.sequence_num!=null){if(bwsSeq!=null&&m.sequence_num!==bwsSeq+1){srcLog['Coinbase order book stream']={ok:false,at:Date.now(),err:'missed messages, resyncing'};try{bws.close()}catch(x){}return}bwsSeq=m.sequence_num}
+    if(m.sequence_num!=null){if(bwsSeq!=null&&m.sequence_num!==bwsSeq+1){feedResync();srcLog['Coinbase order book stream']={ok:false,at:Date.now(),err:'missed messages, resyncing'};try{bws.close()}catch(x){}return}bwsSeq=m.sequence_num}
     if(m.type==='error'){srcLog['Coinbase order book stream']={ok:false,at:Date.now(),err:String(m.message||'error')};try{bws.close()}catch(x){}return}
     if(m.channel==='heartbeats'){bwsLast=Math.max(bwsLast,Date.now()-5000);return}
-    if(m.channel!=='l2_data')return;bwsLast=Date.now();bwsTry=0;
+    if(m.channel!=='l2_data')return;bwsLast=Date.now();feedSeen('book',null);bwsTry=0;
     for(const ev of m.events||[]){const id=PID2ID[ev.product_id];if(!id)continue;let B=BOOK[id];
       if(ev.type==='snapshot')B=BOOK[id]={bids:new Map(),asks:new Map(),src:'stream',snap:true};else if(!B||!B.snap)continue;   // updates only on top of a stream snapshot
       for(const u of ev.updates||[]){const mp=u.side==='bid'?B.bids:B.asks,q=+u.new_quantity,p=+u.price_level;if(!(p>0))continue;if(q>0)mp.set(p,q);else mp.delete(p)}

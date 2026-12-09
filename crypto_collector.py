@@ -38,6 +38,9 @@ COINS = [  # symbol, CoinGecko id, Coinbase product, Binance.US symbols
     ("BTC", "bitcoin", "BTC-USD", ["BTCUSD", "BTCUSDT"]),
     ("ETH", "ethereum", "ETH-USD", ["ETHUSD", "ETHUSDT"]),
     ("SOL", "solana", "SOL-USD", ["SOLUSD", "SOLUSDT"]),
+    # watch-only (2026-12-08): recorded, not part of the betting rules
+    ("XRP", "ripple", "XRP-USD", ["XRPUSD", "XRPUSDT"]),
+    ("HYPE", "hyperliquid", "HYPE-USD", []),
 ]
 FEEDS = [
     ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),

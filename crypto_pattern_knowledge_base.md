@@ -1139,3 +1139,65 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Fix 3: the page shows a banner when the forward-test summary is 40+ min old.
 - Rule: never edit recorder-written data files from outside the recorder.
 - Today's record before the stall (midnight to 18:45 ET): official call 55.7% (210); key moments 2 of 2 (ETH UP 10:00, SOL DOWN 13:15; both would be Rule 5 BET calls); labels Freeze 58, Jump 59, Swing 45, Both wrong 48.
+
+## Why "both wrong" happens (official UP, market down), 2026-12-08
+- Data: Apr–Dec, 35,439 official UP calls. Both-wrong rate 48.0% (Apr–Sep) / 49.9% (Oct–Dec).
+- About 80% of both-wrong calls were weak UP calls fading a tiny dip (less than 1 normal 15-min move). The other ~18%: the drop kept going.
+- Confidence tiers (size of the move being faded, vs sd of r15 at the previous 672 slot starts):
+  - strong (key moment or 2× or more): 55.0% / 54.2%;
+  - medium (1–2×): 54.6% / 50.5%;
+  - weak (under 1×): 51.3% / 51.2%, a coin flip; 78% of all calls.
+- Fewer both-wrong calls when:
+  - the drop being faded was bigger: under −3× gives 39.6% / 49.3%;
+  - the last hour was falling (42–49%);
+  - the other two coins fell too (42.9% / 47.1%);
+  - it was a key moment (41.5% / 46.3%).
+- Most consistent warning sign: an UP call after a small dip (under 1×) while the last hour was rising +0.3% to +1%. Right only 46.3% (n=2,076) / 47.7% (n=765). The mirror for DOWN calls was not consistent (49.6% / 53.6%).
+- Call log now shows: a tier tag on each cell, a "why" line on both-wrong cells, today's both-wrong reasons, and today's accuracy by tier.
+- Forward-test addendum 15 (descriptive) tracks the tiers and the flagged setup to Mar 7, 2027.
+  - The flagged setup counts as confirmed only if, with 300+ flagged calls, the upper 95% bound of its hit rate is below 50%.
+- A test run on Dec 8 alone gave the flagged setup 7/12 right, the opposite of the backtest. Tiny sample.
+
+## $100 starting plan test (Rule 5, 51¢ all-in), 2026-12-08
+- Simulations resample the backtest's daily bet counts (~1.27 bets a day). The flaw list rests on them.
+- Historical order from $100, with wins cut by 2 points for settlement:
+  - 2% per bet: median $219 (5–95%: $187–$258), worst drop 12%;
+  - 10% per bet: median $2,047, worst drop 53%.
+  - This is in-sample, so it is optimistic.
+- 3 months from $100, 10–90% range, with the chance of a 30%+ drop:
+
+| True hit rate | 2% per bet | 5% per bet | 10% per bet |
+|---|---|---|---|
+| 59.5% (backtest's edge) | $107–$176, 0% | $113–$406, 28% | $101–$1,193, 86% |
+| 53% | $85–$133, 3% | $59–$203, 65% | $29–$321, 97% |
+
+- At 2% of $100 (3 contracts), the expected profit is about $10 a month, if the edge is real.
+- Losing streaks:
+  - 5 losses in a row within 3 months has a 53% chance even if the edge is real;
+  - the backtest's longest streak was 6;
+  - the worst day was 5 losses (−$7.65 at 3 contracts).
+- Flaws found:
+  - the edge is unproven;
+  - 1% of $100 is 1 contract (51¢), below Coinbase's apparent $1 minimum;
+  - 10% and 20% are too risky;
+  - there was no rule for when to stop;
+  - how often a 51¢ all-in fill is actually available is unknown.
+- Changes to the helper:
+  - stakes never go below the $1 minimum;
+  - the first 30 bets are fixed at 2 contracts;
+  - it says pause when the balance is down 25%, or when 50+ bets show no edge;
+  - it shows the 3-month ranges;
+  - the order ticket uses the same stake rule.
+
+## XRP and HYPE added as watch-only coins (2026-12-08)
+- Coinbase products: XRP-USD, and HYPE-USD (Coinbase spot since Feb 5, 2026).
+- On the page:
+  - live cards, charts, order book and official calls;
+  - a "WATCH ONLY" key-moment card;
+  - columns in the call log, left out of every total and label count.
+- Not part of the key-moment selection, Rule 5, the order ticket, the bet journal or phone alerts. BTC, ETH and SOL are unchanged.
+- The recorder saves their 1-minute candles, order book and S+60 flow.
+- Forward-test addendum 16 (descriptive, to Mar 7, 2027) scores their official calls and key moments.
+- Bar for a later move to betting: 150+ watch key moments per coin, with the lower 95% Wilson bound above 51%.
+- No backtest yet: there is no history for them in the repo. Next step is the archive workflow for Apr 30–Dec 8.
+- OKX liquidation data still covers BTC, ETH and SOL only.
