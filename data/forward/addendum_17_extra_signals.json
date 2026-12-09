@@ -1,0 +1,13 @@
+{
+ "registered_utc": "2026-12-09T04:15:23.032Z",
+ "start_utc": "2026-12-09T04:15:23.032Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "coins": [
+  "XRP",
+  "HYPE"
+ ],
+ "price_limit_all_in": 0.49,
+ "rule": "From addendum 16's 'Watch: key moment' calls, per coin: keep that coin's first 5 key moments of the ET day; bet only if (call UP and R(S-1440,S-1) < -1%) or fear ratio >= 1.5 (as addendum 7). Score on R(S,S+14); flat windows dropped. Modeled net per bet = win - 0.02 - 0.49.",
+ "backtest": "Apr 30 - Dec 8 2026, Coinbase direction: XRP 53.6% (n=224, +0.6c at 51c), HYPE 53.5% (n=260, +0.5c; Oct-Dec 50.5%). In-sample.",
+ "success_rule": "At end_utc, per coin: worth keeping only if at least 150 calls and the lower 95% Wilson bound of the hit rate is above 51% (2-pt settlement cut + 49c). Otherwise drop that coin's extra signal. Nothing changes early."
+}
