@@ -228,12 +228,12 @@ body:not(.swing) [data-swing]{display:none!important}
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Bet journal</h2><span class="mute" style="font-size:13px">kept only in this browser · never sent to the cloud or GitHub</span></div>
     <p class="mute" style="font-size:13px;margin:0">Log each real bet with what Coinbase actually charged, all fees and markup included (the total from the order preview). This is the only way to know whether the edge survives Coinbase's costs. The result fills in from Coinbase's 15-minute candle when the window closes. Kalshi settles on a different index, so set the result yourself if your payout disagrees.</p>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;font-size:13px">
-      <label>Coin<br><select id="bjCoin"><option>BTC</option><option>ETH</option><option>SOL</option></select></label>
+      <label>Coin<br><select id="bjCoin"><option>BTC</option><option>ETH</option><option>SOL</option><option>XRP</option><option>HYPE</option></select></label>
       <label>Window start<br><input id="bjTime" type="datetime-local" step="900"></label>
       <label>Side<br><select id="bjSide"><option value="UP">▲ UP</option><option value="DOWN">▼ DOWN</option></select></label>
       <label>Contracts<br><input id="bjQty" type="number" min="1" step="1" value="1" style="width:70px"></label>
       <label>Total paid ($, all costs)<br><input id="bjCost" type="number" min="0" step="0.01" style="width:100px"></label>
-      <label>Why<br><select id="bjWhy"><option>Rule 5 BET</option><option>Key moment</option><option>Strategy D</option><option>Other</option></select></label>
+      <label>Why<br><select id="bjWhy"><option>Rule 5 BET</option><option>Key moment</option><option>Strategy D</option><option>Extra signal (XRP/HYPE)</option><option>Other</option></select></label>
       <label>Status<br><select id="bjStatus"><option value="placed">Placed</option><option value="skip_price">Skipped: price above 51¢ all-in</option><option value="skip_missed">Skipped: missed it</option><option value="skip_other">Skipped: other</option></select></label>
       <label>Note<br><input id="bjNote" type="text" maxlength="80" style="width:140px"></label>
       <button id="bjAdd" class="btn">Add bet</button>
@@ -1369,6 +1369,15 @@ function keyQueue(S0){   // today's key moments up to slot S0, in time order (th
     if(best)q.push(best)}
   return q}
 function keyPlace(id,S0){const q=keyQueue(S0),i=q.findIndex(x=>x.S===S0&&x.id===id);return{n:i<0?null:i+1,used:Math.min(KEY_CAP,q.filter(x=>x.S<S0||(x.S===S0&&q.indexOf(x)<=i)).length),total:q.length}}
+// Extra signals (user choice 2026-12-08): XRP and HYPE get their own key-moment call, kept apart from Rule 5 and its 5-a-day queue.
+// Same rule as Rule 5, applied to each coin alone: that coin's first 5 key moments of the ET day, bet only if A (UP on a down day) or F (fear market).
+// Backtest Apr 30 - Dec 8 (Coinbase direction): XRP 53.6% (224 calls), HYPE 53.5% (260; Oct-Dec 50.5%). Roughly break-even, so a stricter price
+// limit of 49c all-in (2-pt settlement cut + 2-pt margin). Forward-tested in addendum 17. Unproven.
+const EXTRA=new Set(['ripple','hyperliquid']),EXTRA_CAP=5,EXTRA_ALLIN_CAP=0.49;
+function extraQueue(id,S0){const C1=cache1m[id];if(!C1||!C1.c)return[];C1.c._id=id;const mid=Math.ceil(etMidnight(S0)/900000)*900000,q=[];
+  for(let S=mid;S<=S0;S+=900000){const k=swingSignal(C1.c,S);if(k&&k.key)q.push({S,id,sym:META[id].sym,dir:k.dir,z:k.z})}return q}
+function extraVerdict(id,S0,q){const Q=extraQueue(id,S0),i=Q.findIndex(x=>x.S===S0);if(i<0)return null;const g=keyGroup(id,S0,q);
+  return{n:i+1,over:i>=EXTRA_CAP,known:!!(g&&g.known),bet:!!(g&&g.known&&(g.A||g.F))&&i<EXTRA_CAP,g}}
 const PM_KEY_HIT=0.53;   // checked against Kalshi's own settlements (5,124 windows): key moments right 53.3% (Apr–Sep) / 53.1% (Oct–Dec)
 function pmMaxPrice(h,rate){if(!rate)return h;const a=rate,b=-(1+rate),c=h;return(-b-Math.sqrt(b*b-4*a*c))/(2*a)}   // p + rate·p(1−p) = h
 // Strategy D (backtest 2026-12-08, Kalshi prices): every key moment, no daily limit, but only when the price sits at an extreme:
@@ -1429,7 +1438,7 @@ function swingRiskLine(id,side,S){const r=swingRisk(id,side,S);if(!r)return'';
 /* ---- Bet journal: the user's own bets on Coinbase Predictions, with the real all-in cost. Stored only in this browser (localStorage). ---- */
 const BJ_KEY='cnm_bet_journal_v1';let BJ=[];try{BJ=JSON.parse(localStorage.getItem(BJ_KEY)||'[]')}catch(e){BJ=[]}
 const bjSave=()=>{try{localStorage.setItem(BJ_KEY,JSON.stringify(BJ))}catch(e){}};
-const BJ_ID={BTC:'bitcoin',ETH:'ethereum',SOL:'solana'};
+const BJ_ID={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',XRP:'ripple',HYPE:'hyperliquid'};
 function bjAuto(b){if(b.manual)return b.manual;const id=COINS.find(c=>c[1]===b.sym);if(!id)return null;const r=cache[id[0]];if(!r||b.S+900000>Date.now())return null;
   const m=mktCall(r.c5,b.S);if(!m||!m.done||m.call==='FLAT')return null;return (m.call==='LONG')===(b.side==='UP')?'won':'lost'}
 function bjDefaultTime(){const el=$('bjTime');if(!el||el.value)return;const S=Math.floor(Date.now()/900000)*900000,d=new Date(S),p=n=>String(n).padStart(2,'0');
@@ -1444,7 +1453,7 @@ function bjBalance(){if(!(BJS.start>0))return null;let net=0;for(const b of BJ){
   const open=BJ.filter(b=>(!b.status||b.status==='placed')&&!(b.manual||b.result)).reduce((a,b)=>a+b.cost,0);return{bal:BJS.start+net,net,open}}
 // Stake rules (2026-12-08 test from a $100 start, see docs): Coinbase's smallest order appears to be $1, so never fewer contracts than reach $1;
 // first 30 logged bets use that minimum (2 contracts at 51c) whatever the % setting; after that, % of available balance, rounded down, never below the minimum.
-function bjQty(B){const c=(BJS.price||51)/100,minQ=Math.max(1,Math.ceil(1/c-1e-9)),avail=Math.max(0,B.bal-B.open),settled=BJ.filter(b=>(!b.status||b.status==='placed')&&(b.manual||b.result)).length,starter=settled<30;
+function bjQty(B,capP){const c=capP?Math.min((BJS.price||51)/100,capP):(BJS.price||51)/100,minQ=Math.max(1,Math.ceil(1/c-1e-9)),avail=Math.max(0,B.bal-B.open),settled=BJ.filter(b=>(!b.status||b.status==='placed')&&(b.manual||b.result)).length,starter=settled<30;
   let qty=starter?minQ:Math.max(minQ,Math.floor(avail*BJS.pct/100/c));if(qty*c>avail)qty=Math.floor(avail/c);return{qty,minQ,starter,settled,avail}}
 // Pause checks from the journal itself: down 25% from the start, or no edge after 50 settled bets.
 function bjPause(B){const done=BJ.filter(b=>(!b.status||b.status==='placed')&&(b.manual||b.result));const out=[];
@@ -1532,12 +1541,12 @@ setInterval(()=>{if(!document.hidden)try{renderFeed()}catch(e){}},1000);
 /* ---- One-tap order ticket: everything needed to place a key-moment bet by hand in Coinbase. Places nothing itself. ---- */
 const PM_URL='https://www.coinbase.com/predictions';
 function tkLocal(S){const d=new Date(S),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`}
-function tkStake(){const B=bjBalance();if(!B)return null;const SZ=bjQty(B),c=(BJS.price||51)/100,pz=bjPause(B);return{qty:SZ.qty,cost:SZ.qty*c,pct:SZ.starter?null:BJS.pct,starter:SZ.starter,pause:pz.length>0}}
-function ticketLine(id,S,q){const sym=META[id].sym,side=q.dir>0?'UP':'DOWN',g=keyGroup(id,S,q),r5=g&&g.known?(g.A||g.F?'BET':'SKIP'):'?',end=S+900000;
-  const st=tkStake(),cap=Math.round(PM_ALLIN_CAP*100),h=feedHealth();
+function tkStake(capP){const B=bjBalance();if(!B)return null;const SZ=bjQty(B,capP),c=capP?Math.min((BJS.price||51)/100,capP):(BJS.price||51)/100,pz=bjPause(B);return{qty:SZ.qty,cost:SZ.qty*c,pct:SZ.starter?null:BJS.pct,starter:SZ.starter,pause:pz.length>0}}
+function ticketLine(id,S,q,opt){opt=opt||{};const sym=META[id].sym,side=q.dir>0?'UP':'DOWN',g=keyGroup(id,S,q),r5=opt.verdict||(g&&g.known?(g.A||g.F?'BET':'SKIP'):'?'),end=S+900000;
+  const st=tkStake(opt.cap),cap=Math.round((opt.cap||PM_ALLIN_CAP)*100),h=feedHealth();
   const stake=st?(st.pause?'<b class="dn">bet size helper says pause real bets</b>':st.qty>0?`${st.qty} contract${st.qty>1?'s':''} (about $${st.cost.toFixed(2)}${st.starter?', starter phase':`, ${st.pct}% of balance`})`:'balance too small for 1 contract'):'set a balance in the bet size helper';
   const txt=`${sym} 15-min ${hm(S)}-${hm(end)} ET: ${side}. Max ${cap}c all-in per contract.${st&&st.qty>0?` ${st.qty} contracts.`:''}`;
-  const d=`data-id="${id}" data-s="${S}" data-side="${side}" data-qty="${st&&st.qty>0?st.qty:1}" data-why="${r5==='BET'?'Rule 5 BET':'Key moment'}" data-txt="${txt.replace(/"/g,'')}"`;
+  const d=`data-id="${id}" data-s="${S}" data-side="${side}" data-qty="${st&&st.qty>0?st.qty:1}" data-why="${opt.why||(r5==='BET'?'Rule 5 BET':'Key moment')}" data-txt="${txt.replace(/"/g,'')}"`;
   return`<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px;display:grid;gap:6px">
     <div><b>Order ticket</b> <span class="mute">· you place it yourself in Coinbase; this page never places orders</span></div>
     ${r5==='SKIP'?'<div><b class="dn">Rule 5 says SKIP this one.</b> <span class="mute">The ticket is here only for reference.</span></div>':''}
@@ -1892,7 +1901,7 @@ function renderDaily(){
   const C0=cnt(today),bRight=today.filter(x=>x.mk==='LONG').length,oRight=today.filter(x=>x.ok).length;
   const blk=[0,3,6,9,12,15,18,21].map(h=>{const r=today.filter(x=>{const hh=new Date(x.S).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false})%24;return hh>=h&&hh<h+3});return{h,n:r.length,c:cnt(r)}}).filter(b=>b.n);
   const hl=h=>(h%12||12)+(h<12?' AM':' PM');
-  $('dlToday').innerHTML=`<span>Coins counted</span><b style="font-weight:400">BTC, ETH and SOL <span class="mute">· XRP and HYPE are watch-only: their calls show in the table below but are left out of every total and label count</span></b><span>Today's labels (benchmark = always UP)</span><b>${Object.entries(C0).map(([l,v])=>`${tag(l)} ${v}`).join(' &nbsp;')}</b>`
+  $('dlToday').innerHTML=`<span>Coins counted</span><b style="font-weight:400">BTC, ETH and SOL <span class="mute">· XRP and HYPE (extra signals) show in the table below but are left out of every total and label count, so the numbers stay comparable with the backtest</span></b><span>Today's labels (benchmark = always UP)</span><b>${Object.entries(C0).map(([l,v])=>`${tag(l)} ${v}`).join(' &nbsp;')}</b>`
     +`<span>Official vs benchmark today</span><b>official right ${f(oRight,today.length)} · benchmark (always UP) right ${f(bRight,today.length)} <span class="mute" style="font-weight:400">· ${COINS.map(([,sym])=>{const r=today.filter(x=>x.sym===sym),c=cnt(r);return`${sym} F${c.Freeze} J${c.Jump} S${c.Swing} B${c['Both wrong']}`}).join(' · ')}</span></b>`
     +`<span>By time today (ET)</span><b style="font-weight:400">${blk.length?blk.map(b=>`${hl(b.h)}–${hl((b.h+3)%24)}: <span style="color:${LBL.Freeze.c}">F${b.c.Freeze}</span> <span style="color:${LBL.Jump.c}">J${b.c.Jump}</span> <span style="color:${LBL.Swing.c}">S${b.c.Swing}</span> <span style="color:${LBL['Both wrong'].c}">B${b.c['Both wrong']}</span>`).join(' · '):'<span class="mute">none yet</span>'}</b>`
     +(()=>{const idOf=sym=>(COINS.find(c=>c[1]===sym)||[])[0];const bw=today.filter(x=>lab(x)==='Both wrong'),why={noise:0,rising:0,kept:0,unk:0};
@@ -2235,7 +2244,15 @@ function renderRecs(){
       <div class="grades"><div>${gb(R.drive.grade)}<span>Drive <b class="${R.drive.dir==='Up'?'up':R.drive.dir==='Down'?'dn':''}">${R.drive.dir==='Up'?'▲ Up':R.drive.dir==='Down'?'▼ Down':'■ Sideways'}</b>, ${R.drive.label}<small>${R.drive.score}/100 · ${pct(R.drive.net*100)} this 15-min cycle (${R.drive.unit} candles)</small></span></div></div>
       <div>${(()=>{const C1=cache1m[id];let q=null;if(C1&&C1.c){C1.c._id=id;q=swingSignal(C1.c,Math.floor(Date.now()/900000)*900000)}
           const S0=Math.floor(Date.now()/900000)*900000,kp=q&&q.key&&CORE.has(id)?keyPlace(id,S0):null;
-          if(!CORE.has(id))return`<div class="mute" style="font-size:12px;letter-spacing:.04em">WATCH ONLY · not part of the betting rules</div><div class="call2" style="color:var(--mute);font-size:20px">${q&&q.key?`Key moment (${q.dir>0?'▲ UP':'▼ DOWN'}, ${Math.abs(q.z).toFixed(1)}× normal): recorded, not bet`:'No key moment'}</div><div class="mute" style="font-size:12px">${sym} is being recorded and scored in the forward test (addendum 16). Rule 5, alerts and the order ticket cover BTC, ETH and SOL only until ${sym} has enough results of its own.</div>`;
+          if(!CORE.has(id)){const v=q&&q.key?extraVerdict(id,S0,q):null,cap=Math.round(EXTRA_ALLIN_CAP*100);
+            if(!v)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">EXTRA SIGNAL · separate from Rule 5</div><div class="call2" style="color:var(--mute);font-size:22px">No key moment: skip</div><div class="mute" style="font-size:12px">${sym} key moments today: ${Math.min(extraQueue(id,S0).length,EXTRA_CAP)} of ${EXTRA_CAP}</div>`;
+            const side=q.dir>0?'▲ UP':'▼ DOWN',gname=v.g&&v.g.known?(v.g.A&&v.g.F?'UP on a down day + fear market':v.g.A?'UP on a down day':v.g.F?'fear market':'neither strong type'):'checking 24-hour move and fear…';
+            return`<div class="mute" style="font-size:12px;letter-spacing:.04em">EXTRA SIGNAL · ${sym} key moment ${v.n} of ${EXTRA_CAP} today · separate from Rule 5</div><div class="call2 ${q.dir>0?'up':'dn'}">${side}</div>`
+              +(v.over?`<div style="font-size:14px;margin-top:6px"><b class="dn">Extra: SKIP</b> <span class="mute">· over ${sym}'s limit of ${EXTRA_CAP} today</span></div>`
+               :!v.known?`<div class="mute" style="font-size:13px;margin-top:6px">Extra signal: ${gname}</div>`
+               :v.bet?`<div style="font-size:14px;margin-top:6px"><b class="up">Extra: BET</b> <span class="mute">· ${gname} · unproven: backtest about 53.5% right, close to break-even · only up to <b>${cap}¢ all-in</b> (stricter than Rule 5's 51¢) · being forward-tested (addendum 17)</span></div>`
+               :`<div style="font-size:14px;margin-top:6px"><b class="dn">Extra: SKIP</b> <span class="mute">· ${gname}: skipped by the same filter as Rule 5</span></div>`)
+              +(v.bet?ticketLine(id,S0,q,{cap:EXTRA_ALLIN_CAP,why:'Extra signal (XRP/HYPE)',verdict:'BET'}):'');}
           if(q&&q.key&&kp&&kp.n==null)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · another coin taken this slot</div><div class="call2" style="color:var(--mute);font-size:22px">Skip: ${(keyQueue(S0).find(x=>x.S===S0)||{}).sym||'another coin'} is this slot's call</div><div class="mute" style="font-size:12px">the coins move together, so one call per slot (the most stretched coin)</div>${dLine(id,S0,q,true)}`;
           if(kp&&kp.n>KEY_CAP)return`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · over today's limit</div><div class="call2" style="color:var(--mute);font-size:22px">Daily limit reached (${KEY_CAP}/${KEY_CAP}): skip</div><div class="mute" style="font-size:12px">would have been ${k.side==='LONG'?'UP':'DOWN'} · key moment #${kp.n} today · the limit resets at midnight ET</div>${dLine(id,S0,q,true)}`;
           return q&&q.key?`<div class="mute" style="font-size:12px;letter-spacing:.04em">KEY MOMENT · this 15-min window · call ${kp&&kp.n?kp.n:'?'} of ${KEY_CAP} today</div><div class="call2 ${c}">${k.side==='LONG'?'▲ UP':'▼ DOWN'}</div>${rule5Line(id,S0,q)}${groupLine(id,S0,q)}${pmLine(PM_KEY_HIT)}${dLine(id,S0,q,false)}${ticketLine(id,S0,q)}`

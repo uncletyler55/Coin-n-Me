@@ -362,6 +362,19 @@ function addendum16() {
   fs.writeFileSync(ADD16, JSON.stringify(a, null, 1)); return a;
 }
 
+/* ---------- addendum 17: extra signals for XRP and HYPE (registered 2026-12-08; user chose separate betting signals) ----------
+   Uses addendum 16's 'Watch: key moment' predictions. Per coin: its first 5 key moments of the ET day; bet only if A (UP call and
+   24h return < -1%) or F (fear ratio >= 1.5). Backtest Apr 30 - Dec 8: XRP 53.6% (224), HYPE 53.5% (260). Price limit 49c all-in. */
+const ADD17 = path.join(DIR, 'addendum_17_extra_signals.json'), ADD17_NAME = 'Extra signals XRP and HYPE (separate from Rule 5)';
+function addendum17() {
+  if (fs.existsSync(ADD17)) return JSON.parse(fs.readFileSync(ADD17, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-03-07T05:00:00.000Z', coins: WATCH, price_limit_all_in: 0.49,
+    rule: "From addendum 16's 'Watch: key moment' calls, per coin: keep that coin's first 5 key moments of the ET day; bet only if (call UP and R(S-1440,S-1) < -1%) or fear ratio >= 1.5 (as addendum 7). Score on R(S,S+14); flat windows dropped. Modeled net per bet = win - 0.02 - 0.49.",
+    backtest: 'Apr 30 - Dec 8 2026, Coinbase direction: XRP 53.6% (n=224, +0.6c at 51c), HYPE 53.5% (n=260, +0.5c; Oct-Dec 50.5%). In-sample.',
+    success_rule: 'At end_utc, per coin: worth keeping only if at least 150 calls and the lower 95% Wilson bound of the hit rate is above 51% (2-pt settlement cut + 49c). Otherwise drop that coin\'s extra signal. Nothing changes early.' };
+  fs.writeFileSync(ADD17, JSON.stringify(a, null, 1)); return a;
+}
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -680,6 +693,18 @@ function addendum16() {
     for (const r of ADD16_RULES) { grp[r] = {}; for (const c of WATCH) grp[r][c] = fmt((G[r] || {})[c] || [0, 0]); }
     out.addenda = out.addenda || {};
     out.addenda[ADD16_NAME] = { registered_utc: A16.registered_utc, end_utc: A16.end_utc, groups: grp, descriptive: true }; }
+  { const A17 = addendum17(), st = Date.parse(A17.start_utc), en = Date.parse(A17.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const res = {};
+    for (const c of WATCH) { const byDay = {};
+      for (const p of preds.filter(p => p.rule === ADD16_RULES[1] && p.coin === c && p.S >= st - SLOT && p.S < en).sort((a, b) => a.S - b.S)) { const d = etDay(p.S); (byDay[d] ||= []); if (byDay[d].length < 5) byDay[d].push(p); }
+      let k = 0, nn = 0, skipK = 0, skipN = 0, unknown = 0;
+      for (const list of Object.values(byDay)) for (const p of list) { if (p.S / MIN + 16 > nowMin) continue; const S = p.S / MIN, m = cd[c], R = ret(m, S, S + 14); if (R == null || R === 0) continue;
+        const r24 = ret(m, S - 1440, S - 1), fr = fearRatio(m, S); if (r24 == null || fr == null) { unknown++; continue; }
+        const w = p.pos * R > 0 ? 1 : 0; if ((p.pos > 0 && r24 < -0.01) || fr >= 1.5) { nn++; k += w; } else { skipN++; skipK += w; } }
+      res[c] = { bets: { calls: nn, right_pct: nn ? +(100 * k / nn).toFixed(1) : null, ci95: wilson(k, nn), net_c_per_bet: nn ? +(100 * (k / nn - 0.02 - 0.49)).toFixed(2) : null },
+        skipped: { calls: skipN, right_pct: skipN ? +(100 * skipK / skipN).toFixed(1) : null, ci95: wilson(skipK, skipN) }, no_data: unknown }; }
+    out.addenda = out.addenda || {};
+    out.addenda[ADD17_NAME] = { registered_utc: A17.registered_utc, end_utc: A17.end_utc, groups: res }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

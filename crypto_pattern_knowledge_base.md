@@ -1201,3 +1201,40 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Bar for a later move to betting: 150+ watch key moments per coin, with the lower 95% Wilson bound above 51%.
 - No backtest yet: there is no history for them in the repo. Next step is the archive workflow for Apr 30–Dec 8.
 - OKX liquidation data still covers BTC, ETH and SOL only.
+
+## XRP and HYPE backtest (Apr 30 – Dec 8, 2026; Coinbase 1-minute data; same key-moment and Rule 5 definitions)
+- Data:
+  - backfilled by the archive workflow;
+  - HYPE has 3.3% of minutes with no trades, filled as unchanged price; the other coins have 0.1%.
+- Rule 5 on each coin alone, 51¢ all-in with a 2-point settlement cut:
+
+| Coin | Hit | Calls | Net per bet |
+|---|---|---|---|
+| BTC | 58.4% | 233 | +5.4¢ |
+| ETH | 61.0% | 251 | +8.0¢ |
+| SOL | 58.2% | 237 | +5.2¢ |
+| XRP | 53.6% | 224 | +0.6¢ (95% CI includes 47%) |
+| HYPE | 53.5% | 260 | +0.5¢ (Oct–Dec 50.5%) |
+
+- All key moments: XRP 53.4%, HYPE 54.6%, against 54.6–56.9% for the core three. HYPE fell to 50.3% in Oct–Dec.
+- Adding them to the one-per-slot selection makes Rule 5 worse:
+
+| Selection | Hit | Calls | Net per bet |
+|---|---|---|---|
+| BTC/ETH/SOL | 61.5% | 286 | +8.5¢ |
+| + XRP | 59.5% | — | +6.5¢ |
+| + HYPE | 57.4% | — | +4.4¢ |
+| All five | 56.5% | 331 | +3.5¢ |
+
+  - HYPE wins the most slots because it moves the most, but those wins are weaker.
+- Decision: keep XRP and HYPE watch-only. The settlement gap (BRTI vs Coinbase) for XRP and HYPE is unmeasured.
+
+## XRP and HYPE extra signals (user choice 2026-12-08)
+- The rule is the same as Rule 5, applied to each coin by itself: that coin's first 5 key moments of the ET day, bet only if A (UP on a down day) or F (fear market).
+- These signals are kept separate from Rule 5. The 5-a-day queue and the totals stay BTC/ETH/SOL.
+- Price limit: 49¢ all-in. The backtest hit rate is ~53.5%, so 49¢ leaves a 2-point settlement cut plus a 2-point margin.
+- What the page and recorder do:
+  - "EXTRA SIGNAL" card, with an order ticket on Extra BET;
+  - bet journal entries can be XRP or HYPE, with the reason "Extra signal (XRP/HYPE)";
+  - phone alert at priority 3, for Extra BET only.
+- Forward-test addendum 17 runs to Mar 7, 2027. Each coin's extra signal is kept only if it reaches 150+ calls with the lower 95% Wilson bound above 51%.

@@ -117,7 +117,7 @@ async function snapshot(E) {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,pmMaxPrice,PM_KEY_HIT,PM_ALLIN_CAP,keyGroup,loadFear6,get FEAR6(){return FEAR6},swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={extraQueue,extraVerdict,EXTRA,EXTRA_CAP,EXTRA_ALLIN_CAP,keyQueue,KEY_CAP,pmMaxPrice,PM_KEY_HIT,PM_ALLIN_CAP,keyGroup,loadFear6,get FEAR6(){return FEAR6},swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
@@ -213,6 +213,18 @@ async function main() {
              late >= 3 ? `This alert is ${late} min late: skip it unless the price is still under that limit.` : `Bet now: every minute you wait costs about 0.3¢ per contract.`,
              `Why: last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}× normal); fading it. Key moments were right about 53% on Kalshi results. Roughly break-even, so keep bets small.`].join('\n'),
             5, x.dir > 0 ? 'arrow_up' : 'arrow_down', 'https://uncletyler55.github.io/Coin-n-Me/', { S: S1, sym: x.sym, side, rank: i + 1, verdict: r5 ? 'BET' : 'CHECK', group: grp }]); }); }
+      // extra signals (XRP, HYPE; separate from Rule 5, unproven): only "Extra: BET" is sent, at normal priority
+      try { const S1 = Math.floor(Date.now() / 900000) * 900000, hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }), late = Math.floor((Date.now() - S1) / 60000);
+        for (const id of E.EXTRA) { const C1 = E.cache1m[id]; if (!C1 || !C1.c) continue; const q = E.swingSignal(C1.c, S1); if (!q || !q.key) continue;
+          try { await E.loadFear6(); } catch (e) {}
+          const v = E.extraVerdict(id, S1, q); if (!v || !v.bet) continue; const sym = { ripple: 'XRP', hyperliquid: 'HYPE' }[id], side = q.dir > 0 ? 'UP' : 'DOWN', cap = Math.round(100 * E.EXTRA_ALLIN_CAP);
+          const grp = v.g.A && v.g.F ? 'UP on a down day + fear market' : v.g.A ? 'UP on a down day' : 'fear market';
+          msgs.push([`EXTRA ${sym} ${q.dir > 0 ? '▲' : '▼'} ${side} · ${v.n} of ${E.EXTRA_CAP} · unproven`,
+            [`Window ${hm(S1)}–${hm(S1 + 900000)} ET. Extra signal (separate from Rule 5): ${grp}.`,
+             `Coinbase app → Predictions → ${sym === 'HYPE' ? 'Hyperliquid' : 'XRP'} → 15 min → buy ${side}.`,
+             `Only up to ${cap}¢ ALL-IN per contract (stricter than Rule 5). Backtest about 53.5% right: close to break-even, keep it small.`,
+             late >= 3 ? `This alert is ${late} min late: skip unless the price is still under ${cap}¢.` : 'Being forward-tested (addendum 17).'].join('\n'),
+            3, q.dir > 0 ? 'arrow_up' : 'arrow_down', 'https://uncletyler55.github.io/Coin-n-Me/', { S: S1, sym, side, rank: v.n, verdict: 'EXTRA BET', group: grp }]); } } catch (e) {}
       if ((process.env.NTFY_MODE || 'keys') === 'calls') {
         const lines = E.COINS.filter(c => CORE3.includes(c[1])).map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });
         const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
