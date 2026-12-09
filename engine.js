@@ -117,7 +117,7 @@ async function snapshot(E) {
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')).trimEnd();
 if (!js.endsWith('}')) throw new Error('unexpected script layout');
-js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,pmMaxPrice,PM_KEY_HIT,keyGroup,loadFear6,get FEAR6(){return FEAR6},swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
+js = js.slice(0, -1) + '\nglobalThis.__E={keyQueue,KEY_CAP,pmMaxPrice,PM_KEY_HIT,PM_ALLIN_CAP,keyGroup,loadFear6,get FEAR6(){return FEAR6},swingSignal,uniRead,UNI_POOLS,nowPx,get busy(){return busy},get autoLog(){return autoLog},recTick,refresh,cache,cache1m,methSel,bookPoll,bookStats,COINS,FUND,loadFunding,get swLog(){return swLog},swingTick,loadSwing,OI,loadOI,recNow,call15,fmtP,get alog(){return alog}};\n}';
 (async () => { if (!SNAP_MODE) { try { await backfill(); } catch (e) { console.error('backfill failed', e.message); } } new Function(js)(); main().catch(e => { console.error(e); process.exit(1); }); })();
 
 async function main() {
@@ -204,21 +204,25 @@ async function main() {
           const r5 = !g || !g.known ? null : (g.A || g.F), grp = !g || !g.known ? 'group unknown (data missing)' : g.A && g.F ? 'UP on a down day + fear market' : g.A ? 'UP on a down day' : g.F ? 'fear market' : 'neither strong type';
           if (r5 === false) { msgs.push([`${x.sym} ${side} · key moment ${i + 1} of ${E.KEY_CAP} · Rule 5: SKIP`,
             [`Window ${hm(S1)}–${hm(S1 + 900000)} ET. Rule 5 says skip: this key moment is ${grp}.`, `"Neither" key moments were right about 53% in backtests and lost money after fees in both periods.`].join('\n'),
-            3, 'no_entry_sign', 'https://uncletyler55.github.io/Coin-n-Me/']); return; }
+            3, 'no_entry_sign', 'https://uncletyler55.github.io/Coin-n-Me/', { S: S1, sym: x.sym, side, rank: i + 1, verdict: 'SKIP', group: grp }]); return; }
           msgs.push([`${x.sym} ${x.dir > 0 ? '▲' : '▼'} ${side} · key moment ${i + 1} of ${E.KEY_CAP} · ${r5 ? 'Rule 5: BET' : 'Rule 5: check card'}`,
             [`Window ${hm(S1)}–${hm(S1 + 900000)} ET. ${r5 ? `Rule 5 says bet: ${grp} (candidate rule, being forward-tested).` : `Rule 5 verdict unavailable: ${grp}. Check the card.`}`,
              `Coinbase app → Predictions → ${NAME[x.sym] || x.sym} → 15 min → buy ${side}.`,
-             `Worth it only up to ${Math.floor(100 * E.pmMaxPrice(E.PM_KEY_HIT, 0.07))}¢ per contract, all fees included (check the order preview). Higher than that: skip.`,
+             `Worth it only up to ${Math.round(100 * E.PM_ALLIN_CAP)}¢ ALL-IN per contract: the total on the order preview (price + fees + markup). Higher than that: skip.`,
              late >= 3 ? `This alert is ${late} min late: skip it unless the price is still under that limit.` : `Bet now: every minute you wait costs about 0.3¢ per contract.`,
              `Why: last 30 min ${q.r30 > 0 ? '+' : ''}${(q.r30 * 100).toFixed(2)}% (${Math.abs(q.z).toFixed(1)}× normal); fading it. Key moments were right about 53% on Kalshi results. Roughly break-even, so keep bets small.`].join('\n'),
-            5, x.dir > 0 ? 'arrow_up' : 'arrow_down', 'https://uncletyler55.github.io/Coin-n-Me/']); }); }
+            5, x.dir > 0 ? 'arrow_up' : 'arrow_down', 'https://uncletyler55.github.io/Coin-n-Me/', { S: S1, sym: x.sym, side, rank: i + 1, verdict: r5 ? 'BET' : 'CHECK', group: grp }]); }); }
       if ((process.env.NTFY_MODE || 'keys') === 'calls') {
         const lines = E.COINS.map(([id, sym]) => { const k = E.call15(id); return k ? `${sym} ${k.side} · entry ${E.fmtP(k.entry)} · stop ${E.fmtP(k.stop)} · target ${E.fmtP(k.target)}` : `${sym}: no call`; });
         const hm = t => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
         msgs.push([`15-min calls ${hm(S0)}–${hm(S0 + 900000)} ET`, lines.join('\n'), 2, 'chart_with_upwards_trend']);
       }
     }
-    let sent = 0; for (const [t, b, p, g, k] of msgs) if (await send(t, b, p, g, k)) sent++;
+    let sent = 0; const alog = [];
+    for (const [t, b, p, g, k, meta] of msgs) { const ok = await send(t, b, p, g, k); if (ok) sent++;
+      if (meta) alog.push([new Date(meta.S).toISOString().slice(0, 16) + 'Z', meta.S, meta.sym, meta.rank, meta.side, meta.verdict, JSON.stringify(meta.group), ok ? 'sent' : 'failed', new Date().toISOString()].join(',')); }
+    // alert status log (for the forward test: every key-moment alert, BET/SKIP verdict and whether it went out). No message text or topic is stored.
+    if (alog.length) { try { const f = path.join(DIR, 'forward', 'alert_log.csv'); if (!fs.existsSync(f)) fs.writeFileSync(f, 'slot_utc,slot_ms,coin,rank,side,rule5,group,status,logged_utc\n'); fs.appendFileSync(f, alog.join('\n') + '\n'); } catch (e) {} }
     if (sent === msgs.length) ls.cld_ntfy_last = String(Date.now());
     console.log(`phone alerts sent: ${sent}${sent < msgs.length ? ` (${msgs.length - sent} failed, will retry next run)` : ''}`);
   }

@@ -291,6 +291,21 @@ function seededShuffle(arr, seedStr) { let h = 2166136261; for (const ch of seed
   const rnd = () => { h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x6D2B79F5) >>> 0; return h / 4294967296; };
   const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
+/* ---------- addendum 12: Rule 5 profit test (registered separately; primary profit measure for Rule 5; addendum 10 is kept unchanged) ----------
+   Same selection as addendum 10. Per call: net = win - 0.02 - 0.51, i.e. a paper fill at the 51c all-in cap with Coinbase direction as the
+   win signal and a 2-point settlement adjustment. Real all-in costs and official settlements are not available to the recorder (Kalshi data
+   restrictions; the bet journal stays in the user's browser), so this is a modeled measure and says so. */
+const ADD12 = path.join(DIR, 'addendum_12_rule5_profit.json'), ADD12_RULE = 'Rule 5 profit test (modeled, 51c all-in)';
+function addendum12() {
+  if (fs.existsSync(ADD12)) return JSON.parse(fs.readFileSync(ADD12, 'utf8'));
+  const a = { registered_utc: new Date().toISOString(), start_utc: new Date().toISOString(), end_utc: '2027-12-08T05:00:00.000Z',
+    rule: "Selection as addendum 10 (one coin per slot, ranks 1-5 within the ET day counted before filtering, keep A or F). Every selected call is a paper fill at the 51c all-in cap. net = win - 0.02 - 0.51 per call, win = 15-minute window direction on Coinbase (open of minute S to close of minute S+14). Calls with missing data are counted and listed, not scored. Expected-wins comparison: for each ET day with k Rule 5 calls and accuracy r among all scored rank 1-5 calls that day, expected wins = k*r; gain = Rule 5 accuracy - sum(expected)/sum(k).",
+    looks: 'Stop flag checked only at 100, 200 and 300 scored calls: flag if the one-sided 98.33% upper bound of mean net (whole-day bootstrap, 2,000 resamples) is below 0. A flag is reported, and logging continues.',
+    final: 'At end_utc: Rule 5 counts as profitable on this model if the one-sided 95% lower bound of mean net per call (whole-day bootstrap) is above 0; otherwise inconclusive or not shown. March 7, 2027 is a descriptive interim only.',
+    limits: 'Modeled: Coinbase direction and a fixed 51c cost stand in for official settlement and executable all-in prices. Real-money results come only from the user\'s bet journal.' };
+  fs.writeFileSync(ADD12, JSON.stringify(a, null, 1)); return a;
+}
+
 (async () => {
   const P = protocol(), start = Date.parse(P.start_utc), end = Date.parse(P.end_utc), now = Date.now();
   const cd = loadLocal(); const fromMin = Math.floor((now - 150 * MIN) / MIN);
@@ -527,6 +542,31 @@ function seededShuffle(arr, seedStr) { let h = 2166136261; for (const ch of seed
       first5_all: { calls: F5.length, right_pct: F5.length ? +(100 * mean(F5)).toFixed(1) : null },
       gain_pts_ci95: [q(gain, 24), q(gain, 974)], modeled_net_cents_per_bet: R5.length ? +(100 * mean(R5.map(NET))).toFixed(2) : null, modeled_net_ci95: [q(net, 24), q(net, 974)],
       no_data: unknown, status: R5.length < 200 ? `collecting (${R5.length} of 200 calls)` : (gain.length && gain[24] > 0 && net[24] > 0 ? 'working so far' : 'not shown yet') } }; }
+  { const A12 = addendum12(), st = Date.parse(A12.start_utc), en = Date.parse(A12.end_utc), etDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const kp = preds.filter(p => p.rule === ADD4_RULE && p.S >= st - SLOT && p.S < en);
+    const best = {}; for (const p of kp) { const zz = Math.abs(+((/z (-?[\d.]+)/.exec(p.detail) || [])[1] || 0)); if (!best[p.S] || zz > best[p.S].z) best[p.S] = { p, z: zz }; }
+    const byDay = {}; for (const { p } of Object.values(best).sort((a, b) => a.p.S - b.p.S)) { const dd = etDay(p.S); (byDay[dd] ||= []); if (byDay[dd].length < 5) byDay[dd].push(p); }
+    const days = []; let missing = 0, pending = 0;
+    for (const [dd, list] of Object.entries(byDay)) { const all = [], r5 = [];
+      for (const p of list) { if (p.S / MIN + 16 > nowMin) { pending++; continue; } const S = p.S / MIN, m = cd[p.coin], R = ret(m, S, S + 14);
+        const r24 = ret(m, S - 1440, S - 1), fr = fearRatio(m, S); if (R == null || R === 0 || r24 == null || fr == null) { missing++; continue; }
+        const win = p.pos * R > 0 ? 1 : 0; all.push(win); if ((p.pos > 0 && r24 < -0.01) || fr >= 1.5) r5.push(win); }
+      if (all.length) days.push({ dd, all, r5 }); }
+    const NETc = w => w - 0.02 - 0.51, R5 = days.flatMap(d => d.r5), nets = R5.map(NETc), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+    const used = days.filter(d => d.r5.length);
+    const boot = (calls) => { let seed = 1234; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, out = [];
+      const pool = []; let n = 0; for (const d of used) { if (n >= calls) break; const take = d.r5.slice(0, calls - n); pool.push(take.map(NETc)); n += take.length; }
+      if (pool.length < 2) return null; for (let i = 0; i < 2000; i++) { const smp = []; for (let j = 0; j < pool.length; j++) smp.push(...pool[Math.floor(rnd() * pool.length)]); out.push(mean(smp)); }
+      return out.sort((a, b) => a - b); };
+    const looks = {}; for (const L of [100, 200, 300]) { if (R5.length < L) { looks[L] = 'not reached'; continue; } const b = boot(L); looks[L] = b ? (b[Math.floor(0.9833 * b.length)] < 0 ? 'STOP FLAG: upper bound below 0' : 'no flag') : 'too few days'; }
+    const all = boot(R5.length), expK = used.reduce((a, d) => a + d.r5.length * mean(d.all), 0), K = used.reduce((a, d) => a + d.r5.length, 0);
+    const finalDone = Date.now() >= en, lo = all ? all[Math.floor(0.05 * all.length)] : null;
+    out.addenda = out.addenda || {};
+    out.addenda[ADD12_RULE] = { registered_utc: A12.registered_utc, end_utc: A12.end_utc, profit: {
+      calls: R5.length, right_pct: R5.length ? +(100 * mean(R5)).toFixed(1) : null, mean_net_cents: nets.length ? +(100 * mean(nets)).toFixed(2) : null,
+      lower95_one_sided_cents: lo == null ? null : +(100 * lo).toFixed(2), total_net_dollars: +nets.reduce((a, b) => a + b, 0).toFixed(2),
+      expected_wins_gain_pts: K ? +(100 * (mean(R5) - expK / K)).toFixed(1) : null, missing_data: missing, pending,
+      looks, status: finalDone ? (lo != null && lo > 0 ? 'profitable on this model' : 'inconclusive') : `collecting (${R5.length} calls; interim only until ${A12.end_utc.slice(0, 10)})` } }; }
   fs.writeFileSync(SUM, JSON.stringify(out, null, 1));
   console.log(`forward test: ${rows.length} new predictions, ${slots.length} scored slots`);
 })();

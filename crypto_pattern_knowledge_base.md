@@ -1073,3 +1073,20 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
   - "check card" if the group data is missing.
 - Forward-test addendum 11: Rule 5 with a cap of 8 a day, same design and success rule as addendum 10. Switch caps only if 11 beats 10 on fresh data.
 - docs/Coin-n-Me-Model-Logic.docx (updated logic) and docs/Coin-n-Me-Backtest-New-Findings.docx (backtest report) are stored in the repo.
+
+## Audit fixes: price basis, calendar, profit test (2026-12-08)
+- Price limit is now defined as 51¢ ALL-IN per contract, the total on Coinbase's order preview.
+  - Earlier code computed 51¢ as the ask before fees (about 52.75¢ all-in) while saying "including all fees".
+  - The card and alerts are updated.
+- Rule 5 backtest restated on one all-in basis:
+  - 283 calls over 223 calendar days (1.27 a day), 174 wins (61.5%);
+  - +8.48¢ per call at 51¢ all-in (+$24.01 total); +7.48¢ at 52¢ all-in (+$21.18);
+  - worst drawdown $3.77 / $3.86.
+  - The 13 days missing from the earlier 210-day count had no key moment, mostly Saturdays.
+- Forward-test addendum 12 is the main Rule 5 profit test.
+  - Paper fills at 51¢ all-in: net = win − 0.02 − 0.51.
+  - Checks at 100, 200 and 300 calls, with a one-sided 98.33% upper-bound stop flag.
+  - Final verdict on Dec 8, 2027: one-sided 95% lower bound above 0, otherwise inconclusive.
+  - It reports the gain over expected wins (k × the day's first-5 accuracy). Addendum 10 is unchanged.
+- The "stop rule never triggered falsely" claim is retracted: 9 overlapping replays cannot estimate a false-stop rate.
+- Alert log: data/forward/alert_log.csv records each key-moment alert's Rule 5 verdict and send status. No message text or topic is stored.
