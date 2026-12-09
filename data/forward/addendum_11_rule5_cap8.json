@@ -1,0 +1,9 @@
+{
+ "registered_utc": "2026-12-09T02:45:22.279Z",
+ "start_utc": "2026-12-09T02:45:22.279Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "rule": "From addendum 4's key-moment calls at or after start_utc: per slot keep the coin with the largest |z|; rank slots in time order within the ET day; keep ranks 1-8 (a slot counts toward the eight even if it is later skipped). Rule 5 keeps the call if A (UP call and R(S-1440,S-1) < -1%) or F (6-hour volatility ratio >= 1.5); otherwise it skips. Benchmark: for each ET day, draw the same number of calls as Rule 5 kept from that day's ranks 1-8 uniformly at random without replacement, seeded by the date string (deterministic). Score both on the 15-minute window direction (open of minute S to close of minute S+14).",
+ "modeled_net": "Per bet: (win - 0.02) - 0.52 - 0.07*0.52*0.48, i.e. a 52c contract, Kalshi taker fee and a 2-point settlement adjustment. A model only: real all-in prices come from the bet journal.",
+ "backtest": "Coinbase direction: first 8 skip neither 61.0% (n=236, Apr-Sep) / 63.8% (n=149, Oct-Dec); vs same-count random first-8 +4.2 pts (95% -1.3 to +10.3) / +3.4 pts (-3.2 to +10.6). Registered as a variant of addendum 10.",
+ "success_rule": "At end_utc: if Rule 5 has fewer than 200 scored calls, the result is inconclusive. Otherwise Rule 5 counts as working only if (a) the paired whole-day bootstrap lower 95% bound of (Rule 5 hit rate - benchmark hit rate) is above 0 and (b) the whole-day bootstrap lower 95% bound of its modeled net per bet is above 0. Nothing changes early."
+}

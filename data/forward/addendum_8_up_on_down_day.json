@@ -1,0 +1,8 @@
+{
+ "registered_utc": "2026-12-09T02:45:22.278Z",
+ "start_utc": "2026-12-09T02:45:22.278Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "rule": "Take addendum 4's key-moment calls made at or after start_utc. Group A: the call is UP (a 30-minute drop being faded) and the coin's 24-hour return R(S-1440, S-1) is below -1%. Group B: all other key moments. Score each on the 15-minute window direction (open of minute S to close of minute S+14). Reported for all key moments and for the first 5 a day (one per slot, most stretched coin, ET day).",
+ "backtest": "Coinbase direction: UP call on a down day right 59.5% (n=689, Apr-Sep) / 55.2% (n=467, Oct-Dec) for all key moments; 61.2% (n=188) / 61.5% (n=91) for the first 5 a day. Found as the best of 6 trend-by-side slices, so likely somewhat overstated.",
+ "success_rule": "At end_utc, Group A counts as working if the lower end of its 95% Wilson interval is above 55.75% (53.75% break-even at a 52c price after Kalshi fee, plus the ~2-point gap by which Coinbase direction has run above settlement), judged on all key moments and separately on the first 5 a day. Group A minus Group B is reported with its own 95% interval. Nothing changes early."
+}

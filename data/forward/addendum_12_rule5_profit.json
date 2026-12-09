@@ -1,0 +1,9 @@
+{
+ "registered_utc": "2026-12-09T02:45:22.279Z",
+ "start_utc": "2026-12-09T02:45:22.279Z",
+ "end_utc": "2027-12-08T05:00:00.000Z",
+ "rule": "Selection as addendum 10 (one coin per slot, ranks 1-5 within the ET day counted before filtering, keep A or F). Every selected call is a paper fill at the 51c all-in cap. net = win - 0.02 - 0.51 per call, win = 15-minute window direction on Coinbase (open of minute S to close of minute S+14). Calls with missing data are counted and listed, not scored. Expected-wins comparison: for each ET day with k Rule 5 calls and accuracy r among all scored rank 1-5 calls that day, expected wins = k*r; gain = Rule 5 accuracy - sum(expected)/sum(k).",
+ "looks": "Stop flag checked only at 100, 200 and 300 scored calls: flag if the one-sided 98.33% upper bound of mean net (whole-day bootstrap, 2,000 resamples) is below 0. A flag is reported, and logging continues.",
+ "final": "At end_utc: Rule 5 counts as profitable on this model if the one-sided 95% lower bound of mean net per call (whole-day bootstrap) is above 0; otherwise inconclusive or not shown. March 7, 2027 is a descriptive interim only.",
+ "limits": "Modeled: Coinbase direction and a fixed 51c cost stand in for official settlement and executable all-in prices. Real-money results come only from the user's bet journal."
+}

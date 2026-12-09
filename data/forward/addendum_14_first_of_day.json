@@ -1,0 +1,8 @@
+{
+ "registered_utc": "2026-12-09T02:45:22.280Z",
+ "start_utc": "2026-12-09T02:45:22.280Z",
+ "end_utc": "2027-12-08T05:00:00.000Z",
+ "rule": "Selection as addendum 12 (one coin per slot, ET-day ranks, ranks 1-5). Add-on: the rank-1 call of each ET day when it is not a Rule 5 call. Reports Rule 5, the add-on alone and the combination on identical dates: calls, hit rate (Coinbase window direction) and modeled net per call at 51c all-in with a 2-point adjustment.",
+ "backtest": "Add-on alone 63.5% (n=148); combination 62.2% (n=431), +9.18c/bet vs Rule 5 +8.48c (n=283). In-sample discovery.",
+ "success_rule": "At end_utc the add-on counts as worth adding only if its own one-sided 95% lower bound of modeled net per call (whole-day bootstrap) is above 0 with at least 100 add-on calls. Otherwise inconclusive. Nothing changes early."
+}

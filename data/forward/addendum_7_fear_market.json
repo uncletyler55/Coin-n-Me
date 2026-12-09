@@ -1,0 +1,8 @@
+{
+ "registered_utc": "2026-12-09T02:45:22.254Z",
+ "start_utc": "2026-12-09T02:45:22.254Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "rule": "Take addendum 4's key-moment calls made at or after start_utc. For the call's coin, build 6-hour closes at UTC 00:00/06:00/12:00/18:00 boundaries (close of the minute before each boundary), using only boundaries before the slot. ratio = sd of the last 28 six-hour returns / sd of the last 300 (at least 120). Fear market = ratio >= 1.5. Score each call on the 15-minute window direction (open of minute S to close of minute S+14). Report fear and calm groups, for all key moments and for the first 5 a day (one per slot, most stretched coin, ET day).",
+ "backtest": "Coinbase direction: fear-market key moments right 65.6% (n=64, Apr-Sep) and 70.9% (n=127, Oct-Dec); calm 55.4% / 52.7%. Kalshi settlement: 60.5% (n=76) / 64.6% (n=82). An earlier 90-day definition gave 46.9% in Apr-Sep, so the result depends on the definition.",
+ "success_rule": "At end_utc, fear-market key moments count as working if the lower end of their 95% Wilson interval is above 55.75% (53.75% break-even at a 52c price after Kalshi fee, plus the ~2-point gap by which Coinbase direction has run above settlement). Fear minus calm is reported with its own 95% interval. Nothing changes early."
+}

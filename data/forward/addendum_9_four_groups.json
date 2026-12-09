@@ -1,0 +1,8 @@
+{
+ "registered_utc": "2026-12-09T02:45:22.278Z",
+ "start_utc": "2026-12-09T02:45:22.278Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "rule": "Take addendum 4's key-moment calls made at or after start_utc. A: the call is UP and R(S-1440, S-1) < -1% (as addendum 8). F: 6-hour volatility ratio >= 1.5 (as addendum 7). Each call goes in exactly one group: A and F, A only, F only, neither. Score on the 15-minute window direction. Reported for all key moments and for the first 5 a day.",
+ "backtest": "Coinbase direction, all key moments, Apr-Sep / Oct-Dec: A and F n=6 / 71.9% (n=64); A only 59.6% (n=683) / 52.6% (n=403); F only 63.3% (n=60) / 66.7% (n=78); neither 53.1% (n=1901) / 52.8% (n=564).",
+ "success_rule": "Descriptive only: no pass/fail decision. Used to see whether the strength of addenda 7 and 8 comes from their overlap."
+}
