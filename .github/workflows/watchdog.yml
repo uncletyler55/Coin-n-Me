@@ -1,0 +1,46 @@
+name: Recorder watchdog
+
+# Every 30 minutes: if the cloud recorder has not saved data for 40+ minutes, cancel a stuck recorder run,
+# start a fresh one, and send a phone alert (if NTFY_TOPIC is set). Added 2026-12-08 after a run stalled for hours.
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 300 }
+      - name: Check the last recorder save and restart if stalled
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          last=$(git log -1 --format=%ct --author="crypto-collector" || echo 0)
+          now=$(date +%s); age=$(( (now - ${last:-0}) / 60 ))
+          echo "last recorder save: $(date -u -d @${last:-0} +%FT%TZ) (${age} min ago)"
+          if [ "$age" -lt 40 ]; then echo "recorder healthy"; exit 0; fi
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" -w collect.yml -L 10 --json databaseId,status,createdAt)
+          echo "$runs"
+          # cancel in-progress recorder runs that started more than 20 minutes ago (stuck)
+          for id in $(echo "$runs" | jq -r --argjson n "$now" '.[] | select(.status=="in_progress") | select(($n - (.createdAt|fromdateiso8601)) > 1200) | .databaseId'); do
+            echo "cancelling stuck run $id"; gh run cancel "$id" -R "$GITHUB_REPOSITORY" || true; done
+          sleep 20
+          # start a fresh run unless one is already queued or started within the last 20 minutes
+          fresh=$(gh run list -R "$GITHUB_REPOSITORY" -w collect.yml -L 10 --json status,createdAt | jq --argjson n "$now" '[.[] | select(.status=="queued" or .status=="pending" or .status=="waiting" or ((.status=="in_progress") and (($n - (.createdAt|fromdateiso8601)) < 1200)))] | length')
+          if [ "$fresh" -eq 0 ]; then gh workflow run collect.yml -R "$GITHUB_REPOSITORY" --ref main && echo "started a fresh recorder run"; else echo "a recorder run is already queued or starting"; fi
+          if [ -n "${NTFY_TOPIC:-}" ]; then
+            curl -s -o /dev/null -X POST "https://ntfy.sh/${NTFY_TOPIC}?title=Coin-n-Me%20recorder%20restarted&priority=4&tags=warning" \
+              --data-binary "The cloud recorder had not saved for ${age} minutes. The watchdog cancelled the stuck run and started a fresh one. Calls in that gap were not recorded." || true
+          fi

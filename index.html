@@ -2847,7 +2847,13 @@ function renderSim(){if(!$('simTable'))return;if(!SIM){$('simWhen').textContent=
   $('simTable').innerHTML=`<thead><tr><th>Theory</th><th>Right</th><th>Calls</th><th>Real?</th><th>Avg move per call</th></tr></thead><tbody>${SIM.theories.map(t=>`<tr><td style="white-space:normal">${esc(t.name)}</td><td><b class="${t.p<0.05?(t.pct>50?'up':'dn'):''}">${t.pct}%</b></td><td>${t.n.toLocaleString()}</td><td>${t.p<0.05?(t.pct>50?'yes':'yes, backwards'):'<span class="mute">no</span>'} <span class="mute">(p ${t.p})</span></td><td>${t.avgMovePct>=0?'+':''}${t.avgMovePct}%</td></tr>`).join('')}</tbody>`}
 /* ---- forward test (data/forward/summary.json, written by tools/forward_test.js in the cloud every slot) ---- */
 let FW=null,fwAt=0,fwCost='12.5 bps';
-async function loadForward(){if(!onWeb||Date.now()-fwAt<600000)return;fwAt=Date.now();try{FW=JSON.parse(await getText('data/forward/summary.json'));renderForward()}catch(e){}}
+// Stall banner: the forward-test summary is rewritten by the cloud recorder every 15 minutes; if it is 40+ minutes old, say so.
+function recorderBanner(){try{const t=FW&&Date.parse(FW.updated_utc),age=t?Math.round((Date.now()-t)/60000):null;let el=document.getElementById('recBanner');
+  if(age==null||age<40){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='recBanner';el.style.cssText='position:sticky;top:0;z-index:50;margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,190,90,.6);background:rgba(60,40,10,.92);color:#ffd9a0;font:14px Inter,sans-serif';document.body.insertBefore(el,document.body.firstChild)}
+  el.innerHTML=`<b>Cloud recorder has not saved for ${age} minutes</b> (last save ${new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}). Calls, key moments and phone alerts in this gap are not being recorded. The watchdog restarts it automatically within about 30 minutes; if this stays, restart "Collect market data" in GitHub Actions.`}catch(e){}}
+setInterval(recorderBanner,60000);
+async function loadForward(){if(!onWeb||Date.now()-fwAt<600000)return;fwAt=Date.now();try{FW=JSON.parse(await getText('data/forward/summary.json'));recorderBanner();renderForward()}catch(e){}}
 function renderForward(){if(!$('fwTable'))return;document.querySelectorAll('.fwC').forEach(b=>b.classList.toggle('on',b.dataset.c===fwCost));
   if(!FW){$('fwWhen').textContent='starting';return}const d=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const left=Math.max(0,Math.ceil((Date.parse(FW.end_utc)-Date.now())/86400e3)),pk=FW.today_pick;

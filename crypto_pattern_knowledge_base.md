@@ -1130,3 +1130,12 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Rule 5 + first-of-day add-on: 62.2% (431 bets; 61.9% / 62.7%), +9.18¢/bet at 51¢ all-in with a 2-point haircut, vs Rule 5 +8.48¢ (283 bets).
 - The add-on was found after looking at this data. It is a candidate for prospective registration only.
 - Registered 2026-12-08 as forward-test addendum 14 (descriptive). It counts as worth adding only if the add-on's own lower 95% bound of modeled net is above 0 with at least 100 calls, by Dec 8, 2027.
+
+## Recorder stall and fix (2026-12-08)
+- The cloud recorder stopped saving at 18:45 ET. Its GitHub run stayed "in progress" for about 3 hours without pushing.
+- Likely cause: a data file was edited outside the recorder (Kalshi fields stripped from the S+60 file). The recorder's own unsaved changes then hit a conflict in its pull with autostash, which left the file unresolved (UU), and every later push failed.
+- Fix 1: run_loop.sh now repairs any half-done sync before saving. It keeps the recorder's version of conflicting files, retries with a fetch plus a rebase that prefers its own data, and never blocks on listener writes. Tested on a scratch repo with both conflict types; the recorder's data was kept and pushed both times.
+- Fix 2: new workflow watchdog.yml runs every 30 min. If the last recorder save is 40+ min old, it cancels the stuck run, starts a fresh one and sends a phone alert (if NTFY_TOPIC is set).
+- Fix 3: the page shows a banner when the forward-test summary is 40+ min old.
+- Rule: never edit recorder-written data files from outside the recorder.
+- Today's record before the stall (midnight to 18:45 ET): official call 55.7% (210); key moments 2 of 2 (ETH UP 10:00, SOL DOWN 13:15; both would be Rule 5 BET calls); labels Freeze 58, Jump 59, Swing 45, Both wrong 48.
