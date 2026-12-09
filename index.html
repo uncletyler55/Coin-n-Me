@@ -202,7 +202,7 @@ body:not(.swing) [data-swing]{display:none!important}
   .chip.ok{border-color:rgba(47,209,122,.5)}.chip.no{border-color:rgba(255,77,77,.6);color:var(--dn)}
   .size{background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;display:grid;gap:4px}
   .size b{font-family:"Space Grotesk"}
-  #bjCard input,#bjCard select{font:14px Inter,sans-serif;color:var(--ink);background:#141418;border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-height:38px;margin-top:3px}
+  #bjCard input,#bjCard select,#bjSizer select{font:14px Inter,sans-serif;color:var(--ink);background:#141418;border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-height:38px;margin-top:3px}
   #bjCard table select{min-height:30px;padding:2px 6px;font-size:12px}
   #bjCard table button{min-height:30px;padding:2px 8px}
   </style>
@@ -235,6 +235,15 @@ body:not(.swing) [data-swing]{display:none!important}
       <label>Why<br><select id="bjWhy"><option>Key moment</option><option>Strategy D</option><option>Other</option></select></label>
       <label>Note<br><input id="bjNote" type="text" maxlength="80" style="width:140px"></label>
       <button id="bjAdd" class="btn">Add bet</button>
+    </div>
+    <div id="bjSizer" style="display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;font-size:13px">
+        <b style="align-self:center;margin-right:6px">Bet size helper</b>
+        <label>Starting balance ($)<br><input id="bjStart" type="number" min="0" step="1" style="width:110px"></label>
+        <label>Bet size<br><select id="bjPct"><option value="1">1% of balance</option><option value="2" selected>2% of balance</option><option value="3">3% of balance</option><option value="5">5% of balance</option><option value="10">10% (aggressive)</option><option value="20">20% (very risky)</option></select></label>
+        <label>All-in price per contract (¢)<br><input id="bjPrice" type="number" min="1" max="99" step="1" value="51" style="width:80px"></label>
+      </div>
+      <div id="bjSizeOut" style="font-size:14px"></div>
     </div>
     <div class="kv" id="bjStats" style="font-size:14px;gap:8px 12px"></div>
     <div class="scroll" style="max-height:320px;overflow:auto"><table class="ia" id="bjTable"></table></div>
@@ -1420,7 +1429,31 @@ function bjAuto(b){if(b.manual)return b.manual;const id=COINS.find(c=>c[1]===b.s
   const m=mktCall(r.c5,b.S);if(!m||!m.done||m.call==='FLAT')return null;return (m.call==='LONG')===(b.side==='UP')?'won':'lost'}
 function bjDefaultTime(){const el=$('bjTime');if(!el||el.value)return;const S=Math.floor(Date.now()/900000)*900000,d=new Date(S),p=n=>String(n).padStart(2,'0');
   el.value=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
-function renderJournal(){if(!$('bjTable'))return;bjDefaultTime();let changed=false;
+// Bet size helper. Backtest-based guide only (Rule 5 is unproven): the growth-maximizing ("Kelly") fraction for a $1 contract at all-in
+// price c with win chance q is (q - c) / (1 - c). With q = 59.5% (Rule 5 backtest minus 2 points) that is ~17% at 51c and ~14% at 53c;
+// the old first-5 rule's q = 55.2% gives only 5-9%. Simulations (2026-12-08): 20% per bet halved the account at some point on every path;
+// 5% kept a 50%+ drop to 12-21% of paths. The helper suggests 1-5% and warns above that. Settings stay in this browser.
+const BJS_KEY='cnm_bet_sizer_v1';let BJS={start:null,pct:2,price:51};try{Object.assign(BJS,JSON.parse(localStorage.getItem(BJS_KEY)||'{}'))}catch(e){}
+const bjsSave=()=>{try{localStorage.setItem(BJS_KEY,JSON.stringify(BJS))}catch(e){}};
+function bjBalance(){if(!(BJS.start>0))return null;let net=0;for(const b of BJ){const r=b.manual||b.result;if(r==='won')net+=b.qty-b.cost;else if(r==='lost')net-=b.cost}
+  const open=BJ.filter(b=>!(b.manual||b.result)).reduce((a,b)=>a+b.cost,0);return{bal:BJS.start+net,net,open}}
+function renderSizer(){const out=$('bjSizeOut');if(!out)return;
+  const st=$('bjStart'),pc=$('bjPct'),pr=$('bjPrice');if(st&&document.activeElement!==st&&BJS.start>0)st.value=BJS.start;if(pc&&document.activeElement!==pc)pc.value=String(BJS.pct);if(pr&&document.activeElement!==pr)pr.value=BJS.price;
+  const B=bjBalance();if(!B){out.innerHTML='<span class="mute">Enter your starting balance to get a suggested stake. Your settled journal bets are added and subtracted automatically.</span>';return}
+  const c=BJS.price/100,avail=Math.max(0,B.bal-B.open),stake=avail*BJS.pct/100,qty=Math.floor(stake/c),cost=qty*c,settled=BJ.filter(b=>b.manual||b.result).length;
+  const q=0.595,kelly=c<1?(q-c)/(1-c):0,m$=v=>'$'+v.toFixed(2);
+  const warn=[];
+  if(BJS.price>Math.round(PM_ALLIN_CAP*100))warn.push(`<b class="dn">Price is above the ${Math.round(PM_ALLIN_CAP*100)}¢ all-in limit: skip this bet.</b>`);
+  if(BJS.pct>=20)warn.push('<b class="dn">20% per bet is very risky.</b> In simulations every path lost half the account at some point, and with no real edge $1,000 typically ended near $5.');
+  else if(BJS.pct>5)warn.push('<b style="color:#f0b85a">Above 5% is aggressive</b>: simulated drops of 50% or more happened on most paths at 10%.');
+  if(kelly<=0)warn.push('<b class="dn">At this price the backtest shows no edge: skip.</b>');
+  else if(BJS.pct/100>kelly/2)warn.push(`<span style="color:#f0b85a">This is more than half of the backtest's growth-maximizing size (${(kelly*100).toFixed(0)}% at ${BJS.price}¢), and that estimate is unproven.</span>`);
+  if(settled<30)warn.push(`<span class="mute">Starter phase: ${settled} of 30 bets logged. Keep to 1–2% until the journal confirms your real price and hit rate.</span>`);
+  if(qty<1)warn.push('<span class="mute">The stake is smaller than one contract at this price.</span>');
+  out.innerHTML=`<div>Balance <b>${m$(B.bal)}</b> <span class="mute">(start ${m$(BJS.start)} ${B.net>=0?'+':'−'} ${m$(Math.abs(B.net))} from settled bets${B.open?`, ${m$(B.open)} in open bets`:''})</span> · suggested stake <b>${m$(stake)}</b> → <b>${qty} contract${qty===1?'':'s'}</b> at ${BJS.price}¢ = ${m$(cost)} <span class="mute">· pays ${m$(qty)} if right, loses ${m$(cost)} if wrong</span></div>`+(warn.length?`<div style="display:grid;gap:3px;margin-top:4px;font-size:13px">${warn.map(w=>`<div>${w}</div>`).join('')}</div>`:'');}
+document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='bjStart'){BJS.start=+e.target.value||null;bjsSave();renderSizer()}else if(id==='bjPrice'){const v=Math.round(+e.target.value);if(v>=1&&v<=99){BJS.price=v;bjsSave();renderSizer()}}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='bjPct'){BJS.pct=+e.target.value;bjsSave();renderSizer()}});
+function renderJournal(){if(!$('bjTable'))return;bjDefaultTime();try{renderSizer()}catch(e){}let changed=false;
   for(const b of BJ){if(!b.manual){const r=bjAuto(b);if(r&&b.result!==r){b.result=r;changed=true}}}if(changed)bjSave();
   const done=BJ.filter(b=>b.result==='won'||b.result==='lost'),won=done.filter(b=>b.result==='won');
   const qty=done.reduce((a,b)=>a+b.qty,0),paid=done.reduce((a,b)=>a+b.cost,0),ret=won.reduce((a,b)=>a+b.qty,0),net=ret-paid,avgP=qty?paid/qty:null;
@@ -1439,6 +1472,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='bjAdd'){const t=$('bjTime').value,S=t?Math.floor(new Date(t).getTime()/900000)*900000:NaN,qty=Math.max(1,Math.round(+$('bjQty').value||0)),cost=+$('bjCost').value;
     if(!Number.isFinite(S)||!(cost>0)){alertMsg('Enter the window time and the total you paid.');return}
     if(cost/qty>=1){alertMsg('That is $1 or more per contract, which can never profit. Check the total.');return}
+    {const B=bjBalance();if(B&&B.bal>0&&cost>B.bal*0.05)setTimeout(()=>alertMsg(`Logged, but this bet used ${(cost/B.bal*100).toFixed(0)}% of your balance. The helper suggests 1–5%.`),0)}
     BJ.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),S,sym:$('bjCoin').value,side:$('bjSide').value,qty,cost:+cost.toFixed(2),why:$('bjWhy').value,note:$('bjNote').value.trim(),result:null,manual:null,added:Date.now()});
     bjSave();$('bjCost').value='';$('bjNote').value='';renderJournal()}
   const d=e.target.closest&&e.target.closest('[data-bjdel]');if(d){BJ=BJ.filter(b=>b.id!==d.dataset.bjdel);bjSave();renderJournal()}

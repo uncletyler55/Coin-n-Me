@@ -1090,3 +1090,14 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
   - It reports the gain over expected wins (k × the day's first-5 accuracy). Addendum 10 is unchanged.
 - The "stop rule never triggered falsely" claim is retracted: 9 overlapping replays cannot estimate a false-stop rate.
 - Alert log: data/forward/alert_log.csv records each key-moment alert's Rule 5 verdict and send status. No message text or topic is stored.
+
+## Old vs new logic, same days and basis (2026-12-08)
+- Basis: Apr 30–Dec 8, 223 calendar days, Coinbase direction minus 2 points, fixed all-in cost.
+- Every official call: 51.7%, −1.26¢/bet at 51¢ all-in. Break-even all-in 49.7¢.
+- All key moments: 55.5%, +2.49¢/bet, +$82.81 total. Break-even 53.5¢.
+- OLD, first 5 a day: 57.2% (923 bets), +4.20¢/bet, +$38.81 total, worst drawdown $5.21. Break-even 55.2¢.
+- NEW, Rule 5: 61.5% (283 bets), +8.48¢/bet, +$24.01 total, worst drawdown $3.77. Break-even 59.5¢.
+- The 640 calls Rule 5 drops: 55.3% right, +2.31¢/bet at 51¢ all-in. Break-even 53.3¢.
+- New minus old total: −$14.80 (95% −$38.70 to +$9.56).
+- So Rule 5 makes less money only if fills really happen at 51¢ all-in. It doubles the edge per bet and survives about 4¢ more of price or markup.
+- On Kalshi, minute-1 asks averaged 50.8–51.8¢; with the fee that is about 52.6–53.6¢ all-in before Coinbase's markup. That is roughly where the dropped calls stop paying.
