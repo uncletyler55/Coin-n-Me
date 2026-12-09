@@ -1042,3 +1042,14 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
 - Cautious hit rate (lower 95% day-bootstrap bound, minus 2 points, worse period): 45–49% for every group except A and F (59%, one period only).
 - A fixed cautious price limit was rejected. A contract that is cheap at minute 1 is cheap because the market expects it to lose: Kalshi contracts at 50¢ or less won 41–44%.
 - The 51¢ limit stays. The card shows the group with its backtest rates. Forward-test addendum 9 logs all four groups, descriptive only.
+
+## Rule 5 forward test (addendum 10) and card line (2026-12-08)
+- Rule 5: within the first 5 key moments of the ET day, bet only if A (UP on a down day) or F (fear market); skip "neither".
+- Decision order, frozen:
+  1. Keep one coin per slot, the one with the largest |z|.
+  2. Rank the slots within the day and keep ranks 1–5. A slot counts toward the five even if it is later skipped.
+  3. Apply A or F.
+- Benchmark: each day, the same number of calls drawn at random from that day's first-5 calls, with a seed set by the date.
+- Success rule: below 200 Rule 5 calls the result is inconclusive. Otherwise it needs both a paired whole-day lower 95% bound above 0 for the accuracy gain and a lower bound above 0 for modeled net per bet (52¢ price, Kalshi fee, 2-point settlement adjustment).
+- Card: a "Rule 5: BET / SKIP" line on key moments within the day's first 5. It is a candidate only; the official call is unchanged.
+- Source of the test design: an outside Rule 5 assessment. Its minute-10 "last five minutes" forecast was not adopted, because bets pay on the whole window.
