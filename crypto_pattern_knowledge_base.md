@@ -1238,3 +1238,68 @@ Backtest: key-swing calls with a trailing stop (rules fixed before running; Apr�
   - bet journal entries can be XRP or HYPE, with the reason "Extra signal (XRP/HYPE)";
   - phone alert at priority 3, for Extra BET only.
 - Forward-test addendum 17 runs to Mar 7, 2027. Each coin's extra signal is kept only if it reaches 150+ calls with the lower 95% Wilson bound above 51%.
+
+## Video: RSI free course (about 48 min), summarized 2026-12-08
+Summary in my own words.
+- **What RSI is:** a 0–100 momentum gauge, measuring how strong recent candles are compared with earlier ones. It is relative strength, not a price level. It mostly sits between 30 and 70.
+- **Overbought (>70) and oversold (<30):** the video warns against using these alone as sell/buy signals. In strong trends RSI can stay overbought or oversold for a long time, and fading it loses money.
+- **Divergence** is the video's main beginner strategy:
+  - Regular bullish: price makes a lower low, RSI makes a higher low. Signals a reversal up.
+  - Regular bearish: price makes a higher high, RSI makes a lower high. Signals a reversal down.
+  - Hidden bullish: price makes a higher low, RSI makes a lower low. Signals the uptrend continuing.
+  - Hidden bearish: price makes a lower high, RSI makes a higher high. Signals the downtrend continuing.
+  - Bullish types compare lows; bearish types compare highs.
+  - The video says to combine divergence with other evidence (a chart pattern such as a falling wedge, candlestick patterns, market structure) before trading.
+- **Settings:**
+  1. OHLC4 source (the average of open, high, low and close) gives a smoother RSI and clearer divergences.
+  2. Shorter length (7–9) reacts faster. Length 2 is too jumpy.
+  3. Longer length (about 28) suits bigger swings.
+  4. 90/10 bands mark "emotional extremes": a warning to be careful and to watch for reversal candles, not a signal by itself.
+  5. Bollinger bands on the RSI show the expected range. RSI breaking outside the band means a big move is likely, but the direction is uncertain.
+- **Example trade in the video:** bullish divergence plus a falling-wedge breakout. Entry on the breakout candle, stop below the pattern's low, target about 2× the risk.
+- **Caution:** these are chart-reading rules shown on hand-picked examples, with no tested win rates. Results from testing them on our 15-minute data follow below.
+
+### RSI ideas tested on our data (BTC/ETH/SOL, Apr 30 – Dec 8, next 15-min window, Coinbase direction; market up 49.5%)
+- **Fading overbought/oversold works on our 15-minute horizon,** the opposite of the video's warning, which is about holding through trends.
+  - RSI14 on 15-min bars, >70 / <30: 55.2% (n=5,387).
+  - RSI7 15-min, >80 / <20: 55.8%.
+  - RSI2 at 90/10: 54.5%, but about 69 calls a day.
+  - These are routine-strength edges, similar to key moments (55.5%).
+- **Best: RSI(7) on 5-min bars, >90 fade DOWN, <10 fade UP.**
+  - 62.3% (n=408, 1.8 a day); Apr–Sep 62.3%, Oct–Dec 62.1%.
+  - Both sides work: >90 → DOWN 63.4%, <10 → UP 61.3%.
+  - By coin: SOL 68.6%, ETH 60.9%, BTC 58.6%.
+  - Every month was 56–72%, except December so far (45%, n=11).
+  - One call per slot, first 5 a day: 63.5% (n=285).
+  - Its windows move about 2× normal (0.38% against 0.18%).
+- **Caution: the 90/10 threshold looks like a peak.** 80/20 gives 57.4%, 85/15 59.1%, but 93/7 drops to 54.0% (n=139) and 95/5 to 55.8% (n=52). About 10 RSI variants were tried, so expect lower results live.
+- **Overlap with key moments:** 297 of the 408 are also key moments (59.3%). RSI extremes that are not key moments: 70.3% (n=111, small).
+- **Divergence (5-min, last 3 hours, simple swing rule):** bullish 50.7%, bearish 51.8%. No edge at this horizon.
+  - Key moments with a divergence pointing against the call: 49.5% (n=313); agreeing: 55.6% (n=180). Possibly a skip filter; small samples.
+- **RSI outside its own Bollinger band:** the next window moves 26% more (0.225% against 0.179%), as the video says. Fading it gives 54.8%.
+- **RSI extreme as a filter on key moments:** no real change (56.2% with, 55.1% without).
+- **Next step:** forward-test addendum 18 tracks the 5-min RSI(7) fade at 90/10 and 85/15 until Mar 7, 2027.
+  - Confirmed only if 150+ calls with the lower 95% Wilson bound above 53%.
+  - Not on the page or in the betting rules.
+
+### RSI(7) review (ChatGPT PDF) checked on the same sample, 2026-12-08
+- Archived Kalshi windows (data/kalshi, Apr–Dec) cover key moments plus 1,500 random windows. 295 of the 408 RSI calls are matched.
+- **RSI 90/10:**
+  - Coinbase direction 59.3%, but Kalshi settlement **52.5%** (95% CI 46.8–58.2).
+  - Average minute-1 price 52.4¢, giving −1.4¢ a bet.
+  - Buying only at ≤51¢ all-in: 124 bets right 37.1%, −1.0¢.
+  - **Not useful for betting.** ChatGPT's 54.3% (different sample) agrees.
+- **Why the gap is bigger than 2 points:**
+  - The Kalshi strike sits against the fade: median −2.5 bps against the Coinbase open, and −9.5 bps on the windows that flipped.
+  - Disagreements are one-sided: 21 Coinbase wins became Kalshi losses, and only 1 the other way.
+  - Small Coinbase wins (median 4 bps) get erased.
+- **Rule 5 on the same basis** (273 matched):
+  - Coinbase 62.3%, Kalshi **56.8%** (50.8–62.5); Apr–Sep 56.5%, Oct–Dec 57.3%.
+  - +3.0¢ a bet at the minute-1 price.
+  - Buying only at ≤51¢ all-in: 109 bets right 45.9% at an average 38.2¢, **+6.1¢**.
+  - The edge holds, but the gap is ~5.5 points, not 2. The helper's q changed from 59.5% to 56.8% (Kelly ~12% at 51¢).
+  - 3-month ranges from $100: 2% gives $97–$157; 5% gives $86–$303 (42% chance of a 30%+ drop); 10% gives $60–$693.
+- **Key moments overall:** Coinbase 56.0%, Kalshi 53.5%.
+- **XRP/HYPE extra signals:** about 53.5% on Coinbase prices. With a ~5-point settlement gap they are likely below break-even. No Kalshi data for those coins.
+- **ChatGPT's adaptive thresholds** (7-day percentiles) were worse: Oct–Dec 55.8%. Keep fixed 90/10 only as a forward-test benchmark.
+- **Compliance:** data/kalshi (stored Kalshi API data, 11.5 MB) is in the public repo, which goes against the Developer Agreement note. Ask about removing it.
