@@ -1,0 +1,11 @@
+{
+ "registered_utc": "2026-12-09T03:45:22.181Z",
+ "start_utc": "2026-12-09T03:45:22.181Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "coins": [
+  "XRP",
+  "HYPE"
+ ],
+ "rule": "Every slot S: 'Watch: official call' = the dashboard's locked official LONG/SHORT for XRP and HYPE (engine state); 'Watch: key moment' = addendum 4's key-moment signal on that coin's own 1-minute Coinbase candles (call against the 30-min stretch when |z| >= 2). Score on the 15-minute window direction R(S, S+14); flat windows dropped.",
+ "success_rule": "Descriptive only. Adding a coin to the key-moment selection or Rule 5 would need its own registration after at least 150 watch key moments per coin, with the lower 95% Wilson bound of the hit rate above 51% (break-even at 51c all-in)."
+}

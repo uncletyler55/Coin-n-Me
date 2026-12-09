@@ -1,0 +1,8 @@
+{
+ "registered_utc": "2026-12-09T03:45:22.256Z",
+ "start_utc": "2026-12-09T03:45:22.256Z",
+ "end_utc": "2027-03-07T05:00:00.000Z",
+ "rule": "For every 'App official call' at or after start_utc: r15 = R(S-15,S-1); sd15 = sd of r15 at the previous 672 slot starts (>= 96 values); tier strong if the slot is a key moment (|z| >= 2, as addendum 4) or |r15|/sd15 >= 2, medium if 1-2, weak if < 1. Flag: UP call, weak tier, and R(S-60,S-1) between +0.3% and +1%. Score on the 15-minute window direction.",
+ "backtest": "Tiers: strong 55.0% / 54.2%, medium 54.6% / 50.5%, weak 51.3% / 51.2%. Flagged UP setup 46.3% (n=2,076) / 47.7% (n=765).",
+ "success_rule": "Descriptive. The flagged setup counts as confirmed only if, with at least 300 flagged calls, the upper 95% Wilson bound of its hit rate is below 50%."
+}
