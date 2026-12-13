@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-12-13T10:30:35.603Z",
+ "updated_utc": "2026-12-13T10:45:34.714Z",
  "start_utc": "2026-12-07T01:45:00.000Z",
  "end_utc": "2027-01-06T01:45:00.000Z",
  "finished": false,
@@ -527,8 +527,8 @@
      "working_so_far": false,
      "by_risk": {
       "under 35%": {
-       "calls": 86,
-       "actual_swing_pct": 24.4
+       "calls": 85,
+       "actual_swing_pct": 24.7
       },
       "35-50%": {
        "calls": 556,
@@ -539,8 +539,8 @@
        "actual_swing_pct": 57.3
       },
       "65% and up": {
-       "calls": 62,
-       "actual_swing_pct": 48.4
+       "calls": 54,
+       "actual_swing_pct": 46.3
       }
      }
     },
@@ -555,8 +555,8 @@
      "working_so_far": true,
      "by_risk": {
       "under 35%": {
-       "calls": 243,
-       "actual_swing_pct": 23.9
+       "calls": 232,
+       "actual_swing_pct": 24.6
       },
       "35-50%": {
        "calls": 421,
@@ -935,19 +935,19 @@
    "groups": {
     "confidence tiers": {
      "strong": {
-      "calls": 20,
-      "right_pct": 60,
+      "calls": 19,
+      "right_pct": 57.9,
       "ci95": [
-       38.7,
-       78.1
+       36.3,
+       76.9
       ]
      },
      "medium": {
-      "calls": 53,
-      "right_pct": 45.3,
+      "calls": 50,
+      "right_pct": 46,
       "ci95": [
-       32.7,
-       58.5
+       33,
+       59.6
       ]
      },
      "weak": {
@@ -961,24 +961,24 @@
     },
     "UP calls": {
      "weak UP in a rising hour (flagged)": {
-      "calls": 107,
-      "right_pct": 48.6,
+      "calls": 100,
+      "right_pct": 48,
       "ci95": [
-       39.3,
-       58
+       38.5,
+       57.7
       ]
      },
      "other UP calls": {
-      "calls": 459,
-      "right_pct": 55.3,
+      "calls": 441,
+      "right_pct": 55.8,
       "ci95": [
-       50.8,
-       59.8
+       51.1,
+       60.3
       ]
      }
     }
    },
-   "missing_data": 16,
+   "missing_data": 15,
    "descriptive": true
   },
   "Watch-only coins XRP and HYPE": {
@@ -1013,11 +1013,11 @@
       ]
      },
      "HYPE": {
-      "calls": 5,
-      "right_pct": 80,
+      "calls": 4,
+      "right_pct": 100,
       "ci95": [
-       37.6,
-       96.4
+       51,
+       100
       ]
      }
     }
@@ -1059,11 +1059,11 @@
       "net_c_per_bet": null
      },
      "skipped": {
-      "calls": 5,
-      "right_pct": 80,
+      "calls": 4,
+      "right_pct": 100,
       "ci95": [
-       37.6,
-       96.4
+       51,
+       100
       ]
      },
      "no_data": 0
