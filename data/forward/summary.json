@@ -1,9 +1,9 @@
 {
- "updated_utc": "2026-12-14T01:30:35.340Z",
+ "updated_utc": "2026-12-14T01:45:35.777Z",
  "start_utc": "2026-12-07T01:45:00.000Z",
  "end_utc": "2027-01-06T01:45:00.000Z",
  "finished": false,
- "scored_slots": 629,
+ "scored_slots": 630,
  "protocol_sha256": "f406fff242b9469a5841d1fcfdd27e6aa670b1f9fd986904b073be7646a72127",
  "today_pick": {
   "chosen": "cash",
@@ -13,7 +13,7 @@
  "results": {
   "12.5 bps": {
    "Walk-forward pick": {
-    "slots": 629,
+    "slots": 630,
     "net_bps_per_slot": 0,
     "ci95": [
      0,
@@ -26,24 +26,24 @@
     "working_so_far": false
    },
    "Trend 5/55 tau 0.25%": {
-    "slots": 629,
-    "net_bps_per_slot": -3.243,
+    "slots": 630,
+    "net_bps_per_slot": -3.238,
     "ci95": [
-     -4.286,
-     -2.276
+     -4.27,
+     -2.245
     ],
     "trades": 605,
     "net_bps_per_trade": -10.11,
     "direction_right_pct": 52.2,
-    "coverage_pct": 32.1,
+    "coverage_pct": 32,
     "working_so_far": false
    },
    "Trend 10/30 tau 0.40%": {
-    "slots": 629,
-    "net_bps_per_slot": -2.406,
+    "slots": 630,
+    "net_bps_per_slot": -2.402,
     "ci95": [
-     -3.712,
-     -1.296
+     -3.692,
+     -1.293
     ],
     "trades": 345,
     "net_bps_per_trade": -13.16,
@@ -52,33 +52,33 @@
     "working_so_far": false
    },
    "Fade last 5 min": {
-    "slots": 629,
-    "net_bps_per_slot": -11.861,
+    "slots": 630,
+    "net_bps_per_slot": -11.858,
     "ci95": [
-     -14.103,
-     -9.595
+     -14.058,
+     -9.52
     ],
-    "trades": 1856,
+    "trades": 1859,
     "net_bps_per_trade": -12.06,
-    "direction_right_pct": 50.6,
+    "direction_right_pct": 50.7,
     "coverage_pct": 98.4,
     "working_so_far": false
    },
    "App official call": {
-    "slots": 629,
-    "net_bps_per_slot": -12.08,
+    "slots": 630,
+    "net_bps_per_slot": -12.077,
     "ci95": [
-     -13.858,
-     -10.426
+     -13.864,
+     -10.439
     ],
-    "trades": 1872,
-    "net_bps_per_trade": -12.18,
-    "direction_right_pct": 52,
+    "trades": 1875,
+    "net_bps_per_trade": -12.17,
+    "direction_right_pct": 52.1,
     "coverage_pct": 99.2,
     "working_so_far": false
    },
    "Cash": {
-    "slots": 629,
+    "slots": 630,
     "net_bps_per_slot": 0,
     "ci95": [
      0,
@@ -91,35 +91,35 @@
     "working_so_far": false
    },
    "Volume: fade one-sided 15-min volume": {
-    "slots": 629,
-    "net_bps_per_slot": -7.952,
+    "slots": 630,
+    "net_bps_per_slot": -7.955,
     "ci95": [
-     -9.347,
-     -6.389
+     -9.373,
+     -6.38
     ],
-    "trades": 1051,
-    "net_bps_per_trade": -14.28,
-    "direction_right_pct": 47,
-    "coverage_pct": 55.7,
+    "trades": 1054,
+    "net_bps_per_trade": -14.26,
+    "direction_right_pct": 47.1,
+    "coverage_pct": 55.8,
     "working_so_far": false
    },
    "Volume + price agree: fade": {
-    "slots": 629,
-    "net_bps_per_slot": -8.322,
+    "slots": 630,
+    "net_bps_per_slot": -8.325,
     "ci95": [
-     -9.992,
-     -6.506
+     -10.033,
+     -6.549
     ],
-    "trades": 1213,
-    "net_bps_per_trade": -12.95,
-    "direction_right_pct": 49.5,
+    "trades": 1216,
+    "net_bps_per_trade": -12.94,
+    "direction_right_pct": 49.6,
     "coverage_pct": 64.3,
     "working_so_far": false
    }
   },
   "15 bps": {
    "Walk-forward pick": {
-    "slots": 629,
+    "slots": 630,
     "net_bps_per_slot": 0,
     "ci95": [
      0,
@@ -132,24 +132,24 @@
     "working_so_far": false
    },
    "Trend 5/55 tau 0.25%": {
-    "slots": 629,
-    "net_bps_per_slot": -4.045,
+    "slots": 630,
+    "net_bps_per_slot": -4.038,
     "ci95": [
-     -5.113,
-     -3.046
+     -5.109,
+     -2.995
     ],
     "trades": 605,
     "net_bps_per_trade": -12.61,
     "direction_right_pct": 52.2,
-    "coverage_pct": 32.1,
+    "coverage_pct": 32,
     "working_so_far": false
    },
    "Trend 10/30 tau 0.40%": {
-    "slots": 629,
-    "net_bps_per_slot": -2.863,
+    "slots": 630,
+    "net_bps_per_slot": -2.858,
     "ci95": [
-     -4.237,
-     -1.671
+     -4.208,
+     -1.682
     ],
     "trades": 345,
     "net_bps_per_trade": -15.66,
@@ -158,33 +158,33 @@
     "working_so_far": false
    },
    "Fade last 5 min": {
-    "slots": 629,
-    "net_bps_per_slot": -14.32,
+    "slots": 630,
+    "net_bps_per_slot": -14.317,
     "ci95": [
-     -16.56,
-     -12.045
+     -16.527,
+     -11.974
     ],
-    "trades": 1856,
+    "trades": 1859,
     "net_bps_per_trade": -14.56,
-    "direction_right_pct": 50.6,
+    "direction_right_pct": 50.7,
     "coverage_pct": 98.4,
     "working_so_far": false
    },
    "App official call": {
-    "slots": 629,
-    "net_bps_per_slot": -14.56,
+    "slots": 630,
+    "net_bps_per_slot": -14.557,
     "ci95": [
-     -16.347,
-     -12.892
+     -16.345,
+     -12.91
     ],
-    "trades": 1872,
-    "net_bps_per_trade": -14.68,
-    "direction_right_pct": 52,
+    "trades": 1875,
+    "net_bps_per_trade": -14.67,
+    "direction_right_pct": 52.1,
     "coverage_pct": 99.2,
     "working_so_far": false
    },
    "Cash": {
-    "slots": 629,
+    "slots": 630,
     "net_bps_per_slot": 0,
     "ci95": [
      0,
@@ -197,35 +197,35 @@
     "working_so_far": false
    },
    "Volume: fade one-sided 15-min volume": {
-    "slots": 629,
-    "net_bps_per_slot": -9.344,
+    "slots": 630,
+    "net_bps_per_slot": -9.349,
     "ci95": [
-     -10.842,
-     -7.606
+     -10.879,
+     -7.623
     ],
-    "trades": 1051,
-    "net_bps_per_trade": -16.78,
-    "direction_right_pct": 47,
-    "coverage_pct": 55.7,
+    "trades": 1054,
+    "net_bps_per_trade": -16.76,
+    "direction_right_pct": 47.1,
+    "coverage_pct": 55.8,
     "working_so_far": false
    },
    "Volume + price agree: fade": {
-    "slots": 629,
-    "net_bps_per_slot": -9.929,
+    "slots": 630,
+    "net_bps_per_slot": -9.933,
     "ci95": [
-     -11.712,
-     -7.97
+     -11.739,
+     -8.016
     ],
-    "trades": 1213,
-    "net_bps_per_trade": -15.45,
-    "direction_right_pct": 49.5,
+    "trades": 1216,
+    "net_bps_per_trade": -15.44,
+    "direction_right_pct": 49.6,
     "coverage_pct": 64.3,
     "working_so_far": false
    }
   },
   "17.5 bps": {
    "Walk-forward pick": {
-    "slots": 629,
+    "slots": 630,
     "net_bps_per_slot": 0,
     "ci95": [
      0,
@@ -238,24 +238,24 @@
     "working_so_far": false
    },
    "Trend 5/55 tau 0.25%": {
-    "slots": 629,
-    "net_bps_per_slot": -4.846,
+    "slots": 630,
+    "net_bps_per_slot": -4.838,
     "ci95": [
-     -5.95,
-     -3.806
+     -5.961,
+     -3.754
     ],
     "trades": 605,
     "net_bps_per_trade": -15.11,
     "direction_right_pct": 52.2,
-    "coverage_pct": 32.1,
+    "coverage_pct": 32,
     "working_so_far": false
    },
    "Trend 10/30 tau 0.40%": {
-    "slots": 629,
-    "net_bps_per_slot": -3.32,
+    "slots": 630,
+    "net_bps_per_slot": -3.315,
     "ci95": [
-     -4.754,
-     -2.033
+     -4.743,
+     -2.052
     ],
     "trades": 345,
     "net_bps_per_trade": -18.16,
@@ -264,33 +264,33 @@
     "working_so_far": false
    },
    "Fade last 5 min": {
-    "slots": 629,
-    "net_bps_per_slot": -16.778,
+    "slots": 630,
+    "net_bps_per_slot": -16.776,
     "ci95": [
-     -19.019,
-     -14.494
+     -18.998,
+     -14.428
     ],
-    "trades": 1856,
+    "trades": 1859,
     "net_bps_per_trade": -17.06,
-    "direction_right_pct": 50.6,
+    "direction_right_pct": 50.7,
     "coverage_pct": 98.4,
     "working_so_far": false
    },
    "App official call": {
-    "slots": 629,
-    "net_bps_per_slot": -17.04,
+    "slots": 630,
+    "net_bps_per_slot": -17.037,
     "ci95": [
-     -18.837,
-     -15.363
+     -18.825,
+     -15.394
     ],
-    "trades": 1872,
-    "net_bps_per_trade": -17.18,
-    "direction_right_pct": 52,
+    "trades": 1875,
+    "net_bps_per_trade": -17.17,
+    "direction_right_pct": 52.1,
     "coverage_pct": 99.2,
     "working_so_far": false
    },
    "Cash": {
-    "slots": 629,
+    "slots": 630,
     "net_bps_per_slot": 0,
     "ci95": [
      0,
@@ -303,28 +303,28 @@
     "working_so_far": false
    },
    "Volume: fade one-sided 15-min volume": {
-    "slots": 629,
-    "net_bps_per_slot": -10.737,
+    "slots": 630,
+    "net_bps_per_slot": -10.744,
     "ci95": [
-     -12.36,
-     -8.834
+     -12.388,
+     -8.85
     ],
-    "trades": 1051,
-    "net_bps_per_trade": -19.28,
-    "direction_right_pct": 47,
-    "coverage_pct": 55.7,
+    "trades": 1054,
+    "net_bps_per_trade": -19.26,
+    "direction_right_pct": 47.1,
+    "coverage_pct": 55.8,
     "working_so_far": false
    },
    "Volume + price agree: fade": {
-    "slots": 629,
-    "net_bps_per_slot": -11.536,
+    "slots": 630,
+    "net_bps_per_slot": -11.542,
     "ci95": [
-     -13.448,
-     -9.399
+     -13.449,
+     -9.443
     ],
-    "trades": 1213,
-    "net_bps_per_trade": -17.95,
-    "direction_right_pct": 49.5,
+    "trades": 1216,
+    "net_bps_per_trade": -17.94,
+    "direction_right_pct": 49.6,
     "coverage_pct": 64.3,
     "working_so_far": false
    }
@@ -514,21 +514,21 @@
    "registered_utc": "2026-12-08T23:45:21.497Z",
    "end_utc": "2027-03-07T05:00:00.000Z",
    "swing_risk": {
-    "scored": 1321,
-    "swing_pct": 47.1,
+    "scored": 1324,
+    "swing_pct": 47,
     "minute 1": {
-     "brier": 0.2415,
+     "brier": 0.2411,
      "brier_flat_48": 0.2492,
-     "improvement": 0.0078,
+     "improvement": 0.0081,
      "ci95": [
       0.0007,
-      0.0156
+      0.0162
      ],
      "working_so_far": true,
      "by_risk": {
       "under 35%": {
-       "calls": 116,
-       "actual_swing_pct": 25.9
+       "calls": 119,
+       "actual_swing_pct": 25.2
       },
       "35-50%": {
        "calls": 633,
@@ -545,18 +545,18 @@
      }
     },
     "minute 3": {
-     "brier": 0.217,
+     "brier": 0.2167,
      "brier_flat_48": 0.2492,
-     "improvement": 0.0322,
+     "improvement": 0.0325,
      "ci95": [
       0.0242,
-      0.0402
+      0.0412
      ],
      "working_so_far": true,
      "by_risk": {
       "under 35%": {
-       "calls": 270,
-       "actual_swing_pct": 22.6
+       "calls": 273,
+       "actual_swing_pct": 22.3
       },
       "35-50%": {
        "calls": 477,
@@ -943,15 +943,15 @@
       ]
      },
      "medium": {
-      "calls": 69,
-      "right_pct": 47.8,
+      "calls": 71,
+      "right_pct": 49.3,
       "ci95": [
-       36.5,
-       59.4
+       38,
+       60.7
       ]
      },
      "weak": {
-      "calls": 1218,
+      "calls": 1219,
       "right_pct": 52.8,
       "ci95": [
        50,
@@ -969,11 +969,11 @@
       ]
      },
      "other UP calls": {
-      "calls": 520,
-      "right_pct": 55,
+      "calls": 523,
+      "right_pct": 55.3,
       "ci95": [
-       50.7,
-       59.2
+       51,
+       59.5
       ]
      }
     }
@@ -987,19 +987,19 @@
    "groups": {
     "Watch: official call": {
      "XRP": {
-      "calls": 432,
-      "right_pct": 52.5,
+      "calls": 433,
+      "right_pct": 52.4,
       "ci95": [
-       47.8,
-       57.2
+       47.7,
+       57.1
       ]
      },
      "HYPE": {
-      "calls": 432,
-      "right_pct": 48.6,
+      "calls": 433,
+      "right_pct": 48.5,
       "ci95": [
-       43.9,
-       53.3
+       43.8,
+       53.2
       ]
      }
     },
@@ -1197,11 +1197,11 @@
     "calls": 282
    },
    "2026-12-13": {
-    "Freeze": 43,
+    "Freeze": 46,
     "Jump": 44,
     "Swing": 39,
     "Both wrong": 46,
-    "calls": 172
+    "calls": 175
    }
   }
  }
