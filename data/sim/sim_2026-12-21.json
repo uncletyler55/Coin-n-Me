@@ -1,0 +1,262 @@
+{
+ "at": "2026-12-21T01:15:39.368Z",
+ "from": "2026-12-13T02:30:00.000Z",
+ "to": "2026-12-21T01:00:00.000Z",
+ "slots": 3721,
+ "marketUpPct": 49.7,
+ "avgMovePct": 0.249,
+ "breakEvenPctAtFutureFees": 75,
+ "fadeLast5": {
+  "firstHalf": 50.6,
+  "secondHalf": 51.3,
+  "byCoin": {
+   "BTC": 48.7,
+   "ETH": 52.2,
+   "SOL": 51.5,
+   "XRP": 50.4,
+   "HYPE": 52
+  }
+ },
+ "flippedSignalsNow": {
+  "BTC": [
+   "15-min direction ×-1",
+   "Price vs 15-min VWAP ×-1.618",
+   "Key level ×-0.458",
+   "Order book pressure ×-0.49",
+   "Bollinger extreme fade (15-min) ×-0.56"
+  ],
+  "ETH": [
+   "Steadiness ×-0.939",
+   "Last 5 min ×-0.538",
+   "Price vs 15-min VWAP ×-1.348",
+   "SOL link ×-0.504",
+   "Market structure ×-1.586",
+   "Key level ×-0.442",
+   "Futures funding ×-0.976",
+   "Open interest ×-0.925",
+   "Liquidations ×-0.5"
+  ],
+  "SOL": [
+   "Steadiness ×-1",
+   "Efficiency ×-0.5",
+   "Price vs 15-min VWAP ×-1.439",
+   "Last 5 min ×-0.951",
+   "Open interest ×-1.049",
+   "Liquidations ×-0.91"
+  ],
+  "XRP": [
+   "15-min direction ×-1.062",
+   "Steadiness ×-0.461",
+   "Last 5 min ×-0.491",
+   "Price vs 15-min VWAP ×-1.94",
+   "Key level ×-1.029",
+   "Bollinger extreme fade (15-min) ×-0.5"
+  ],
+  "HYPE": [
+   "Steadiness ×-0.614",
+   "Volume behind the move ×-0.464",
+   "Price vs 15-min VWAP ×-1.348",
+   "Last 5 min ×-1.575",
+   "Market structure ×-0.944",
+   "Order book pressure ×-0.907",
+   "CVD (taker flow) ×-0.647",
+   "Open interest ×-1.037",
+   "Sweep + fair value gap (15-min) ×-1"
+  ]
+ },
+ "theories": [
+  {
+   "name": "Signal: ETH link",
+   "n": 628,
+   "right": 328,
+   "pct": 52.2,
+   "p": 0.264,
+   "avgMovePct": 0.0082
+  },
+  {
+   "name": "Fade the last 1 h",
+   "n": 3697,
+   "right": 1909,
+   "pct": 51.6,
+   "p": 0.047,
+   "avgMovePct": -0.0073
+  },
+  {
+   "name": "Signal: CVD (taker flow)",
+   "n": 3402,
+   "right": 1752,
+   "pct": 51.5,
+   "p": 0.08,
+   "avgMovePct": 0.0132
+  },
+  {
+   "name": "Fade the last 5 min",
+   "n": 3617,
+   "right": 1843,
+   "pct": 51,
+   "p": 0.251,
+   "avgMovePct": -0.0112
+  },
+  {
+   "name": "Reverse the previous slot",
+   "n": 3721,
+   "right": 1896,
+   "pct": 51,
+   "p": 0.244,
+   "avgMovePct": -0.0141
+  },
+  {
+   "name": "Signal: Volume behind the move",
+   "n": 3329,
+   "right": 1690,
+   "pct": 50.8,
+   "p": 0.377,
+   "avgMovePct": 0.0226
+  },
+  {
+   "name": "App official calls (as logged)",
+   "n": 3718,
+   "right": 1886,
+   "pct": 50.7,
+   "p": 0.376,
+   "avgMovePct": -0.0089
+  },
+  {
+   "name": "Signal: Order book pressure",
+   "n": 3090,
+   "right": 1562,
+   "pct": 50.6,
+   "p": 0.541,
+   "avgMovePct": 0.0161
+  },
+  {
+   "name": "Signal: Bollinger extreme fade (15-min)",
+   "n": 390,
+   "right": 197,
+   "pct": 50.5,
+   "p": 0.839,
+   "avgMovePct": -0.0257
+  },
+  {
+   "name": "Signal: Key level",
+   "n": 2562,
+   "right": 1292,
+   "pct": 50.4,
+   "p": 0.664,
+   "avgMovePct": 0.0062
+  },
+  {
+   "name": "Leader coin last 5 min",
+   "n": 3721,
+   "right": 1874,
+   "pct": 50.4,
+   "p": 0.658,
+   "avgMovePct": 0.0178
+  },
+  {
+   "name": "Signal: Market structure",
+   "n": 2951,
+   "right": 1470,
+   "pct": 49.8,
+   "p": 0.84,
+   "avgMovePct": 0.0167
+  },
+  {
+   "name": "Signal: Sweep + fair value gap (15-min)",
+   "n": 798,
+   "right": 397,
+   "pct": 49.7,
+   "p": 0.887,
+   "avgMovePct": 0.0036
+  },
+  {
+   "name": "Signal: SOL link",
+   "n": 638,
+   "right": 315,
+   "pct": 49.4,
+   "p": 0.751,
+   "avgMovePct": -0.0255
+  },
+  {
+   "name": "Signal: Steadiness",
+   "n": 3126,
+   "right": 1540,
+   "pct": 49.3,
+   "p": 0.411,
+   "avgMovePct": 0.0155
+  },
+  {
+   "name": "Signal: 15-min direction",
+   "n": 3579,
+   "right": 1760,
+   "pct": 49.2,
+   "p": 0.324,
+   "avgMovePct": 0.0117
+  },
+  {
+   "name": "Signal: Open interest",
+   "n": 2811,
+   "right": 1382,
+   "pct": 49.2,
+   "p": 0.375,
+   "avgMovePct": 0.009
+  },
+  {
+   "name": "Signal: Last 5 min",
+   "n": 3562,
+   "right": 1744,
+   "pct": 49,
+   "p": 0.215,
+   "avgMovePct": 0.0111
+  },
+  {
+   "name": "Follow the last 5 min",
+   "n": 3617,
+   "right": 1774,
+   "pct": 49,
+   "p": 0.251,
+   "avgMovePct": 0.0112
+  },
+  {
+   "name": "Repeat the previous slot",
+   "n": 3721,
+   "right": 1825,
+   "pct": 49,
+   "p": 0.244,
+   "avgMovePct": 0.0141
+  },
+  {
+   "name": "Signal: Efficiency",
+   "n": 3217,
+   "right": 1565,
+   "pct": 48.6,
+   "p": 0.125,
+   "avgMovePct": 0.0138
+  },
+  {
+   "name": "Follow the last 1 h",
+   "n": 3697,
+   "right": 1788,
+   "pct": 48.4,
+   "p": 0.047,
+   "avgMovePct": 0.0073
+  },
+  {
+   "name": "Signal: Price vs 15-min VWAP",
+   "n": 3625,
+   "right": 1724,
+   "pct": 47.6,
+   "p": 0.003,
+   "avgMovePct": 0.0024
+  },
+  {
+   "name": "Signal: Liquidations",
+   "n": 763,
+   "right": 362,
+   "pct": 47.4,
+   "p": 0.158,
+   "avgMovePct": -0.0217
+  }
+ ],
+ "note": "Each slot uses only data from before it. p < 0.05 means unlikely to be chance for that one test; with ~30 tests, expect 1–2 false positives."
+}
