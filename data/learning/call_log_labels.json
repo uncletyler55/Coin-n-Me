@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-12-23T18:00:35.094Z",
+ "updated_utc": "2026-12-23T18:15:34.936Z",
  "benchmark": "always UP",
  "definitions": {
   "Freeze": "official UP, market up (both right)",
@@ -143,10 +143,10 @@
   },
   "2026-12-23": {
    "Freeze": 40,
-   "Jump": 33,
+   "Jump": 36,
    "Swing": 44,
    "Both wrong": 32,
-   "calls": 149
+   "calls": 152
   }
  },
  "by_3h_block_et": {
@@ -187,10 +187,10 @@
   },
   "12:00": {
    "Freeze": 137,
-   "Jump": 154,
+   "Jump": 157,
    "Swing": 165,
    "Both wrong": 100,
-   "calls": 556
+   "calls": 559
   },
   "15:00": {
    "Freeze": 146,
@@ -210,10 +210,10 @@
  "by_24h_trend": {
   "24h up >1%": {
    "Freeze": 380,
-   "Jump": 408,
+   "Jump": 411,
    "Swing": 382,
    "Both wrong": 366,
-   "calls": 1536
+   "calls": 1539
   },
   "24h flat": {
    "Freeze": 311,
@@ -233,24 +233,24 @@
  "by_coin": {
   "BTC": {
    "Freeze": 378,
-   "Jump": 416,
+   "Jump": 417,
    "Swing": 364,
    "Both wrong": 365,
-   "calls": 1523
+   "calls": 1524
   },
   "ETH": {
    "Freeze": 389,
-   "Jump": 382,
+   "Jump": 383,
    "Swing": 389,
    "Both wrong": 358,
-   "calls": 1518
+   "calls": 1519
   },
   "SOL": {
    "Freeze": 377,
-   "Jump": 395,
+   "Jump": 396,
    "Swing": 368,
    "Both wrong": 329,
-   "calls": 1469
+   "calls": 1470
   }
  }
 }
